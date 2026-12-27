@@ -8,6 +8,7 @@ for command_name in docker jq sudo tar stat setpriv; do
 done
 
 tmp="$(mktemp -d "${RUNNER_TEMP:-/tmp}/pkgpool-cache-roundtrip.XXXXXX")"
+chmod 755 "$tmp"
 source_root="$tmp/source"
 metadata_dir="$tmp/metadata"
 restore_root="$tmp/restore"
@@ -76,7 +77,7 @@ symlink="$restore_root/chroot/nymarea-stable/root/etc/os-release"
 [[ "$(stat -c '%u:%g' "$root_file")" == "0:0" ]] || die "root-owned file ownership changed"
 actual_owner="$(stat -c '%u:%g' "$ahriman_file")"
 actual_mode="$(stat -c '%a' "$ahriman_file")"
-printf 'Restored Ahriman file metadata: owner=%s mode=%s\\n' "$actual_owner" "$actual_mode"
+printf 'Restored Ahriman file metadata: owner=%s mode=%s\n' "$actual_owner" "$actual_mode"
 [[ "$actual_owner" == "643:643" ]] || die "Ahriman-owned file ownership changed"
 [[ "$actual_mode" == "640" ]] || die "Ahriman-owned file permissions changed"
 [[ "$(sudo cat "$ahriman_file")" == ahriman-owned ]] || die "restored Ahriman-owned file content changed"
