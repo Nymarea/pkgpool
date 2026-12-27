@@ -9,6 +9,7 @@ die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 : "${PKGPOOL_ARCHITECTURE:?PKGPOOL_ARCHITECTURE is required}"
 [[ -s "$PKGPOOL_STATE_MANIFEST" ]] || die "state manifest is missing"
 command -v jq >/dev/null 2>&1 || die "jq is required"
+command -v sudo >/dev/null 2>&1 || die "sudo is required"
 
 schema="$(jq -r '.schema_version // empty' "$PKGPOOL_STATE_MANIFEST")"
 case "$schema" in
@@ -47,8 +48,8 @@ if [[ -n "${PKGPOOL_STATE_DIR:-}" ]]; then
     [[ -d "$PKGPOOL_STATE_DIR/repository/$PKGPOOL_REPOSITORY/$PKGPOOL_ARCHITECTURE" ]] || die "Repository State metadata directory is missing"
     [[ -d "$PKGPOOL_STATE_DIR/.config/ahriman" ]] || die "generated Ahriman service configuration is missing"
     while IFS= read -r -d '' link; do
-      [[ -e "$link" ]] || die "dangling repository package symlink: $link"
-    done < <(find "$PKGPOOL_STATE_DIR/repository/$PKGPOOL_REPOSITORY/$PKGPOOL_ARCHITECTURE" -type l -print0)
+      sudo test -e "$link" || die "dangling repository package symlink: $link"
+    done < <(sudo find "$PKGPOOL_STATE_DIR/repository/$PKGPOOL_REPOSITORY/$PKGPOOL_ARCHITECTURE" -type l -print0)
   fi
 fi
 
