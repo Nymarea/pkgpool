@@ -1,17 +1,46 @@
 #!/usr/bin/env bash
-# Promote an already-pushed cache candidate only after Repository State succeeds.
+# Validate and promote a Build Cache candidate after Repository State succeeds.
 set -Eeuo pipefail
+
 : "${PKGPOOL_CACHE_IMAGE:?PKGPOOL_CACHE_IMAGE is required}"
 : "${PKGPOOL_CACHE_CANDIDATE_TAG:?PKGPOOL_CACHE_CANDIDATE_TAG is required}"
 : "${PKGPOOL_CACHE_SNAPSHOT_TAG:?PKGPOOL_CACHE_SNAPSHOT_TAG is required}"
+: "${PKGPOOL_AHRIMAN_VERSION:?PKGPOOL_AHRIMAN_VERSION is required}"
+: "${PKGPOOL_AHRIMAN_IMAGE_DIGEST:?PKGPOOL_AHRIMAN_IMAGE_DIGEST is required}"
+: "${PKGPOOL_REPOSITORY:?PKGPOOL_REPOSITORY is required}"
+: "${PKGPOOL_ARCHITECTURE:?PKGPOOL_ARCHITECTURE is required}"
 command -v docker >/dev/null 2>&1 || { echo "error: Docker is required" >&2; exit 1; }
+command -v jq >/dev/null 2>&1 || { echo "error: jq is required" >&2; exit 1; }
+
 source_image="$PKGPOOL_CACHE_IMAGE:$PKGPOOL_CACHE_CANDIDATE_TAG"
 snapshot_image="$PKGPOOL_CACHE_IMAGE:$PKGPOOL_CACHE_SNAPSHOT_TAG"
 main_image="$PKGPOOL_CACHE_IMAGE:main"
+manifest_file="$(mktemp "${RUNNER_TEMP:-/tmp}/pkgpool-cache-promote.XXXXXX")"
+container_id=""
+cleanup() {
+  [[ -z "$container_id" ]] || docker rm -f "$container_id" >/dev/null 2>&1 || true
+  rm -f -- "$manifest_file"
+  docker image rm "$source_image" "$snapshot_image" "$main_image" >/dev/null 2>&1 || true
+}
+trap cleanup EXIT
+
 docker pull "$source_image"
+container_id="$(docker create "$source_image")"
+docker cp "$container_id:/metadata/manifest.json" "$manifest_file"
+jq -e \
+  --arg version "$PKGPOOL_AHRIMAN_VERSION" \
+  --arg digest "$PKGPOOL_AHRIMAN_IMAGE_DIGEST" \
+  --arg repo "$PKGPOOL_REPOSITORY" \
+  --arg arch "$PKGPOOL_ARCHITECTURE" '
+    .schema_version == 1 and .kind == "build-cache" and
+    .ahriman_version == $version and .ahriman_image_digest == $digest and
+    any(.repositories[]; .name == $repo and .architecture == $arch)
+  ' "$manifest_file" >/dev/null
+
+docker rm "$container_id" >/dev/null
+container_id=""
 docker tag "$source_image" "$snapshot_image"
 docker push "$snapshot_image"
 docker tag "$snapshot_image" "$main_image"
 docker push "$main_image"
-docker image rm "$source_image" "$snapshot_image" "$main_image" >/dev/null 2>&1 || true
-printf 'Promoted Build Cache %s to snapshot and main.\n' "$PKGPOOL_CACHE_CANDIDATE_TAG"
+printf 'Promoted verified Build Cache %s to snapshot and main.\n' "$PKGPOOL_CACHE_CANDIDATE_TAG"
