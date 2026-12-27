@@ -11,4 +11,5 @@ docker tag "$candidate" "$snapshot"
 docker tag "$candidate" "$main"
 docker push "$snapshot"
 docker push "$main"
+docker image rm "$candidate" "$snapshot" "$main" >/dev/null 2>&1 || true
 printf 'Promoted Cache candidate to %s and %s\n' "$snapshot" "$main"

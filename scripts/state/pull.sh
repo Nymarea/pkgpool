@@ -17,7 +17,7 @@ if ! docker pull "$image"; then
     die "Required OCI image could not be pulled: $image"
 fi
 
-container_id="$(docker create "$image")"
+container_id="$(docker create --entrypoint /bin/true "$image")"
 cleanup() {
     docker rm -f "$container_id" >/dev/null 2>&1 || true
     docker image rm "$image" >/dev/null 2>&1 || true

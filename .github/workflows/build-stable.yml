@@ -6,10 +6,7 @@ on:
       - main
     paths:
       - "packages/**"
-      - "config/ahriman/**"
-      - "scripts/**"
-      - "oci/**"
-      - ".github/workflows/build-stable.yml"
+      - "!packages/README.md"
   workflow_dispatch:
     inputs:
       package_bases:
@@ -135,10 +132,16 @@ jobs:
             else
               while IFS=$'\t' read -r status path; do
                 [[ -n "$status" && -n "$path" ]] || continue
-                if [[ "$path" != packages/* ]]; then
-                  rebuild_all=true
-                  continue
-                fi
+                case "$path" in
+                  packages/*) ;;
+                  config/ahriman/*|scripts/*|oci/*|.github/workflows/build-stable.yml)
+                    rebuild_all=true
+                    continue
+                    ;;
+                  *)
+                    continue
+                    ;;
+                esac
 
                 relative_path="${path#packages/}"
                 [[ "$relative_path" == */* ]] || continue

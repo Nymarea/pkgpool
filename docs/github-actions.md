@@ -14,9 +14,9 @@ The Ahriman container is pinned to the reviewed 2.24.0 image digest. The contain
 
 ## Build selection
 
-For normal pushes, package bases are detected by comparing the current source commit with source_commit recorded in the last promoted State manifest. Changes outside packages/ trigger a full package rebuild. Package deletion is rejected until the retirement workflow exists.
+For package-source pushes, package bases are detected by comparing the current source commit with source_commit recorded in the last promoted State manifest. A change to a package base selects that base; changes to several bases select each one. Package deletion is rejected until the retirement workflow exists. Changes to workflows, scripts, OCI definitions, or Ahriman configuration do not automatically publish packages. After reviewing such infrastructure changes, use workflow_dispatch with package_bases set to all.
 
-For workflow_dispatch, package_bases accepts all or a space-separated list of package-base directory names.
+The manual input also accepts a space-separated list of package-base directory names.
 
 ## GHCR
 

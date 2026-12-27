@@ -24,6 +24,7 @@ command -v docker >/dev/null 2>&1 || die "Docker is required"
 for directory in chroot cache pacman; do
     sudo install -d -o 643 -g 643 -m 0755 "$CACHE_DIR/$directory"
 done
+sudo install -d -o 643 -g 643 -m 0755 "$STATE_DIR/packages/$REPOSITORY/$ARCHITECTURE"
 
 if [[ "$1" == all ]]; then
     (($# == 1)) || die "'all' cannot be combined with package names"
@@ -64,6 +65,6 @@ printf 'Validating build-only Ahriman configuration...\n'
 run_ahriman service-config-validate --exit-code
 
 printf 'Building package bases: %s\n' "${package_bases[*]}"
-run_ahriman package-add --source local --no-increment --now "${package_dirs[@]}"
+run_ahriman package-add --source local --no-increment --refresh --now "${package_dirs[@]}"
 
 printf 'Ahriman package build completed.\n'

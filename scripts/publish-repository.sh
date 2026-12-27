@@ -19,6 +19,7 @@ die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 [[ -r "$CONFIG_FILE" ]] || die "Publish configuration is not readable"
 [[ -d "$GNUPGHOME_DIR" && -r "$GNUPGHOME_DIR" ]] || die "Temporary GnuPG home is missing"
 command -v docker >/dev/null 2>&1 || die "Docker is required"
+sudo install -d -o 643 -g 643 -m 0755 "$STATE_DIR/packages/$REPOSITORY/$ARCHITECTURE"
 
 run_ahriman() {
     docker run --rm --privileged --init \

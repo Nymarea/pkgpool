@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Build a State or Cache OCI image from a validated Ahriman root.
+# Build a State or Cache OCI image directly from its restored Ahriman root.
+# A temporary .dockerignore prevents unrelated paths from entering the build context.
 set -Eeuo pipefail
 
 kind="${1:?Usage: publish.sh state|cache <ahriman-root> <manifest> <image-tag>}"
@@ -10,7 +11,9 @@ image_tag="${4:?Image tag is required}"
 ROOT_DIR="$(cd -- "$(dirname -- "$0")/../.." && pwd -P)"
 readonly ROOT_DIR
 readonly LAYER_LIMIT_BYTES="${PKGPOOL_LAYER_LIMIT_BYTES:-8589934592}"
-context="${RUNNER_TEMP:-/tmp}/pkgpool-${kind}-context"
+context="$ahriman_root"
+dockerignore="$context/.dockerignore"
+metadata_dir="$context/metadata"
 
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 size_guard() {
@@ -22,30 +25,55 @@ size_guard() {
         die "OCI layer source exceeds safety limit ($bytes bytes): $path"
 }
 
-[[ -s "$manifest" ]] || die "Manifest is missing"
-sudo rm -rf -- "$context"
-trap 'sudo rm -rf -- "$context"' EXIT
-sudo install -d "$context/root" "$context/metadata"
-sudo cp -- "$manifest" "$context/metadata/manifest.json"
+[[ -d "$context" && -s "$manifest" ]] || die "Ahriman root or manifest is missing"
+[[ ! -e "$dockerignore" && ! -e "$metadata_dir" ]] ||
+    die "Refusing to overwrite temporary OCI context paths in $context"
+
+cleanup() {
+    sudo rm -rf -- "$metadata_dir"
+    sudo rm -f -- "$dockerignore"
+}
+trap cleanup EXIT
+
+sudo install -d "$metadata_dir"
+sudo cp -- "$manifest" "$metadata_dir/manifest.json"
 
 case "$kind" in
     state)
-        [[ -s "$ahriman_root/ahriman.db" ]] || die "ahriman.db is missing"
-        size_guard "$ahriman_root/archive/packages"
-        size_guard "$ahriman_root/repository"
-        size_guard "$ahriman_root/.config"
-        sudo cp -a -- "$ahriman_root/ahriman.db" "$context/root/"
-        sudo install -d "$context/root/archive"
-        sudo cp -a -- "$ahriman_root/archive/packages" "$context/root/archive/"
-        sudo cp -a -- "$ahriman_root/repository" "$context/root/"
-        sudo cp -a -- "$ahriman_root/.config" "$context/root/"
+        [[ -s "$context/ahriman.db" ]] || die "ahriman.db is missing"
+        size_guard "$context/archive/packages"
+        size_guard "$context/repository"
+        size_guard "$context/.config"
+        printf '%s\n' \
+            '**' \
+            '!ahriman.db' \
+            '!archive/' \
+            '!archive/packages/' \
+            '!archive/packages/**' \
+            '!repository/' \
+            '!repository/**' \
+            '!.config/' \
+            '!.config/**' \
+            '!metadata/' \
+            '!metadata/**' |
+            sudo tee "$dockerignore" >/dev/null
         dockerfile="$ROOT_DIR/oci/state/Dockerfile"
         ;;
     cache)
         for directory in chroot cache pacman; do
-            size_guard "$ahriman_root/$directory"
-            sudo cp -a -- "$ahriman_root/$directory" "$context/root/"
+            size_guard "$context/$directory"
         done
+        printf '%s\n' \
+            '**' \
+            '!chroot/' \
+            '!chroot/**' \
+            '!cache/' \
+            '!cache/**' \
+            '!pacman/' \
+            '!pacman/**' \
+            '!metadata/' \
+            '!metadata/**' |
+            sudo tee "$dockerignore" >/dev/null
         dockerfile="$ROOT_DIR/oci/build-cache/Dockerfile"
         ;;
     *)

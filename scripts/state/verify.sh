@@ -11,6 +11,8 @@ die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 case "$kind" in
     state)
         [[ -s "$root/ahriman.db" ]] || die "Ahriman database is missing"
+        [[ ! -e "$root/ahriman.db-wal" && ! -e "$root/ahriman.db-shm" ]] ||
+            die "SQLite sidecar files remain; refusing to snapshot an open database"
         [[ -d "$root/archive/packages" ]] || die "Package archive is missing"
         [[ -d "$root/repository/nymarea-stable/x86_64" ]] || die "Repository tree is missing"
         [[ -d "$root/.config/ahriman" ]] || die "Generated Ahriman configuration is missing"
