@@ -24,14 +24,16 @@ die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 command -v docker >/dev/null 2>&1 || die "Docker is required"
 command -v jq >/dev/null 2>&1 || die "jq is required"
 command -v tar >/dev/null 2>&1 || die "tar is required"
+command -v sudo >/dev/null 2>&1 || die "sudo is required"
 
-# Ahriman's repository queue is transient. Never persist an incomplete queue.
 queue="$PKGPOOL_STATE_DIR/packages/$PKGPOOL_REPOSITORY/$PKGPOOL_ARCHITECTURE"
 if [[ -d "$queue" ]] && find "$queue" -mindepth 1 -print -quit | grep -q .; then
   die "Ahriman's transient package queue is not empty: $queue"
 fi
 
-mkdir -p \
+# Restored Ahriman files are owned by UID/GID 643. Create only the stable
+# directory skeleton with that owner; do not recursively rewrite State.
+sudo install -d -o 643 -g 643 \
   "$PKGPOOL_STATE_DIR/archive/packages" \
   "$PKGPOOL_STATE_DIR/archive/repos" \
   "$PKGPOOL_STATE_DIR/repository/$PKGPOOL_REPOSITORY/$PKGPOOL_ARCHITECTURE" \
@@ -79,8 +81,8 @@ jq -n \
   }' > "$metadata_dir/manifest.json"
 
 tagged_image="$PKGPOOL_STATE_IMAGE:$PKGPOOL_STATE_TAG"
-# Stream the selected authoritative paths into Docker. This avoids a second
-# full copy of the package archive on the runner's limited SSD.
+# Stream selected authoritative paths into Docker. This avoids a second full
+# copy of the package archive on the runner's limited SSD.
 tar -cf - \
   -C "$ROOT_DIR/oci/pkgpool-state" Dockerfile \
   -C "$PKGPOOL_STATE_DIR" ahriman.db archive/packages archive/repos repository .config/ahriman \
