@@ -1,0 +1,29 @@
+# makepkg output
+src/
+pkg/
+*.pkg.tar
+*.pkg.tar.*
+*.src.tar.*
+*.log
+*.log.*
+*.sig
+
+# pacman repository output
+*.db
+*.db.tar*
+*.files
+*.files.tar*
+
+# Local Ahriman configuration and state
+config/ahriman/ahriman.ini
+.ahriman/
+ahriman-state/
+
+# Local secrets and editor/OS files
+.env
+.env.*
+!.env.example
+*.swp
+*.swo
+*~
+.DS_Store

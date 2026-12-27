@@ -1,0 +1,43 @@
+name: Validate package sources
+
+on:
+  pull_request:
+    paths:
+      - "packages/**"
+      - "scripts/validate-packages.sh"
+      - ".github/workflows/validate.yml"
+  push:
+    branches:
+      - main
+    paths:
+      - "packages/**"
+      - "scripts/validate-packages.sh"
+      - ".github/workflows/validate.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pkgpool-validation-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: PKGBUILD source validation
+    runs-on: ubuntu-latest
+    container:
+      image: archlinux:base-devel
+    timeout-minutes: 20
+
+    steps:
+      - name: Install validation tools
+        run: pacman -Syu --noconfirm --needed git nodejs namcap util-linux
+
+      - name: Check out source
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Validate package sources
+        run: bash scripts/validate-packages.sh
