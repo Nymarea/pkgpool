@@ -19,7 +19,7 @@ makepkg --printsrcinfo
 
 A split PKGBUILD can produce multiple binary packages. Keep all outputs in the same directory.
 
-Committed ` .SRCINFO ` files are optional. If used, regenerate them from the PKGBUILD and keep them synchronized; CI checks for drift.
+Committed `.SRCINFO` files are optional. If used, regenerate them from the PKGBUILD and keep them synchronized; CI checks for drift.
 
 ## Architecture declarations
 
@@ -36,7 +36,6 @@ Use makepkg's `CARCH` for architecture-aware build logic. Only `x86_64` is enabl
 ## Versioning
 
 Follow standard Arch package versioning:
-
 - `epoch` is exceptional; use it only when upstream ordering cannot otherwise be represented.
 - `pkgver` tracks the upstream version or a documented source revision.
 - Increment `pkgrel` for packaging changes without an upstream version change.
@@ -73,7 +72,7 @@ sudo pacman -S --needed base-devel namcap
 bash scripts/validate-packages.sh
 ```
 
-The validation script checks Bash syntax, parses source metadata using makepkg, verifies the package-base directory name, detects duplicate binary package names, checks a committed ` .SRCINFO ` for drift if present, and runs namcap.
+The validation script checks Bash syntax, parses source metadata using makepkg, verifies the package-base directory name, detects duplicate binary package names, checks a committed `.SRCINFO` for drift if present, and runs namcap.
 
 Validation does not build a package, download every source, or prove that the package installs correctly. A successful build and installation test are required before production release.
 
@@ -81,7 +80,7 @@ Validation does not build a package, download every source, or prove that the pa
 
 Create or update a package-base directory and submit a pull request. After merge, the trusted Stable x86_64 workflow registers the changed local PKGBUILD with Ahriman.
 
-Do not delete a package PKGBUILD as an ordinary source-only change. The automatic workflow rejects it. A future retirement procedure must remove the package from Ahriman, regenerate and sign the database, publish the updated release, and remove the source directory in a reviewed change.
+Do not delete a package PKGBUILD as an ordinary source-only change. The automatic workflow rejects it. A future retirement procedure must remove the package from Ahriman, regenerate and sign the database, publish the updated Release, and remove the source directory in a reviewed change.
 
 ## References
 

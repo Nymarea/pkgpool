@@ -1,4 +1,4 @@
-name: Validate package sources
+name: Validate package sources and automation
 
 on:
   pull_request:
@@ -6,14 +6,15 @@ on:
       - "packages/**"
       - "scripts/**"
       - "config/ahriman/**"
+      - "oci/**"
       - ".github/workflows/**"
   push:
-    branches:
-      - main
+    branches: [main]
     paths:
       - "packages/**"
       - "scripts/**"
       - "config/ahriman/**"
+      - "oci/**"
       - ".github/workflows/**"
   workflow_dispatch:
 
@@ -26,28 +27,32 @@ concurrency:
 
 jobs:
   validate:
-    name: Package source and workflow validation
-    runs-on: ubuntu-latest
+    name: Static validation
+    runs-on: ubuntu-24.04
     container:
       image: archlinux:base-devel
-    timeout-minutes: 20
-
+    timeout-minutes: 30
     steps:
       - name: Install validation tools
-        run: pacman -Syu --noconfirm --needed git nodejs namcap util-linux
+        run: pacman -Syu --noconfirm --needed git namcap shellcheck actionlint util-linux
 
       - name: Check out source
         uses: actions/checkout@v4
         with:
           persist-credentials: false
 
-      - name: Check shell syntax
+      - name: Check shell syntax and ShellCheck
         shell: bash
         run: |
           set -Eeuo pipefail
-          for script in scripts/*.sh; do
+          mapfile -d '' -t scripts < <(find scripts -type f -name '*.sh' -print0 | sort -z)
+          for script in "${scripts[@]}"; do
             bash -n "$script"
+            shellcheck --severity=warning "$script"
           done
+
+      - name: Validate GitHub Actions workflows
+        run: actionlint -color
 
       - name: Validate package sources
         run: bash scripts/validate-packages.sh

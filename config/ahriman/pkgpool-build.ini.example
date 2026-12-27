@@ -1,0 +1,5 @@
+# Build-only profile.
+# Intentionally contains no signing configuration, upload target, GitHub
+# credentials, or UploadTrigger. PKGBUILD execution happens only in the
+# unprivileged-credential build job.
+

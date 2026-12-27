@@ -6,7 +6,7 @@ Thanks for helping maintain Nymarea's package sources.
 
 - Keep one directory per PKGBUILD package base under `packages/`.
 - The directory name must match the `pkgbase` emitted by `makepkg --printsrcinfo`.
-- Keep split outputs in the same source directory.
+- Keep split outputs in their one source directory.
 - Do not commit package archives, repository databases, build output, Ahriman state, credentials, or private signing keys.
 - Do not declare `arch=('any')` for packages containing architecture-dependent binaries or libraries.
 
@@ -19,15 +19,15 @@ sudo pacman -S --needed base-devel namcap
 bash scripts/validate-packages.sh
 ```
 
-The pull-request workflow validates sources in an ephemeral Arch Linux container. PKGBUILDs are executable Bash, so they receive no secrets, persistent state, or privileged Docker access.
+The pull-request workflow validates sources in a disposable Arch Linux container. PKGBUILDs are executable Bash, so they receive no secrets, persistent state, or publication access.
 
 Validation does not build or install packages. A successful build and installation test are still required before production release.
 
 ## Publication
 
-Only trusted changes merged into `main` can reach the self-hosted workflow. The initial workflow supports `nymarea-stable` on `x86_64` only.
+Only trusted changes merged into `main` can reach the build and publish workflow. The initial workflow supports `nymarea-stable` on `x86_64` only.
 
-Use a dedicated, isolated build host. Never expose its secrets or Docker access to pull-request jobs.
+The build job has no signing key and cannot publish GitHub Releases. The separate publish job receives the signing key and release-write permission, and does not execute PKGBUILD build functions.
 
 ## Package removal
 

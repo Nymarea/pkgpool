@@ -1,7 +1,6 @@
-# Copy to /srv/pkgpool/config/ahriman.ini on the dedicated build host.
-# Mount at /etc/ahriman.ini.d/10-pkgpool.ini in the Ahriman container.
-# Values are expanded from the container environment. Never commit active
-# configuration, tokens, or private signing keys.
+# Publish-time profile. Mounted only in trusted jobs that do not execute
+# PKGBUILD build functions. Values are expanded from the job environment.
+# Never put literal credentials or private keys in this file.
 
 [build]
 triggers[] = ahriman.core.upload.UploadTrigger

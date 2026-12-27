@@ -1,4 +1,4 @@
-name: Initialize Ahriman build repository
+name: Initialize Ahriman state
 
 on:
   workflow_dispatch:
@@ -7,30 +7,46 @@ permissions:
   contents: read
 
 concurrency:
-  group: pkgpool-ahriman-initialize
+  group: pkgpool-ahriman-state
   cancel-in-progress: false
 
 jobs:
   initialize:
-    name: Initialize nymarea-stable / x86_64
-    runs-on: [self-hosted, linux, x64, pkgpool]
-    timeout-minutes: 30
+    name: Initialize the shared Ahriman state
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: write
     steps:
       - name: Check out source
         uses: actions/checkout@v4
         with:
           persist-credentials: false
 
-      - name: Initialize Ahriman
+      - name: Prepare Docker
         env:
-          PKGPOOL_STATE_DIR: ${{ vars.PKGPOOL_STATE_DIR }}
-          PKGPOOL_CONFIG_FILE: ${{ vars.PKGPOOL_CONFIG_FILE }}
-          PKGPOOL_GNUPGHOME_DIR: ${{ vars.PKGPOOL_GNUPGHOME_DIR }}
-          PKGPOOL_GPG_KEY: ${{ vars.PKGPOOL_GPG_KEY }}
-          PKGPOOL_PACKAGER: ${{ vars.PKGPOOL_PACKAGER }}
-          PKGPOOL_GITHUB_TOKEN: ${{ secrets.PKGPOOL_GITHUB_TOKEN }}
-          PKGPOOL_AHRIMAN_IMAGE: ghcr.io/arcan1s/ahriman:2.24.0
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          echo "$GHCR_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          docker system prune --all --force
+
+      - name: Initialize and publish first state snapshot
+        env:
+          PKGPOOL_STATE_IMAGE: ghcr.io/nymarea/pkgpool-state
+          PKGPOOL_STATE_TAG: snapshot-${{ github.run_id }}-${{ github.run_attempt }}
+          PKGPOOL_STATE_PULL_TAG: main
+          PKGPOOL_STATE_STAGE: initialized
+          PKGPOOL_STATE_DIR: ${{ runner.temp }}/ahriman-state
+          PKGPOOL_STATE_MANIFEST: ${{ runner.temp }}/state-manifest.json
+          PKGPOOL_ALLOW_MISSING_STATE: "true"
+          PKGPOOL_UPDATE_MAIN: "true"
+          PKGPOOL_SOURCE_COMMIT: 0000000000000000000000000000000000000000
+          PKGPOOL_AHRIMAN_VERSION: "2.24.0"
           PKGPOOL_REPOSITORY: nymarea-stable
           PKGPOOL_ARCHITECTURE: x86_64
-        shell: bash
+          PKGPOOL_CONFIG_FILE: ${{ github.workspace }}/config/ahriman/pkgpool-build.ini.example
+          PKGPOOL_AHRIMAN_IMAGE: ghcr.io/arcan1s/ahriman@sha256:2a0f935c3e4638097e63d19a156b2b19456f4fe1f21f6303648272f3fc38b7ba
         run: bash scripts/setup-ahriman.sh

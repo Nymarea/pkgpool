@@ -1,8 +1,19 @@
 # pkgpool architecture
 
-## Purpose
+## Purpose and trust boundaries
 
-pkgpool is the source-of-truth Git repository and automation entry point for Nymarea's pacman-compatible binary repositories. It follows Arch packaging conventions and delegates building, repository databases, signing, and publication to Ahriman.
+pkgpool is the source-of-truth Git repository and automation entry point for Nymarea's pacman-compatible binary repositories. Ahriman manages package builds, repository databases, signing, and GitHub Releases publication.
+
+The design separates four responsibilities:
+
+| Responsibility | System | Durable? |
+| --- | --- | --- |
+| Package source and workflow definitions | GitHub repository `Nymarea/pkgpool`, branch `main` | Yes |
+| Build compute | GitHub-hosted `ubuntu-24.04` runner | No; ephemeral |
+| Ahriman working state | Private GHCR OCI image `ghcr.io/nymarea/pkgpool-state` | Yes |
+| Client distribution | GitHub Releases | Yes |
+
+No self-hosted runner, personal VM, Actions Cache, or long-lived runner disk is part of the target architecture.
 
 ## Initial scope
 
@@ -12,15 +23,15 @@ pkgpool is the source-of-truth Git repository and automation entry point for Nym
 | Ahriman repository | `nymarea-stable` |
 | Architecture | `x86_64` |
 | Release tag | `nymarea-stable-x86_64` |
-| Build image | `ghcr.io/arcan1s/ahriman:2.24.0` |
-| Runner | Dedicated self-hosted Linux x86_64 runner |
-| Build isolation | Ahriman/devtools clean build |
+| Ahriman runtime | `ghcr.io/arcan1s/ahriman@sha256:2a0f935c3e4638097e63d19a156b2b19456f4fe1f21f6303648272f3fc38b7ba` (2.24.0) |
+| State image | `ghcr.io/nymarea/pkgpool-state` |
+| Runner | Ephemeral GitHub-hosted `ubuntu-24.04` |
 | Signing | Repository database signature |
 | Package sources | Empty at bootstrap |
 
-The build and initialization workflows are not operational until the runner, persistent state, active config, GitHub token, and GPG key have been provisioned.
+The Ahriman image is pinned by digest rather than a moving tag. Upgrade it deliberately after reviewing release notes and testing state compatibility.
 
-## One shared source tree
+## Source tree and repository identity
 
 ```text
 packages/
@@ -30,13 +41,9 @@ packages/
     └── patches/     # optional
 ```
 
-One directory represents one PKGBUILD package base. Its name must match the `pkgbase` from `makepkg --printsrcinfo`. Split outputs stay together. Sources are not copied into channel- or architecture-specific trees.
+One directory represents one PKGBUILD package base. Its name must match `pkgbase` from `makepkg --printsrcinfo`. Split outputs stay together. Sources are not copied into channel- or architecture-specific trees.
 
-`.SRCINFO` is optional here. Pacman clients consume repository databases, not source metadata. If committed, CI checks it against the PKGBUILD.
-
-## Repository and Release identity
-
-Ahriman selects the repository and architecture independently using its global `-r` and `-a` options.
+Channels are separate Ahriman repositories, not separate Git branches. Stable is the only enabled channel. Testing is reserved.
 
 | Channel | Ahriman repository | Architecture | Release tag |
 | --- | --- | --- | --- |
@@ -45,108 +52,91 @@ Ahriman selects the repository and architecture independently using its global `
 | Stable (future) | `nymarea-stable` | `aarch64` | `nymarea-stable-aarch64` |
 | Testing (future) | `nymarea-testing` | `aarch64` | `nymarea-testing-aarch64` |
 
-The GitHub repository remains `Nymarea/pkgpool`. Ahriman's `use_full_release_name = yes` setting makes release identity include both repository name and architecture. Each release is reserved exclusively for Ahriman-managed pacman assets.
+The GitHub repository remains `Nymarea/pkgpool`. Ahriman's `use_full_release_name = yes` setting gives each repository/architecture pair its own Release tag. These Releases are reserved for Ahriman-managed pacman assets.
 
-## Architecture and `any`
+## Architecture-independent packages
 
 - `x86_64` is the only enabled target at bootstrap.
 - `aarch64` is reserved for a future compatible Arch-derived environment; it is not an officially supported architecture of Arch Linux itself.
 - A PKGBUILD must list only architectures its sources and packaging actually support.
 - `arch=('any')` means the artifact is architecture-independent. It is not a third pacman architecture or a separate repository.
-- An `any` package is built once. A future aarch64 repository must explicitly receive/import the same artifact; do not assume an x86_64 Ahriman build automatically populates another architecture repository.
+- An `any` package is built once. A future aarch64 repository must explicitly receive/import the same artifact; an x86_64 Ahriman build does not automatically populate another architecture repository.
 
-Themes, icon sets, fonts, static data, and portable scripts are common `any` packages. Compiled architecture-specific binaries and libraries are not.
+## Shared Ahriman state
 
-## Channels
+The OCI state image represents the **entire** `/var/lib/ahriman` tree, not one repository or architecture. Ahriman stores both shared data (database, archive, cache, and chroot) and repository/architecture-scoped data below this root. Splitting state images by channel or architecture would duplicate shared data and create consistency problems.
 
-Channels are separate binary repositories, not separate Git branches. `main` is the single source branch; Stable is the only enabled channel. Testing is reserved as another Ahriman repository.
+The state image is a data-only OCI image:
+- based on `scratch`;
+- contains only `/var/lib/ahriman` and a small metadata manifest;
+- has no entrypoint, runtime, volume declaration, token, or private GPG home;
+- preserves Ahriman's numeric ownership as UID/GID `643:643`.
 
-The intended promotion invariant is to move the already-tested package archive from Testing to Stable, not rebuild it. Ahriman supports copying packages and metadata between local repositories, but the exact promotion process and signature behavior must be integration-tested before enabling this automation.
+The manifest records schema version, Ahriman version, repository/architecture inventory, source commit, workflow run, and state stage. Immutable run-specific tags provide rollback points. The mutable `:main` tag is advanced only after the final signed repository state has been published successfully.
 
-## Pull-request validation
+## Build and publish trust separation
 
 ```text
 Pull request
-    |
-    v
-Ephemeral GitHub-hosted Arch Linux container
-    |
-    +-- Bash syntax for repository scripts
-    +-- makepkg --printsrcinfo
-    +-- package-base and split-name checks
-    +-- optional .SRCINFO consistency
-    +-- namcap
-    |
-    v
-Validation only (no secrets, persistent state, or publish access)
-```
-
-PKGBUILDs are executable Bash. Validation therefore runs in a disposable, unprivileged environment.
-
-## Trusted initialization and publication
-
-```text
-One-time workflow_dispatch
-    |
-    v
-Dedicated self-hosted runner (label: pkgpool)
-    |
-    +-- Ahriman service-setup
-    +-- repository database signing setup
-    +-- config validation
-    |
-    v
-Persistent Ahriman state
+  |
+  v
+Ephemeral Arch validation container
+  +-- shell syntax, actionlint, makepkg metadata, namcap
+  +-- no secrets, no persistent state, no publication permissions
 
 Trusted push to main
-    |
-    v
-Dedicated self-hosted runner
-    |
-    v
-Docker: ghcr.io/arcan1s/ahriman:2.24.0
-    |
-    +-- /var/lib/ahriman          persistent Ahriman state
-    +-- /etc/ahriman.ini.d/...    read-only config override
-    +-- /workspace/packages      read-only package sources
-    +-- /run/ahriman/gnupg       persistent GnuPG home
-    |
-    v
-Ahriman -r nymarea-stable -a x86_64
-    |
-    +-- register changed local PKGBUILDs
-    +-- refresh build package databases
-    +-- build with devtools
-    +-- update and sign repository database
-    +-- UploadTrigger publishes GitHub release assets
-    |
-    v
-Nymarea/pkgpool: nymarea-stable-x86_64
+  |
+  v
+GitHub-hosted ubuntu-24.04: build-candidate job
+  +-- pull state image :main
+  +-- restore /var/lib/ahriman
+  +-- run Ahriman with build-only config
+  +-- no GPG key and no Release-write permission
+  +-- push candidate-<run-id>-<attempt> to GHCR
+  |
+  v
+GitHub-hosted ubuntu-24.04: publish job
+  +-- restore candidate state
+  +-- import GPG key into temporary runner storage
+  +-- run Ahriman repo-update with signing and UploadTrigger
+  +-- publish nymarea-stable-x86_64 Release assets
+  +-- push immutable snapshot-<run-id>-<attempt>
+  +-- advance GHCR :main only after snapshot push succeeds
 ```
 
-Local PKGBUILDs are manually managed by Ahriman. The workflow explicitly re-registers changed local package-base directories; it does not assume remote Git pull automatically discovers or registers them.
+The build job must not receive `PKGPOOL_GPG_PRIVATE_KEY` or a token with GitHub Contents write permission. Its `GITHUB_TOKEN` is limited to reading source and reading/writing the state package. The publish job receives the GPG key and Contents/Packages write permissions, but it does not run PKGBUILD build functions.
 
-The workflow handles additions and updates. Deleting a package PKGBUILD is rejected until a separate reviewed retirement procedure is implemented.
+PKGBUILDs are executable Bash and may execute arbitrary commands. Pull-request validation is therefore unprivileged and secretless. Only trusted changes merged to `main` reach the privileged devtools build container. The Ahriman container needs elevated capabilities for devtools mount/cgroup operations; the runner is ephemeral, and the token is not mounted into the build container.
 
-## State, signing, and security
+## State consistency and recovery
 
-The following data stays outside Git: Ahriman state and databases, active Ahriman configuration, GnuPG home, and GitHub API token.
+A workflow-level concurrency group serializes all state writers. The build job derives its package diff from the source commit recorded in the last successfully published state, not solely from `github.event.before`. This avoids losing package changes when GitHub replaces pending runs in a concurrency group.
 
-The official Ahriman image uses UID/GID `643`. Host mounts must be accessible to that identity. The build workflow uses Docker `--privileged` for devtools mount and cgroup operations; run it only on an isolated VM.
+The candidate tag is not the canonical state. If publication fails, `:main` remains at the last successful state. A later run can rebuild from that state. The publish job writes an immutable snapshot first and updates `:main` second. Keep recent snapshots according to a documented retention policy; do not delete the current or previous known-good snapshot.
 
-Ahriman 2.24.0 documents that its GPG signing integration does not support passphrase-protected keys. Protect the unencrypted signing key with host isolation, restrictive permissions, and controlled backups.
+The state publisher checks the state size against a conservative 9 GiB ceiling, below GHCR's 10 GB per-layer limit. GitHub-hosted runner disk is also finite. The first real package build must measure state size, peak disk use, and upload time. This architecture is conditional on those measurements fitting the hosted runner; it does not promise unlimited storage or compute.
 
-A concurrency group prevents simultaneous jobs from mutating the same Ahriman state.
+## Signing and secrets
+
+The private key is imported from the Actions secret `PKGPOOL_GPG_PRIVATE_KEY` into a temporary GnuPG home for the publish job only. It is never stored in Git, the state image, or a workflow artifact. The publish configuration references the signing fingerprint through `PKGPOOL_GPG_KEY`. Initial state setup and package building do not receive the private key.
+
+Ahriman 2.24.0 documents that its GPG integration does not support passphrase-protected keys. The dedicated repository key must therefore be unencrypted. This is a security trade-off: limit access to the GitHub secret, protect recovery copies, and rotate the key if exposure is suspected.
+
+The state snapshot step scans for the current GitHub token and private-key armor markers and fails closed if either appears in the state tree. Do not weaken this check to make a snapshot pass.
+
+## Channels and future promotion
+
+Testing and aarch64 are reserved, not enabled. The intended promotion invariant is to move an already-tested package archive from Testing to Stable rather than rebuild it. Ahriman supports copying packages and metadata between local repositories, but the exact promotion and signature behavior must be integration-tested before enabling it.
 
 ## Non-goals
 
-The bootstrap does not include Testing publication/promotion, aarch64 builds or `any` artifact import, a keyring package, web UI, multiple runners, custom repository database code, or automatic package retirement.
+The bootstrap does not include Testing publication/promotion, aarch64 builds or `any` artifact import, a keyring package, web UI, multiple runners, custom repository database code, automatic package retirement, or guaranteed operation for state exceeding hosted-runner disk/layer limits.
 
 ## References
 
+- [Ahriman Docker image](https://ahriman.readthedocs.io/en/stable/faq/docker.html)
 - [Ahriman configuration](https://ahriman.readthedocs.io/en/stable/configuration.html)
 - [Ahriman command-line reference](https://ahriman.readthedocs.io/en/stable/command-line.html)
-- [Ahriman Docker image](https://ahriman.readthedocs.io/en/stable/faq/docker.html)
-- [Ahriman general FAQ](https://ahriman.readthedocs.io/en/stable/faq/general.html)
+- [GitHub-hosted runners](https://docs.github.com/en/actions/using-github-hosted-runners/about-github-hosted-runners)
+- [GitHub Container Registry](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry)
 - [Arch Linux PKGBUILD](https://wiki.archlinux.org/title/PKGBUILD)
-- [Arch Linux .SRCINFO](https://man.archlinux.org/man/SRCINFO.5.en)
