@@ -36,7 +36,7 @@ Do not edit Ahriman's internal database or repository tree manually. Use Ahriman
 
 ## Manifest and compatibility
 
-The split State image uses manifest schema 2 with `kind=state`. It records the Ahriman version, repository/architecture inventory, source commit, workflow run, and stage.
+The split State image uses manifest schema 2 with `kind=state`. It records the Ahriman version and exact pinned image digest, repository/architecture inventory, source commit, workflow run, and stage.
 
 The verifier temporarily accepts the existing schema-1 monolithic image to support the one-time State/Cache split. Schema 1 is not produced by the new publisher. Once schema 2 becomes canonical, missing Cache data is a cache miss, not a State migration.
 
