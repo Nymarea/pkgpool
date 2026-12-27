@@ -233,6 +233,7 @@ jobs:
           PKGPOOL_AHRIMAN_VERSION: "2.24.0"
           PKGPOOL_REPOSITORY: nymarea-stable
           PKGPOOL_ARCHITECTURE: x86_64
+          PKGPOOL_AHRIMAN_IMAGE_DIGEST: "sha256:2a0f935c3e4638097e63d19a156b2b19456f4fe1f21f6303648272f3fc38b7ba"
           PKGPOOL_EXPECTED_STAGE: candidate
         run: bash scripts/state/verify.sh
 
@@ -265,6 +266,7 @@ jobs:
           PKGPOOL_STATE_DIR: ${{ runner.temp }}/ahriman-state
           PKGPOOL_SOURCE_COMMIT: ${{ github.sha }}
           PKGPOOL_AHRIMAN_VERSION: "2.24.0"
+          PKGPOOL_AHRIMAN_IMAGE_DIGEST: "sha256:2a0f935c3e4638097e63d19a156b2b19456f4fe1f21f6303648272f3fc38b7ba"
           PKGPOOL_REPOSITORY: nymarea-stable
           PKGPOOL_ARCHITECTURE: x86_64
           PKGPOOL_UPDATE_MAIN: "true"
