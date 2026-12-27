@@ -87,7 +87,7 @@ The build job:
 
 The Build job has no signing key and no GitHub Release write permission. The Ahriman container receives neither the GHCR login token nor the GitHub Release token.
 
-The separate Publish job restores the State candidate, imports the signing key, runs `repo-sign` and then `repo-triggers` with the publish profile, and verifies that the local repository database, signature, and all repository assets exist in the expected GitHub Release. It intentionally does not run `repo-update`, because that command can initiate package builds. Only after Release verification does it publish an immutable State snapshot and advance State `:main`. Cache promotion is best-effort and happens afterward.
+The separate Publish job restores the State candidate, imports the signing key, runs `repo-sign` and then only `repo-triggers ahriman.core.upload.UploadTrigger` with the publish profile, and verifies that the local repository database, signature, and all repository assets exist in the expected GitHub Release. It intentionally does not run `repo-update`, because that command can initiate package builds. Only after Release verification does it publish an immutable State snapshot and advance State `:main`. Cache promotion is best-effort and happens afterward.
 
 Package deletions are rejected. A package retirement process must be designed and reviewed separately.
 
