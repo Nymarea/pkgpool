@@ -84,7 +84,7 @@ docker run --rm --init \
   --mount "type=bind,src=$PKGPOOL_STATE_DIR,dst=/var/lib/ahriman" \
   --mount "type=bind,src=$PKGPOOL_CONFIG_FILE,dst=/etc/ahriman.ini.d/10-pkgpool.ini,readonly" \
   --mount "type=bind,src=$GNUPGHOME_DIR,dst=/run/ahriman/gnupg" \
-  "$IMAGE" --log-handler console -a "$ARCHITECTURE" -r "$REPOSITORY" repo-triggers
+  "$IMAGE" --log-handler console -a "$ARCHITECTURE" -r "$REPOSITORY" repo-triggers ahriman.core.upload.UploadTrigger
 
 [[ -s "$PKGPOOL_STATE_DIR/ahriman.db" ]] || die "Ahriman state disappeared after repository update"
 docker image rm "$IMAGE" >/dev/null 2>&1 || true
