@@ -6,6 +6,7 @@ die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 : "${PKGPOOL_CACHE_TAG:?PKGPOOL_CACHE_TAG is required}"
 : "${PKGPOOL_STATE_DIR:?PKGPOOL_STATE_DIR is required}"
 : "${PKGPOOL_CACHE_MANIFEST:?PKGPOOL_CACHE_MANIFEST is required}"
+: "${PKGPOOL_STATE_MANIFEST:?PKGPOOL_STATE_MANIFEST is required}"
 : "${PKGPOOL_AHRIMAN_VERSION:?PKGPOOL_AHRIMAN_VERSION is required}"
 : "${PKGPOOL_REPOSITORY:?PKGPOOL_REPOSITORY is required}"
 : "${PKGPOOL_ARCHITECTURE:?PKGPOOL_ARCHITECTURE is required}"
@@ -16,9 +17,16 @@ root="$PKGPOOL_STATE_DIR"
 image="$PKGPOOL_CACHE_IMAGE:$PKGPOOL_CACHE_TAG"
 mkdir -p "$root"
 rm -f "$PKGPOOL_CACHE_MANIFEST"
+state_schema="$(jq -r '.schema_version // empty' "$PKGPOOL_STATE_MANIFEST")"
 discard_cache() {
-  sudo rm -rf -- "$root/chroot" "$root/cache" "$root/pacman"
-  sudo install -d -o 643 -g 643 "$root/chroot" "$root/cache" "$root/pacman"
+  if [[ "$state_schema" == 1 ]]; then
+    # Preserve the old monolithic image cache if no compatible split cache
+    # can be restored. The first successful run will publish it separately.
+    sudo install -d -o 643 -g 643 "$root/chroot" "$root/cache" "$root/pacman"
+  else
+    sudo rm -rf -- "$root/chroot" "$root/cache" "$root/pacman"
+    sudo install -d -o 643 -g 643 "$root/chroot" "$root/cache" "$root/pacman"
+  fi
 }
 if ! pull_output="$(docker pull "$image" 2>&1)"; then
   printf '%s\n' "$pull_output" >&2
