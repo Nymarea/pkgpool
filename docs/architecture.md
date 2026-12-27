@@ -123,7 +123,7 @@ It excludes:
 
 The image is based on `scratch`, has no entrypoint or runtime, and preserves Ahriman's expected UID/GID `643:643` for State data. Its Dockerfile uses separate OCI layers for the database, package archive, repository metadata, and generated configuration. Each data layer has an 8 GiB preflight guard. The image is assembled from a streamed tar build context to avoid staging another complete copy of large archives on the runner.
 
-State manifest schema 2 records `kind=state`, Ahriman version, repository/architecture inventory, source commit, workflow run, and stage. The verifier accepts the existing schema-1 monolithic image only for the one-time migration.
+State manifest schema 2 records `kind=state`, Ahriman version and exact pinned image digest, repository/architecture inventory, source commit, workflow run, and stage. The verifier accepts the existing schema-1 monolithic image only for the one-time migration.
 
 ### Build Cache
 
