@@ -170,7 +170,6 @@ jobs:
           PKGPOOL_AHRIMAN_IMAGE_DIGEST: "sha256:2a0f935c3e4638097e63d19a156b2b19456f4fe1f21f6303648272f3fc38b7ba"
           PKGPOOL_REPOSITORY: nymarea-stable
           PKGPOOL_ARCHITECTURE: x86_64
-          PKGPOOL_GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: bash scripts/state/publish-cache.sh
 
       - name: Push candidate Repository State to GHCR
@@ -185,7 +184,6 @@ jobs:
           PKGPOOL_REPOSITORY: nymarea-stable
           PKGPOOL_ARCHITECTURE: x86_64
           PKGPOOL_UPDATE_MAIN: "false"
-          PKGPOOL_GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: bash scripts/state/publish.sh
 
       - name: Report empty selection
@@ -268,7 +266,6 @@ jobs:
           PKGPOOL_REPOSITORY: nymarea-stable
           PKGPOOL_ARCHITECTURE: x86_64
           PKGPOOL_UPDATE_MAIN: "true"
-          PKGPOOL_GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: bash scripts/state/publish.sh
 
       - name: Promote Build Cache after State succeeds
