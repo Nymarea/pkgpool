@@ -248,6 +248,15 @@ jobs:
           PKGPOOL_GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: bash scripts/publish-repository.sh
 
+      - name: Verify Release assets before State promotion
+        env:
+          PKGPOOL_STATE_DIR: ${{ runner.temp }}/ahriman-state
+          PKGPOOL_REPOSITORY: nymarea-stable
+          PKGPOOL_ARCHITECTURE: x86_64
+          PKGPOOL_RELEASE_TAG: nymarea-stable-x86_64
+          PKGPOOL_GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash scripts/verify-release.sh
+
       - name: Publish immutable Repository State and advance main
         env:
           PKGPOOL_STATE_IMAGE: ghcr.io/nymarea/pkgpool-state
