@@ -107,7 +107,7 @@ Cache tags:
 
 Keep at least the current and previous known-good State snapshots. Candidate tags can be removed after the corresponding workflow has completed and the final State snapshot is verified. GHCR storage and bandwidth policies can change; review current GitHub Packages terms periodically.
 
-Each State and Cache data layer has an 8 GiB safety ceiling, below GHCR's 10 GB per-layer limit. State is authoritative and fails closed if any layer exceeds its guard. Cache is optional and its publication is skipped when oversized. Hosted runner disk capacity is finite too; streamed build contexts reduce explicit staging copies but do not eliminate Docker's local layer storage. Measure peak disk use and build duration before adding large packages.
+Each independently copied State data layer has an 8 GiB safety ceiling, below GHCR's 10 GB per-layer limit. The Cache is imported as one filesystem layer, with an 8 GiB aggregate guard across chroot, source cache, and pacman cache. State is authoritative and fails closed if any layer exceeds its guard. Cache is optional and its publication is skipped when oversized. Hosted runner disk capacity is finite too; streamed tar contexts reduce explicit staging copies but do not eliminate Docker's local layer storage. Measure peak disk use and build duration before adding large packages.
 
 ## Failure and recovery
 
