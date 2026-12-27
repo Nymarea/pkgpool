@@ -38,7 +38,7 @@ if ! pull_output="$(docker pull "$image" 2>&1)"; then
   exit 0
 fi
 printf '%s\n' "$pull_output"
-if ! container_id="$(docker create "$image" 2>&1)"; then
+if ! container_id="$(docker create "$image" /bin/true 2>&1)"; then
   printf 'warning: cannot create Build Cache container; rebuilding cache. %s\\n' "$container_id" >&2
   discard_cache
   exit 0
