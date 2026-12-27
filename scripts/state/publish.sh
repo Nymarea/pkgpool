@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Snapshot /var/lib/ahriman into a data-only OCI image and push immutable state.
+# Snapshot authoritative Repository State into a data-only OCI image.
+# Build caches are deliberately excluded and published by publish-cache.sh.
 set -Eeuo pipefail
 
 ROOT_DIR="$(cd -- "$(dirname -- "$0")/../.." && pwd -P)"
@@ -16,41 +17,46 @@ die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 : "${PKGPOOL_STATE_STAGE:?PKGPOOL_STATE_STAGE is required}"
 
 [[ -s "$PKGPOOL_STATE_DIR/ahriman.db" ]] || die "Ahriman database is missing; refusing to snapshot"
+[[ ! -e "$PKGPOOL_STATE_DIR/ahriman.db-wal" && ! -e "$PKGPOOL_STATE_DIR/ahriman.db-shm" ]] || die "SQLite WAL/SHM sidecars remain; close Ahriman cleanly before snapshotting"
 [[ "$PKGPOOL_SOURCE_COMMIT" =~ ^[0-9a-f]{40}$ ]] || die "source commit must be a full Git SHA"
 [[ "$PKGPOOL_STATE_STAGE" == candidate || "$PKGPOOL_STATE_STAGE" == published || "$PKGPOOL_STATE_STAGE" == initialized ]] || die "invalid state stage"
 [[ "$PKGPOOL_REPOSITORY" == nymarea-stable && "$PKGPOOL_ARCHITECTURE" == x86_64 ]] || die "unsupported repository/architecture"
 command -v docker >/dev/null 2>&1 || die "Docker is required"
 command -v jq >/dev/null 2>&1 || die "jq is required"
+command -v tar >/dev/null 2>&1 || die "tar is required"
 
-if [[ -n "${PKGPOOL_GITHUB_TOKEN:-}" ]] && grep -R -F -l -- "$PKGPOOL_GITHUB_TOKEN" "$PKGPOOL_STATE_DIR" >/dev/null 2>&1; then
-  die "GitHub token material was found in Ahriman state; refusing to publish state image"
+# Ahriman's repository queue is transient. Never persist an incomplete queue.
+queue="$PKGPOOL_STATE_DIR/packages/$PKGPOOL_REPOSITORY/$PKGPOOL_ARCHITECTURE"
+if [[ -d "$queue" ]] && find "$queue" -mindepth 1 -print -quit | grep -q .; then
+  die "Ahriman's transient package queue is not empty: $queue"
 fi
-if grep -R -E -l -- 'BEGIN PGP PRIVATE KEY BLOCK|BEGIN OPENSSH PRIVATE KEY' "$PKGPOOL_STATE_DIR" >/dev/null 2>&1; then
-  die "private-key material was found in Ahriman state; refusing to publish state image"
+
+mkdir -p \
+  "$PKGPOOL_STATE_DIR/archive/packages" \
+  "$PKGPOOL_STATE_DIR/archive/repos" \
+  "$PKGPOOL_STATE_DIR/repository/$PKGPOOL_REPOSITORY/$PKGPOOL_ARCHITECTURE" \
+  "$PKGPOOL_STATE_DIR/.config/ahriman"
+
+if [[ -n "${PKGPOOL_GITHUB_TOKEN:-}" ]] &&
+   grep -R -F -l -- "$PKGPOOL_GITHUB_TOKEN" "$PKGPOOL_STATE_DIR/ahriman.db" "$PKGPOOL_STATE_DIR/archive" "$PKGPOOL_STATE_DIR/repository" "$PKGPOOL_STATE_DIR/.config" >/dev/null 2>&1; then
+  die "GitHub token material was found in Repository State"
+fi
+if grep -R -E -l -- 'BEGIN PGP PRIVATE KEY BLOCK|BEGIN OPENSSH PRIVATE KEY' \
+  "$PKGPOOL_STATE_DIR/ahriman.db" "$PKGPOOL_STATE_DIR/archive" "$PKGPOOL_STATE_DIR/repository" "$PKGPOOL_STATE_DIR/.config" >/dev/null 2>&1; then
+  die "private-key material was found in Repository State"
 fi
 
-state_kib="$(du -sk "$PKGPOOL_STATE_DIR" | awk '{print $1}')"
-max_kib=$((9 * 1024 * 1024))
-(( state_kib <= max_kib )) || die "Ahriman state exceeds the 9 GiB safety limit for a single OCI layer"
+# Each COPY becomes its own OCI layer. Stay conservatively below GHCR's
+# per-layer limit; never omit authoritative data to make an image fit.
+max_kib=$((8 * 1024 * 1024))
+for path in ahriman.db archive/packages archive/repos repository .config/ahriman; do
+  size_kib="$(du -sk "$PKGPOOL_STATE_DIR/$path" | awk '{print $1}')"
+  (( size_kib <= max_kib )) || die "Repository State layer '$path' exceeds the 8 GiB safety limit"
+done
 
-staging="$(mktemp -d "${RUNNER_TEMP:-/tmp}/pkgpool-state.XXXXXX")"
-moved_state=false
-cleanup() {
-  status=$?
-  if [[ "$moved_state" == true && -d "$staging/var/lib/ahriman" ]]; then
-    rmdir "$PKGPOOL_STATE_DIR" 2>/dev/null || true
-    mv "$staging/var/lib/ahriman" "$PKGPOOL_STATE_DIR"
-  fi
-  rm -rf -- "$staging"
-  exit "$status"
-}
+metadata_dir="$(mktemp -d "${RUNNER_TEMP:-/tmp}/pkgpool-state-meta.XXXXXX")"
+cleanup() { rm -rf -- "$metadata_dir"; }
 trap cleanup EXIT
-
-mkdir -p "$staging/var/lib"
-mv "$PKGPOOL_STATE_DIR" "$staging/var/lib/ahriman"
-moved_state=true
-mkdir -p "$staging/metadata"
-cp "$ROOT_DIR/oci/pkgpool-state/.dockerignore" "$staging/.dockerignore"
 
 jq -n \
   --arg version "$PKGPOOL_AHRIMAN_VERSION" \
@@ -61,7 +67,8 @@ jq -n \
   --arg repository "$PKGPOOL_REPOSITORY" \
   --arg architecture "$PKGPOOL_ARCHITECTURE" \
   '{
-    schema_version: 1,
+    schema_version: 2,
+    kind: "state",
     ahriman_version: $version,
     repository_root: "/var/lib/ahriman",
     source_commit: $commit,
@@ -69,27 +76,24 @@ jq -n \
     workflow_run_attempt: $run_attempt,
     stage: $stage,
     repositories: [{name: $repository, architecture: $architecture}]
-  }' > "$staging/metadata/manifest.json"
+  }' > "$metadata_dir/manifest.json"
 
-image="$PKGPOOL_STATE_IMAGE"
-tagged_image="$image:$PKGPOOL_STATE_TAG"
-docker build --pull=false \
-  --label "org.opencontainers.image.source=https://github.com/Nymarea/pkgpool" \
-  --label "org.opencontainers.image.title=Nymarea pkgpool Ahriman state" \
-  --label "org.opencontainers.image.version=$PKGPOOL_AHRIMAN_VERSION" \
-  --tag "$tagged_image" \
-  --file "$ROOT_DIR/oci/pkgpool-state/Dockerfile" \
-  "$staging"
+tagged_image="$PKGPOOL_STATE_IMAGE:$PKGPOOL_STATE_TAG"
+# Stream the selected authoritative paths into Docker. This avoids a second
+# full copy of the package archive on the runner's limited SSD.
+tar -cf - \
+  -C "$ROOT_DIR/oci/pkgpool-state" Dockerfile \
+  -C "$PKGPOOL_STATE_DIR" ahriman.db archive/packages archive/repos repository .config/ahriman \
+  -C "$metadata_dir" manifest.json |
+  docker build --pull=false \
+    --label "org.opencontainers.image.source=https://github.com/Nymarea/pkgpool" \
+    --label "org.opencontainers.image.title=Nymarea pkgpool Repository State" \
+    --label "org.opencontainers.image.version=$PKGPOOL_AHRIMAN_VERSION" \
+    --tag "$tagged_image" --file Dockerfile -
 
 docker push "$tagged_image"
-
 if [[ "${PKGPOOL_UPDATE_MAIN:-false}" == "true" ]]; then
-  docker tag "$tagged_image" "$image:main"
-  docker push "$image:main"
+  docker tag "$tagged_image" "$PKGPOOL_STATE_IMAGE:main"
+  docker push "$PKGPOOL_STATE_IMAGE:main"
 fi
-
-# On success, the runner is ephemeral; do not copy the full state back and
-# double peak disk use. On failure, the trap restores it for diagnostics.
-moved_state=false
-rm -rf -- "$staging"
-trap - EXIT
+printf 'Published Repository State image %s.\n' "$tagged_image"
