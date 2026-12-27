@@ -11,6 +11,7 @@ die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 
 command -v gh >/dev/null 2>&1 || die "GitHub CLI (gh) is required"
 command -v jq >/dev/null 2>&1 || die "jq is required"
+command -v sudo >/dev/null 2>&1 || die "sudo is required"
 
 repository_dir="$PKGPOOL_STATE_DIR/repository/$PKGPOOL_REPOSITORY/$PKGPOOL_ARCHITECTURE"
 database="$repository_dir/$PKGPOOL_REPOSITORY.db"
@@ -26,7 +27,7 @@ release_id="$(jq -r '.id // empty' <<<"$release_json")"
 remote_assets="$(gh api --paginate "repos/Nymarea/pkgpool/releases/$release_id/assets" --jq '.[].name')"
 [[ -n "$remote_assets" ]] || die "GitHub Release has no assets: $PKGPOOL_RELEASE_TAG"
 
-mapfile -t expected_assets < <(find "$repository_dir" -maxdepth 1 \( -type f -o -type l \) -printf '%f\n' | sort -u)
+mapfile -t expected_assets < <(sudo find "$repository_dir" -maxdepth 1 \( -type f -o -type l \) -printf '%f\n' | sort -u)
 (("${#expected_assets[@]}" > 0)) || die "local repository directory contains no publishable assets"
 
 missing=()
