@@ -69,11 +69,18 @@ fi
 # A valid split cache supersedes any legacy cache directories in the State image.
 sudo rm -rf -- "$root/chroot" "$root/cache" "$root/pacman"
 sudo install -d -o 643 -g 643 "$root/chroot" "$root/cache" "$root/pacman"
-for path in chroot cache pacman; do
-  if ! docker cp -a "$container_id:/var/lib/ahriman/$path/." "$root/$path/"; then
-    printf 'warning: Build Cache data is incomplete; discarding cache.\\n' >&2
-    reset_cache
-    exit 0
-  fi
-done
+# Export the stopped container's root filesystem and extract only the three
+# cache paths as root. This retains numeric owners, permissions, ACLs and
+# extended attributes that a plain recursive copy may not preserve.
+if ! docker export "$container_id" |
+  sudo tar -xpf - --numeric-owner --same-owner --same-permissions \
+    --xattrs --xattrs-include='*' --acls --selinux --strip-components=3 \
+    -C "$root" --wildcards \
+    'var/lib/ahriman/chroot*' \
+    'var/lib/ahriman/cache*' \
+    'var/lib/ahriman/pacman*'; then
+  printf 'warning: Build Cache data is incomplete; discarding cache.\\n' >&2
+  reset_cache
+  exit 0
+fi
 printf 'Restored optional Ahriman Build Cache from %s.\n' "$image"
