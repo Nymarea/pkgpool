@@ -69,9 +69,9 @@ tagged_image="$PKGPOOL_CACHE_IMAGE:$PKGPOOL_CACHE_TAG"
 # Tar as root with numeric ownership: devtools chroot contains root-owned files
 # and other UIDs. docker import preserves those owners and reads stdin directly,
 # avoiding a second on-disk copy of the chroot.
-if ! sudo tar --numeric-owner -cf - \
-  --transform='s,^,var/lib/ahriman/,' -C "$PKGPOOL_STATE_DIR" chroot cache pacman \
-  --transform='s,^,metadata/,' -C "$metadata_dir" manifest.json |
+if ! sudo tar --numeric-owner \
+  --transform='s,^chroot,var/lib/ahriman/chroot,;s,^cache,var/lib/ahriman/cache,;s,^pacman,var/lib/ahriman/pacman,;s,^manifest.json,metadata/manifest.json,' \
+  -cf - -C "$PKGPOOL_STATE_DIR" chroot cache pacman -C "$metadata_dir" manifest.json |
   docker import \
     --change "LABEL org.opencontainers.image.source=https://github.com/Nymarea/pkgpool" \
     --change "LABEL org.opencontainers.image.title=Nymarea pkgpool Build Cache" \
