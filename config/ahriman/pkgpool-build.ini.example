@@ -11,7 +11,7 @@ triggers[] = ahriman.core.housekeeping.EventsRotationTrigger
 keep_built_packages = 2
 
 [logs-rotation]
-keep_last_records = 10
+keep_last_logs = 10
 
 [events-rotation]
-keep_last_records = 100
+keep_last_events = 100
