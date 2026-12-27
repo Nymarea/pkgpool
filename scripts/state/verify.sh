@@ -20,8 +20,13 @@ case "$schema" in
       "$PKGPOOL_STATE_MANIFEST" >/dev/null || die "malformed legacy state manifest"
     ;;
   2)
-    jq -e '.kind == "state" and .repository_root == "/var/lib/ahriman" and (.repositories | type == "array")' \
-      "$PKGPOOL_STATE_MANIFEST" >/dev/null || die "malformed split Repository State manifest"
+    : "${PKGPOOL_AHRIMAN_IMAGE_DIGEST:?PKGPOOL_AHRIMAN_IMAGE_DIGEST is required for schema-2 State}"
+    jq -e --arg digest "$PKGPOOL_AHRIMAN_IMAGE_DIGEST" '
+      .kind == "state" and
+      .repository_root == "/var/lib/ahriman" and
+      .ahriman_image_digest == $digest and
+      (.repositories | type == "array")
+    ' "$PKGPOOL_STATE_MANIFEST" >/dev/null || die "malformed or incompatible split Repository State manifest"
     ;;
   *) die "unsupported Repository State schema version: $schema" ;;
 esac
