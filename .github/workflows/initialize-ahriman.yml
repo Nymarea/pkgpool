@@ -23,12 +23,12 @@ jobs:
 
       - name: Initialize Ahriman
         env:
-          PKGPOOL_STATE_DIR: §${{ vars.PKGPOOL_STATE_DIR }}
-          PKGPOOL_CONFIG_FILE: §${{ vars.PKGPOOL_CONFIG_FILE }}
-          PKGPOOL_GNUPGHOME_DIR: §${{ vars.PKGPOOL_GNUPGHOME_DIR }}
-          PKGPOOL_GPG_KEY: §${{ vars.PKGPOOL_GPG_KEY }}
-          PKGPOOL_PACKAGER: §${{ vars.PKGPOOL_PACKAGER }}
-          PKGPOOL_GITHUB_TOKEN: §${{ secrets.PKGPOOL_GITHUB_TOKEN }}
+          PKGPOOL_STATE_DIR: ${{ vars.PKGPOOL_STATE_DIR }}
+          PKGPOOL_CONFIG_FILE: ${{ vars.PKGPOOL_CONFIG_FILE }}
+          PKGPOOL_GNUPGHOME_DIR: ${{ vars.PKGPOOL_GNUPGHOME_DIR }}
+          PKGPOOL_GPG_KEY: ${{ vars.PKGPOOL_GPG_KEY }}
+          PKGPOOL_PACKAGER: ${{ vars.PKGPOOL_PACKAGER }}
+          PKGPOOL_GITHUB_TOKEN: ${{ secrets.PKGPOOL_GITHUB_TOKEN }}
           PKGPOOL_AHRIMAN_IMAGE: ghcr.io/arcan1s/ahriman:2.24.0
           PKGPOOL_REPOSITORY: nymarea-stable
           PKGPOOL_ARCHITECTURE: x86_64
