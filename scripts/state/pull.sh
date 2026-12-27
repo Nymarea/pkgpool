@@ -26,7 +26,7 @@ if ! pull_output="$(docker pull "$IMAGE" 2>&1)"; then
 fi
 printf '%s\n' "$pull_output"
 
-container_id="$(docker create "$IMAGE")"
+container_id="$(docker create "$IMAGE" /bin/true)"
 cleanup() {
   docker rm -f "$container_id" >/dev/null 2>&1 || true
   docker image rm "$IMAGE" >/dev/null 2>&1 || true
