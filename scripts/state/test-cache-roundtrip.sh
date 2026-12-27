@@ -7,7 +7,7 @@ for command_name in docker jq sudo tar stat setpriv; do
   command -v "$command_name" >/dev/null 2>&1 || die "$command_name is required"
 done
 
-tmp="$(mktemp -d "${RUNNER_TEMP:-/tmp}/pkgpool-cache-roundtrip.XXXXXX")"
+tmp="$(mktemp -d /tmp/pkgpool-cache-roundtrip.XXXXXX)"
 chmod 755 "$tmp"
 source_root="$tmp/source"
 metadata_dir="$tmp/metadata"
