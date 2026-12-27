@@ -1,0 +1,36 @@
+name: Initialize Ahriman build repository
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pkgpool-ahriman-initialize
+  cancel-in-progress: false
+
+jobs:
+  initialize:
+    name: Initialize nymarea-stable / x86_64
+    runs-on: [self-hosted, linux, x64, pkgpool]
+    timeout-minutes: 30
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Initialize Ahriman
+        env:
+          PKGPOOL_STATE_DIR: §${{ vars.PKGPOOL_STATE_DIR }}
+          PKGPOOL_CONFIG_FILE: §${{ vars.PKGPOOL_CONFIG_FILE }}
+          PKGPOOL_GNUPGHOME_DIR: §${{ vars.PKGPOOL_GNUPGHOME_DIR }}
+          PKGPOOL_GPG_KEY: §${{ vars.PKGPOOL_GPG_KEY }}
+          PKGPOOL_PACKAGER: §${{ vars.PKGPOOL_PACKAGER }}
+          PKGPOOL_GITHUB_TOKEN: §${{ secrets.PKGPOOL_GITHUB_TOKEN }}
+          PKGPOOL_AHRIMAN_IMAGE: ghcr.io/arcan1s/ahriman:2.24.0
+          PKGPOOL_REPOSITORY: nymarea-stable
+          PKGPOOL_ARCHITECTURE: x86_64
+        shell: bash
+        run: bash scripts/setup-ahriman.sh
