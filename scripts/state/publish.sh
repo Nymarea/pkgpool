@@ -25,7 +25,6 @@ command -v docker >/dev/null 2>&1 || die "Docker is required"
 command -v jq >/dev/null 2>&1 || die "jq is required"
 command -v tar >/dev/null 2>&1 || die "tar is required"
 command -v sudo >/dev/null 2>&1 || die "sudo is required"
-command -v sudo >/dev/null 2>&1 || die "sudo is required"
 
 queue="$PKGPOOL_STATE_DIR/packages/$PKGPOOL_REPOSITORY/$PKGPOOL_ARCHITECTURE"
 if [[ -d "$queue" ]] && sudo find "$queue" -mindepth 1 -print -quit | grep -q .; then
@@ -40,7 +39,7 @@ fi
 sudo install -d -o 643 -g 643 "$PKGPOOL_STATE_DIR/archive/repos"
 
 while IFS= read -r -d '' link; do
-  [[ -e "$link" ]] || die "dangling repository package symlink: $link"
+  sudo test -e "$link" || die "dangling repository package symlink: $link"
 done < <(sudo find "$PKGPOOL_STATE_DIR/repository/$PKGPOOL_REPOSITORY/$PKGPOOL_ARCHITECTURE" -type l -print0)
 
 # The State image is built from an explicit allowlist. The GPG home and
