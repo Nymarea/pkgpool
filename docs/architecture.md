@@ -1,19 +1,19 @@
 # pkgpool architecture
 
-## Purpose and trust boundaries
+## Purpose and invariants
 
-pkgpool is the source-of-truth Git repository and automation entry point for Nymarea's pacman-compatible binary repositories. Ahriman manages package builds, repository databases, signing, and GitHub Releases publication.
+pkgpool is the source-of-truth Git repository and automation entry point for Nymarea's pacman-compatible binary repositories. Ahriman 2.24.0 manages package builds, repository databases, signing, and GitHub Releases publication.
 
-The design separates four responsibilities:
+The architecture separates package sources, authoritative Repository State, disposable Build Cache, and ephemeral compute.
 
-| Responsibility | System | Durable? |
-| --- | --- | --- |
-| Package source and workflow definitions | GitHub repository `Nymarea/pkgpool`, branch `main` | Yes |
-| Build compute | GitHub-hosted `ubuntu-24.04` runner | No; ephemeral |
-| Ahriman working state | Private GHCR OCI image `ghcr.io/nymarea/pkgpool-state` | Yes |
-| Client distribution | GitHub Releases | Yes |
-
-No self-hosted runner, personal VM, Actions Cache, or long-lived runner disk is part of the target architecture.
+1. Repository State is authoritative; Build Cache is optional.
+2. A failed build never changes the canonical State tag.
+3. PKGBUILD execution never receives the repository signing key.
+4. The publish job never executes PKGBUILDs.
+5. State and Cache images are independently verifiable.
+6. State snapshots are immutable; mutable `:main` is a promotion pointer.
+7. Only one workflow may mutate `nymarea-stable/x86_64` at a time.
+8. GitHub Actions Cache is not used as persistent storage.
 
 ## Initial scope
 
@@ -25,11 +25,12 @@ No self-hosted runner, personal VM, Actions Cache, or long-lived runner disk is 
 | Release tag | `nymarea-stable-x86_64` |
 | Ahriman runtime | `ghcr.io/arcan1s/ahriman@sha256:2a0f935c3e4638097e63d19a156b2b19456f4fe1f21f6303648272f3fc38b7ba` (2.24.0) |
 | State image | `ghcr.io/nymarea/pkgpool-state` |
+| Cache image | `ghcr.io/nymarea/pkgpool-build-cache` |
 | Runner | Ephemeral GitHub-hosted `ubuntu-24.04` |
 | Signing | Repository database signature |
 | Package sources | Empty at bootstrap |
 
-The Ahriman image is pinned by digest rather than a moving tag. Upgrade it deliberately after reviewing release notes and testing state compatibility.
+The Ahriman image is pinned by digest. Upgrade it deliberately after reviewing release notes and testing State/Cache compatibility.
 
 ## Source tree and repository identity
 
@@ -37,13 +38,13 @@ The Ahriman image is pinned by digest rather than a moving tag. Upgrade it delib
 packages/
 └── <pkgbase>/
     ├── PKGBUILD
-    ├── files/       # optional
-    └── patches/     # optional
+    ├── files/       # optional tracked local sources
+    └── patches/     # optional patches
 ```
 
 One directory represents one PKGBUILD package base. Its name must match `pkgbase` from `makepkg --printsrcinfo`. Split outputs stay together. Sources are not copied into channel- or architecture-specific trees.
 
-Channels are separate Ahriman repositories, not separate Git branches. Stable is the only enabled channel. Testing is reserved.
+Channels are separate Ahriman repositories, not separate Git branches. `main` remains the single source branch.
 
 | Channel | Ahriman repository | Architecture | Release tag |
 | --- | --- | --- | --- |
@@ -62,81 +63,189 @@ The GitHub repository remains `Nymarea/pkgpool`. Ahriman's `use_full_release_nam
 - `arch=('any')` means the artifact is architecture-independent. It is not a third pacman architecture or a separate repository.
 - An `any` package is built once. A future aarch64 repository must explicitly receive/import the same artifact; an x86_64 Ahriman build does not automatically populate another architecture repository.
 
-## Shared Ahriman state
+## Ahriman filesystem model
 
-The OCI state image represents the **entire** `/var/lib/ahriman` tree, not one repository or architecture. Ahriman stores both shared data (database, archive, cache, and chroot) and repository/architecture-scoped data below this root. Splitting state images by channel or architecture would duplicate shared data and create consistency problems.
+The Ahriman root remains `/var/lib/ahriman`. We do not change its internal layout or introduce symlinks to simulate a different root. State and Cache are separated only at the OCI-image boundary; during build and restore, all paths return to their normal Ahriman locations.
 
-The state image is a data-only OCI image:
-- based on `scratch`;
-- contains only `/var/lib/ahriman` and a small metadata manifest;
-- has no entrypoint, runtime, volume declaration, token, or private GPG home;
-- preserves Ahriman's numeric ownership as UID/GID `643:643`.
+```text
+/var/lib/ahriman/
+├── ahriman.db
+├── archive/
+│   ├── packages/              # authoritative built package archive
+│   └── repos/                 # optional repository snapshots
+├── repository/
+│   └── nymarea-stable/x86_64/ # repository metadata and package symlinks
+├── .config/
+│   └── ahriman/               # generated Ahriman service configuration
+├── chroot/
+│   └── nymarea-stable/        # one devtools chroot per Ahriman repository
+├── cache/                     # local PKGBUILD and VCS cache
+├── pacman/
+│   └── nymarea-stable/x86_64/ # pacman database cache
+└── packages/
+    └── nymarea-stable/x86_64/ # transient prebuilt-package queue
+```
 
-The manifest records schema version, Ahriman version, repository/architecture inventory, source commit, workflow run, and state stage. Immutable run-specific tags provide rollback points. The mutable `:main` tag is advanced only after the final signed repository state has been published successfully.
+Lifecycle distinctions:
 
-## Build and publish trust separation
+- `archive/packages` is common to repositories and architectures and stores the actual package files.
+- `archive/repos` is used for repository snapshots when configured.
+- `repository/<repo>/<arch>` contains repository metadata and symlinks into `archive/packages`.
+- `chroot/<repo>` is one devtools chroot per Ahriman repository, shared across package bases and architectures for that repository.
+- `cache` is common across repositories and architectures.
+- `pacman/<repo>/<arch>` is repository/architecture-specific.
+- `packages/<repo>/<arch>` is a temporary prebuilt-package queue handled by Ahriman's update process.
+
+The archive and repository trees are a single consistency unit. Their symlinks must be preserved; do not copy only one of them.
+
+## Lifecycle domains
+
+### Source
+
+Git contains PKGBUILDs, tracked package files, configuration examples, workflows, scripts, and documentation. No package archives, active runtime state, credentials, or private signing keys belong in Git.
+
+### Repository State
+
+OCI image: `ghcr.io/nymarea/pkgpool-state`
+
+The authoritative State image contains:
+
+- `ahriman.db`;
+- `archive/packages` and `archive/repos`;
+- `repository/`;
+- generated `.config/ahriman/`.
+
+It excludes:
+
+- `chroot/`, `cache/`, and `pacman/` (separate Build Cache);
+- `packages/<repo>/<arch>/` (transient queue; it must be empty before snapshot);
+- GnuPG home, GitHub credentials, active publish configuration, and secrets.
+
+The image is based on `scratch`, has no entrypoint or runtime, and preserves Ahriman's expected UID/GID `643:643` for State data. Its Dockerfile uses separate OCI layers for the database, package archive, repository metadata, and generated configuration. Each data layer has an 8 GiB preflight guard. The image is assembled from a streamed tar build context to avoid staging another complete copy of large archives on the runner.
+
+State manifest schema 2 records `kind=state`, Ahriman version, repository/architecture inventory, source commit, workflow run, and stage. The verifier accepts the existing schema-1 monolithic image only for the one-time migration.
+
+### Build Cache
+
+OCI image: `ghcr.io/nymarea/pkgpool-build-cache`
+
+The optional Cache image contains:
+
+- `chroot/<repo>`: devtools build environment;
+- `cache/`: local PKGBUILD and VCS cache;
+- `pacman/<repo>/<arch>`: local pacman database caches.
+
+It never contains `ahriman.db`, package archives, repository metadata, generated service configuration, GPG home, or credentials.
+
+The Cache is optional. A missing, invalid, incompatible, or oversized Cache must not invalidate Repository State or block publication. If no compatible Cache is available, Ahriman prepares a fresh environment. The restored chroot is reused for every selected package base in one workflow run; it is not cleaned between packages.
+
+The chroot contains a complete devtools root filesystem with mixed file ownership. Its OCI layer must preserve original numeric ownership; do not apply a blanket `--chown` to the chroot contents. The Cache image itself is private because it may contain cached source material.
+
+### Transient data
+
+`packages/<repo>/<arch>` is Ahriman's staging queue for prebuilt packages. It is not persisted in either image. Candidate creation fails closed if any pending entries remain.
+
+## One-time migration from the current State image
+
+The current canonical State image uses schema 1 and may contain the complete Ahriman tree, including chroot/cache/pacman.
+
+On the first build after this split:
+
+1. Restore the legacy State image and verify its schema-1 manifest.
+2. Attempt to restore a compatible Cache image.
+3. If no Cache image exists or it is unusable, preserve the legacy `chroot/`, `cache/`, and `pacman/` paths for the current build.
+4. If a valid Cache image exists, replace the duplicate legacy cache paths with the Cache image contents.
+5. Build packages with Ahriman using its normal filesystem layout.
+6. Publish a schema-2 State candidate and, if it passes the size and secret checks, a Cache candidate.
+7. After Release verification, promote the immutable State snapshot and then best-effort promote Cache.
+
+This is a one-way migration. Once schema-2 State is canonical, missing Cache data is treated as a cache miss and rebuilt.
+
+## OCI images and tags
+
+Two private GHCR packages are used:
+
+- `ghcr.io/nymarea/pkgpool-state`
+- `ghcr.io/nymarea/pkgpool-build-cache`
+
+State tags:
+
+- `:main`: last successfully published State;
+- `:candidate-<run-id>-<attempt>`: unsigned candidate from the build job;
+- `:snapshot-<run-id>-<attempt>`: immutable post-publication State, or the initial State.
+
+Cache tags:
+
+- `:main`: last promoted compatible Cache;
+- `:candidate-<run-id>-<attempt>`: Cache produced by the current build;
+- `:snapshot-<run-id>-<attempt>`: immutable Cache promoted after successful State publication.
+
+State and Cache have independent manifests. Cache manifests record the exact Ahriman image digest, so a cache from another runtime image is rejected. Credentials are never stored in either image or manifest.
+
+## Build and publication flow
 
 ```text
 Pull request
-  |
-  v
-Ephemeral Arch validation container
-  +-- shell syntax, actionlint, makepkg metadata, namcap
-  +-- no secrets, no persistent state, no publication permissions
+  └─ Validate sources in a disposable Arch container (no secrets)
 
-Trusted push to main
-  |
-  v
-GitHub-hosted ubuntu-24.04: build-candidate job
-  +-- pull state image :main
-  +-- restore /var/lib/ahriman
-  +-- run Ahriman with build-only config
-  +-- no GPG key and no Release-write permission
-  +-- push candidate-<run-id>-<attempt> to GHCR
-  |
-  v
-GitHub-hosted ubuntu-24.04: publish job
-  +-- restore candidate state
-  +-- import GPG key into temporary runner storage
-  +-- run Ahriman repo-update with signing and UploadTrigger
-  +-- publish nymarea-stable-x86_64 Release assets
-  +-- push immutable snapshot-<run-id>-<attempt>
-  +-- advance GHCR :main only after snapshot push succeeds
+Trusted push to main / workflow_dispatch
+  └─ Build Candidate job on ephemeral ubuntu-24.04
+      ├─ Restore Repository State :main
+      ├─ Restore optional Build Cache :main
+      ├─ Migrate legacy cache paths if needed
+      ├─ Select package bases from the last successful source commit
+      ├─ Log out of GHCR before executing PKGBUILD code
+      ├─ Build all selected bases with one shared chroot
+      ├─ Log in to GHCR after builds
+      ├─ Push optional Cache candidate
+      └─ Push required State candidate
+          |
+          v
+      Publish job on a fresh ubuntu-24.04 runner
+      ├─ Restore and verify State candidate
+      ├─ Import temporary GPG key
+      ├─ Run repo-update with signing and UploadTrigger
+      ├─ Verify Release assets
+      ├─ Push immutable State snapshot
+      ├─ Advance State :main
+      └─ Best-effort Cache snapshot and :main promotion
 ```
 
-The build job must not receive `PKGPOOL_GPG_PRIVATE_KEY` or a token with GitHub Contents write permission. Its `GITHUB_TOKEN` is limited to reading source and reading/writing the state package. The publish job receives the GPG key and Contents/Packages write permissions, but it does not run PKGBUILD build functions.
+The build profile omits signing and UploadTrigger. The publish profile enables repository signing and GitHub UploadTrigger. The publish job runs repository update but never runs PKGBUILD build functions.
 
-PKGBUILDs are executable Bash and may execute arbitrary commands. Pull-request validation is therefore unprivileged and secretless. Only trusted changes merged to `main` reach the privileged devtools build container. The Ahriman container needs elevated capabilities for devtools mount/cgroup operations; the runner is ephemeral, and the token is not mounted into the build container.
+## Promotion, consistency, and recovery
 
-## State consistency and recovery
+A workflow-level concurrency group serializes State writers. Package diffs are derived from the source commit recorded in the last successfully published State, not only from `github.event.before`; this prevents coalesced pending runs from losing package changes.
 
-A workflow-level concurrency group serializes all state writers. The build job derives its package diff from the source commit recorded in the last successfully published state, not solely from `github.event.before`. This avoids losing package changes when GitHub replaces pending runs in a concurrency group.
+GitHub Releases and GHCR tag promotion are not one atomic transaction. The workflow therefore:
 
-The candidate tag is not the canonical state. If publication fails, `:main` remains at the last successful state. A later run can rebuild from that state. The publish job writes an immutable snapshot first and updates `:main` second. Keep recent snapshots according to a documented retention policy; do not delete the current or previous known-good snapshot.
+1. creates a unique candidate;
+2. signs, uploads, and verifies the Release;
+3. pushes an immutable post-publication State snapshot;
+4. advances State `:main`;
+5. promotes Cache only after State promotion.
 
-The state publisher checks the state size against a conservative 9 GiB ceiling, below GHCR's 10 GB per-layer limit. GitHub-hosted runner disk is also finite. The first real package build must measure state size, peak disk use, and upload time. This architecture is conditional on those measurements fitting the hosted runner; it does not promise unlimited storage or compute.
+If Release upload fails, State `:main` remains unchanged. If State snapshot or promotion fails after Release upload, the public Release may be newer than canonical State; recover by reconciling Ahriman State and Release assets before advancing the pointer. Cache promotion is best-effort and must never invalidate a successful repository publication.
 
-## Signing and secrets
+Never overwrite immutable tags. Retain the current and previous known-good State snapshots. Candidate tags can be cleaned after their workflow is complete and the final snapshot is verified.
 
-The private key is imported from the Actions secret `PKGPOOL_GPG_PRIVATE_KEY` into a temporary GnuPG home for the publish job only. It is never stored in Git, the state image, or a workflow artifact. The publish configuration references the signing fingerprint through `PKGPOOL_GPG_KEY`. Initial state setup and package building do not receive the private key.
+## Size and runner limits
 
-Ahriman 2.24.0 documents that its GPG integration does not support passphrase-protected keys. The dedicated repository key must therefore be unencrypted. This is a security trade-off: limit access to the GitHub secret, protect recovery copies, and rotate the key if exposure is suspected.
+GHCR's per-layer limit is 10 GB. State and Cache data layers use a conservative 8 GiB guard. State is authoritative: if any State layer exceeds its guard, publication fails closed and no directory is silently omitted. Cache is optional: if any Cache layer exceeds its guard, Cache publication is skipped and the repository build may still succeed.
 
-The state snapshot step scans for the current GitHub token and private-key armor markers and fails closed if either appears in the state tree. Do not weaken this check to make a snapshot pass.
+The GitHub-hosted runner also has finite disk capacity. Streaming build contexts avoid an extra explicit staging copy but do not eliminate Docker daemon build-layer disk use. The first real package build must measure State size, Cache size, peak disk use, build duration, and upload time. This design does not promise unlimited storage or compute.
 
-## Channels and future promotion
+## Security boundaries
 
-Testing and aarch64 are reserved, not enabled. The intended promotion invariant is to move an already-tested package archive from Testing to Stable rather than rebuild it. Ahriman supports copying packages and metadata between local repositories, but the exact promotion and signature behavior must be integration-tested before enabling it.
+- Validate jobs: contents read only; no secrets, GHCR write access, or privileged Docker.
+- Build job: runs trusted-after-merge PKGBUILDs on an ephemeral runner; no GPG key and no Release Contents write permission. GHCR login is removed before package execution and restored only for candidate upload.
+- Publish job: has the signing key and Release write permission; does not execute PKGBUILDs.
+- GPG home exists only in temporary Publish-runner storage and is deleted afterward.
+- Job permissions are minimal and concurrency serializes State mutation.
+- Ahriman requires privileged container operation for devtools mount/chroot operations. This is confined to the disposable GitHub-hosted runner, never a self-hosted machine.
+
+Ahriman 2.24.0's GPG integration does not support passphrase-protected keys. Use a dedicated unencrypted repository key, restrict the Actions secret to the publish job, protect recovery copies, and rotate the key if exposure is suspected.
 
 ## Non-goals
 
-The bootstrap does not include Testing publication/promotion, aarch64 builds or `any` artifact import, a keyring package, web UI, multiple runners, custom repository database code, automatic package retirement, or guaranteed operation for state exceeding hosted-runner disk/layer limits.
-
-## References
-
-- [Ahriman Docker image](https://ahriman.readthedocs.io/en/stable/faq/docker.html)
-- [Ahriman configuration](https://ahriman.readthedocs.io/en/stable/configuration.html)
-- [Ahriman command-line reference](https://ahriman.readthedocs.io/en/stable/command-line.html)
-- [GitHub-hosted runners](https://docs.github.com/en/actions/using-github-hosted-runners/about-github-hosted-runners)
-- [GitHub Container Registry](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry)
-- [Arch Linux PKGBUILD](https://wiki.archlinux.org/title/PKGBUILD)
+The bootstrap does not enable Testing publication/promotion, aarch64 builds, `any` artifact import into another architecture repository, automatic package retirement, a custom pacman database implementation, a web UI, or guaranteed operation for state exceeding hosted-runner disk/layer limits.
