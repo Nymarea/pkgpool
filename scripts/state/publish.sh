@@ -38,6 +38,7 @@ fi
 [[ -d "$PKGPOOL_STATE_DIR/archive/packages" ]] || die "authoritative archive/packages directory is missing"
 [[ -d "$PKGPOOL_STATE_DIR/repository/$PKGPOOL_REPOSITORY/$PKGPOOL_ARCHITECTURE" ]] || die "Ahriman repository directory is missing"
 [[ -d "$PKGPOOL_STATE_DIR/.config/ahriman" ]] || die "generated Ahriman service configuration is missing"
+[[ -d "$PKGPOOL_STATE_DIR/.config/ahriman/pacman.conf.d" ]] || die "Ahriman devtools pacman configuration directory is missing"
 sudo install -d -o 643 -g 643 "$PKGPOOL_STATE_DIR/archive/repos"
 
 while IFS= read -r -d '' link; do
