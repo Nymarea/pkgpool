@@ -12,6 +12,7 @@ die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 : "${PKGPOOL_STATE_DIR:?PKGPOOL_STATE_DIR is required}"
 : "${PKGPOOL_SOURCE_COMMIT:?PKGPOOL_SOURCE_COMMIT is required}"
 : "${PKGPOOL_AHRIMAN_VERSION:?PKGPOOL_AHRIMAN_VERSION is required}"
+: "${PKGPOOL_AHRIMAN_IMAGE_DIGEST:?PKGPOOL_AHRIMAN_IMAGE_DIGEST is required}"
 : "${PKGPOOL_REPOSITORY:?PKGPOOL_REPOSITORY is required}"
 : "${PKGPOOL_ARCHITECTURE:?PKGPOOL_ARCHITECTURE is required}"
 : "${PKGPOOL_STATE_STAGE:?PKGPOOL_STATE_STAGE is required}"
@@ -64,6 +65,7 @@ trap cleanup EXIT
 
 jq -n \
   --arg version "$PKGPOOL_AHRIMAN_VERSION" \
+  --arg image_digest "$PKGPOOL_AHRIMAN_IMAGE_DIGEST" \
   --arg commit "$PKGPOOL_SOURCE_COMMIT" \
   --arg stage "$PKGPOOL_STATE_STAGE" \
   --arg run_id "${GITHUB_RUN_ID:-local}" \
@@ -74,6 +76,7 @@ jq -n \
     schema_version: 2,
     kind: "state",
     ahriman_version: $version,
+    ahriman_image_digest: $image_digest,
     repository_root: "/var/lib/ahriman",
     source_commit: $commit,
     workflow_run_id: $run_id,
