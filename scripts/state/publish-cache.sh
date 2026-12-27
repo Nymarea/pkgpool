@@ -16,7 +16,7 @@ command -v docker >/dev/null 2>&1 || die "Docker is required"
 command -v jq >/dev/null 2>&1 || die "jq is required"
 [[ -d "$PKGPOOL_STATE_DIR" ]] || die "Ahriman state directory is missing"
 [[ "$PKGPOOL_SOURCE_COMMIT" =~ ^[0-9a-f]{40}$ ]] || die "source commit must be a full Git SHA"
-mkdir -p "$PKGPOOL_STATE_DIR/chroot" "$PKGPOOL_STATE_DIR/cache" "$PKGPOOL_STATE_DIR/pacman"
+sudo install -d -o 643 -g 643 "$PKGPOOL_STATE_DIR/chroot" "$PKGPOOL_STATE_DIR/cache" "$PKGPOOL_STATE_DIR/pacman"
 max_kib=$((8 * 1024 * 1024))
 for path in chroot cache pacman; do
   size_kib="$(du -sk "$PKGPOOL_STATE_DIR/$path" | awk '{print $1}')"
@@ -58,7 +58,7 @@ jq -n \
   }' > "$metadata_dir/manifest.json"
 tagged_image="$PKGPOOL_CACHE_IMAGE:$PKGPOOL_CACHE_TAG"
 # Stream the build context to avoid a second full copy of a multi-GB chroot.
-tar -cf - \
+if ! tar -cf - \
   -C "$ROOT_DIR/oci/pkgpool-build-cache" Dockerfile \
   -C "$PKGPOOL_STATE_DIR" chroot cache pacman \
   -C "$metadata_dir" manifest.json |
@@ -66,7 +66,11 @@ tar -cf - \
     --label "org.opencontainers.image.source=https://github.com/Nymarea/pkgpool" \
     --label "org.opencontainers.image.title=Nymarea pkgpool Build Cache" \
     --label "org.opencontainers.image.version=$PKGPOOL_AHRIMAN_VERSION" \
-    --tag "$tagged_image" --file Dockerfile -
+    --tag "$tagged_image" --file Dockerfile -; then
+  printf "warning: Build Cache image build failed; Repository State can still be published.\\n" >&2
+  [[ -n "${GITHUB_OUTPUT:-}" ]] && printf "cache_published=false\\n" >> "$GITHUB_OUTPUT"
+  exit 0
+fi
 if ! docker push "$tagged_image"; then
   printf 'warning: Build Cache push failed; Repository State can still be published.\n' >&2
   [[ -n "${GITHUB_OUTPUT:-}" ]] && printf 'cache_published=false\n' >> "$GITHUB_OUTPUT"
