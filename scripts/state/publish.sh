@@ -55,10 +55,16 @@ fi
 # Each COPY becomes its own OCI layer. Stay conservatively below GHCR's
 # per-layer limit; never omit authoritative data to make an image fit.
 max_kib=$((8 * 1024 * 1024))
+state_total_kib=0
 for path in ahriman.db archive/packages archive/repos repository .config/ahriman; do
   size_kib="$(sudo du -sk "$PKGPOOL_STATE_DIR/$path" | awk '{print $1}')"
   (( size_kib <= max_kib )) || die "Repository State layer '$path' exceeds the 8 GiB safety limit"
+  state_total_kib=$((state_total_kib + size_kib))
 done
+available_kib="$(df -Pk "$PKGPOOL_STATE_DIR" | awk 'NR == 2 {print $4}')"
+required_kib=$((2 * state_total_kib + 1024 * 1024))
+[[ "$available_kib" =~ ^[0-9]+$ ]] || die "could not determine available runner disk space"
+(( available_kib >= required_kib )) || die "insufficient runner disk headroom for Repository State image: need at least $((required_kib / 1024)) MiB free, have $((available_kib / 1024)) MiB"
 
 metadata_dir="$(mktemp -d "${RUNNER_TEMP:-/tmp}/pkgpool-state-meta.XXXXXX")"
 cleanup() {
