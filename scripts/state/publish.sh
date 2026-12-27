@@ -27,8 +27,9 @@ command -v tar >/dev/null 2>&1 || die "tar is required"
 command -v sudo >/dev/null 2>&1 || die "sudo is required"
 
 queue="$PKGPOOL_STATE_DIR/packages/$PKGPOOL_REPOSITORY/$PKGPOOL_ARCHITECTURE"
-if [[ -d "$queue" ]] && sudo find "$queue" -mindepth 1 -print -quit | grep -q .; then
-  die "Ahriman's transient package queue is not empty: $queue"
+if [[ -d "$queue" ]]; then
+  queue_entry="$(sudo find "$queue" -mindepth 1 -print -quit)"
+  [[ -z "$queue_entry" ]] || die "Ahriman's transient package queue is not empty: $queue"
 fi
 
 # Restored Ahriman files are owned by UID/GID 643. Create only the stable
