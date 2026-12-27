@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# Verify that every local repository asset has reached the expected GitHub Release.
+set -Eeuo pipefail
+
+die() { printf 'error: %s\n' "$*" >&2; exit 1; }
+: "${PKGPOOL_STATE_DIR:?PKGPOOL_STATE_DIR is required}"
+: "${PKGPOOL_REPOSITORY:?PKGPOOL_REPOSITORY is required}"
+: "${PKGPOOL_ARCHITECTURE:?PKGPOOL_ARCHITECTURE is required}"
+: "${PKGPOOL_RELEASE_TAG:?PKGPOOL_RELEASE_TAG is required}"
+: "${PKGPOOL_GITHUB_TOKEN:?PKGPOOL_GITHUB_TOKEN is required}"
+
+command -v gh >/dev/null 2>&1 || die "GitHub CLI (gh) is required"
+command -v jq >/dev/null 2>&1 || die "jq is required"
+
+repository_dir="$PKGPOOL_STATE_DIR/repository/$PKGPOOL_REPOSITORY/$PKGPOOL_ARCHITECTURE"
+database="$repository_dir/$PKGPOOL_REPOSITORY.db"
+signature="$database.sig"
+[[ -s "$database" ]] || die "local repository database is missing: $database"
+[[ -s "$signature" ]] || die "local repository database signature is missing: $signature"
+
+export GH_TOKEN="$PKGPOOL_GITHUB_TOKEN"
+release_json="$(gh api "repos/Nymarea/pkgpool/releases/tags/$PKGPOOL_RELEASE_TAG")"
+release_id="$(jq -r '.id // empty' <<<"$release_json")"
+[[ "$release_id" =~ ^[0-9]+$ ]] || die "GitHub Release was not found: $PKGPOOL_RELEASE_TAG"
+
+remote_assets="$(gh api --paginate "repos/Nymarea/pkgpool/releases/$release_id/assets" --jq '.[].name')"
+[[ -n "$remote_assets" ]] || die "GitHub Release has no assets: $PKGPOOL_RELEASE_TAG"
+
+mapfile -t expected_assets < <(find "$repository_dir" -maxdepth 1 \( -type f -o -type l \) -printf '%f\n' | sort -u)
+(("${#expected_assets[@]}" > 0)) || die "local repository directory contains no publishable assets"
+
+missing=()
+for asset in "${expected_assets[@]}"; do
+  if ! grep -Fxq -- "$asset" <<<"$remote_assets"; then
+    missing+=("$asset")
+  fi
+done
+
+if (("${#missing[@]}" > 0)); then
+  printf 'error: Release %s is missing expected assets:\n' "$PKGPOOL_RELEASE_TAG" >&2
+  printf '  %s\n' "${missing[@]}" >&2
+  exit 1
+fi
+
+printf 'Verified %d Release assets in %s, including the signed repository database.\n' \
+  "${#expected_assets[@]}" "$PKGPOOL_RELEASE_TAG"
