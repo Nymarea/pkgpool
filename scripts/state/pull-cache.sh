@@ -17,8 +17,8 @@ image="$PKGPOOL_CACHE_IMAGE:$PKGPOOL_CACHE_TAG"
 mkdir -p "$root"
 rm -f "$PKGPOOL_CACHE_MANIFEST"
 discard_cache() {
-  rm -rf -- "$root/chroot" "$root/cache" "$root/pacman"
-  mkdir -p "$root/chroot" "$root/cache" "$root/pacman"
+  sudo rm -rf -- "$root/chroot" "$root/cache" "$root/pacman"
+  sudo install -d -o 643 -g 643 "$root/chroot" "$root/cache" "$root/pacman"
 }
 if ! pull_output="$(docker pull "$image" 2>&1)"; then
   printf '%s\n' "$pull_output" >&2
