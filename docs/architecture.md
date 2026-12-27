@@ -249,3 +249,9 @@ Ahriman 2.24.0's GPG integration does not support passphrase-protected keys. Use
 ## Non-goals
 
 The bootstrap does not enable Testing publication/promotion, aarch64 builds, `any` artifact import into another architecture repository, automatic package retirement, a custom pacman database implementation, a web UI, or guaranteed operation for state exceeding hosted-runner disk/layer limits.
+
+## Upstream references
+
+- [Ahriman documentation](https://ahriman.readthedocs.io/en/stable/) — filesystem layout, CLI commands, and trigger configuration. The runtime is pinned to Ahriman 2.24.0 by image digest.
+- [Docker `image import`](https://docs.docker.com/reference/cli/docker/image/import/) — accepts a filesystem tar stream on standard input and documents the need to preserve ownership when creating the archive.
+- [Docker `container export`](https://docs.docker.com/reference/cli/docker/container/export/) — exports a container filesystem as a tar archive for selective restoration.
