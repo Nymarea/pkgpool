@@ -43,7 +43,9 @@ if [[ -n "${PKGPOOL_STATE_DIR:-}" ]]; then
   [[ -s "$PKGPOOL_STATE_DIR/ahriman.db" ]] || die "restored Ahriman database is missing"
   if [[ "$schema" == 2 ]]; then
     [[ -d "$PKGPOOL_STATE_DIR/archive/packages" ]] || die "Repository State archive/packages is missing"
+    [[ -d "$PKGPOOL_STATE_DIR/archive/repos" ]] || die "Repository State archive/repos is missing"
     [[ -d "$PKGPOOL_STATE_DIR/repository/$PKGPOOL_REPOSITORY/$PKGPOOL_ARCHITECTURE" ]] || die "Repository State metadata directory is missing"
+    [[ -d "$PKGPOOL_STATE_DIR/.config/ahriman" ]] || die "generated Ahriman service configuration is missing"
     while IFS= read -r -d '' link; do
       [[ -e "$link" ]] || die "dangling repository package symlink: $link"
     done < <(find "$PKGPOOL_STATE_DIR/repository/$PKGPOOL_REPOSITORY/$PKGPOOL_ARCHITECTURE" -type l -print0)
