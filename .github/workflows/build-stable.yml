@@ -74,6 +74,7 @@ jobs:
           PKGPOOL_CACHE_IMAGE: ghcr.io/nymarea/pkgpool-build-cache
           PKGPOOL_CACHE_TAG: main
           PKGPOOL_CACHE_MANIFEST: ${{ runner.temp }}/cache-manifest.json
+          PKGPOOL_STATE_MANIFEST: ${{ runner.temp }}/state-manifest.json
           PKGPOOL_STATE_DIR: ${{ runner.temp }}/ahriman-state
           PKGPOOL_AHRIMAN_VERSION: "2.24.0"
           PKGPOOL_AHRIMAN_IMAGE_DIGEST: "sha256:2a0f935c3e4638097e63d19a156b2b19456f4fe1f21f6303648272f3fc38b7ba"
