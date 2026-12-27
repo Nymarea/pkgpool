@@ -35,7 +35,11 @@ fi
 # The Build job receives no GPG private key. GHCR credentials are logged out
 # before PKGBUILD execution and are not passed into the Ahriman container.
 metadata_dir="$(mktemp -d "${RUNNER_TEMP:-/tmp}/pkgpool-cache-meta.XXXXXX")"
-cleanup() { rm -rf -- "$metadata_dir"; }
+tagged_image="$PKGPOOL_CACHE_IMAGE:$PKGPOOL_CACHE_TAG"
+cleanup() {
+  rm -rf -- "$metadata_dir"
+  docker image rm "$tagged_image" >/dev/null 2>&1 || true
+}
 trap cleanup EXIT
 jq -n \
   --arg version "$PKGPOOL_AHRIMAN_VERSION" \
@@ -53,7 +57,6 @@ jq -n \
     repositories: [{name: $repo, architecture: $arch}]
   }' > "$metadata_dir/manifest.json"
 
-tagged_image="$PKGPOOL_CACHE_IMAGE:$PKGPOOL_CACHE_TAG"
 # Tar as root with numeric ownership: devtools chroot contains root-owned files
 # and other UIDs. docker import preserves those owners and reads stdin directly,
 # avoiding a second on-disk copy of the chroot.
