@@ -31,6 +31,13 @@ if (( cache_kib > max_kib )); then
   [[ -n "${GITHUB_OUTPUT:-}" ]] && printf 'cache_published=false\n' >> "$GITHUB_OUTPUT"
   exit 0
 fi
+available_kib="$(df -Pk "$PKGPOOL_STATE_DIR" | awk 'NR == 2 {print $4}')"
+reserve_kib=$((2 * 1024 * 1024))
+if [[ ! "$available_kib" =~ ^[0-9]+$ ]] || (( available_kib < cache_kib + reserve_kib )); then
+  printf 'warning: insufficient runner disk headroom for a Cache image; skipping Cache publication.\n' >&2
+  [[ -n "${GITHUB_OUTPUT:-}" ]] && printf 'cache_published=false\n' >> "$GITHUB_OUTPUT"
+  exit 0
+fi
 
 # The Build job receives no GPG private key. GHCR credentials are logged out
 # before PKGBUILD execution and are not passed into the Ahriman container.
