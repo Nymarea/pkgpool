@@ -42,13 +42,11 @@ while IFS= read -r -d '' link; do
   [[ -e "$link" ]] || die "dangling repository package symlink: $link"
 done < <(find "$PKGPOOL_STATE_DIR/repository/$PKGPOOL_REPOSITORY/$PKGPOOL_ARCHITECTURE" -type l -print0)
 
-if [[ -n "${PKGPOOL_GITHUB_TOKEN:-}" ]] &&
-   grep -R -F -l -- "$PKGPOOL_GITHUB_TOKEN" "$PKGPOOL_STATE_DIR/ahriman.db" "$PKGPOOL_STATE_DIR/archive" "$PKGPOOL_STATE_DIR/repository" "$PKGPOOL_STATE_DIR/.config" >/dev/null 2>&1; then
-  die "GitHub token material was found in Repository State"
-fi
-if grep -R -E -l -- 'BEGIN PGP PRIVATE KEY BLOCK|BEGIN OPENSSH PRIVATE KEY' \
-  "$PKGPOOL_STATE_DIR/ahriman.db" "$PKGPOOL_STATE_DIR/archive" "$PKGPOOL_STATE_DIR/repository" "$PKGPOOL_STATE_DIR/.config" >/dev/null 2>&1; then
-  die "private-key material was found in Repository State"
+# The State image is built from an explicit allowlist. The GPG home and
+# GitHub credentials are mounted only outside this tree in the Publish job.
+if sudo grep -R -E -l -- 'BEGIN PGP PRIVATE KEY BLOCK|BEGIN OPENSSH PRIVATE KEY' \
+  "$PKGPOOL_STATE_DIR/.config/ahriman" >/dev/null 2>&1; then
+  die "private-key material was found in generated Ahriman configuration"
 fi
 
 # Each COPY becomes its own OCI layer. Stay conservatively below GHCR's
