@@ -1,4 +1,4 @@
-# makepkg output
+# makepkg output (generated inside each package base)
 src/
 pkg/
 *.pkg.tar
@@ -6,18 +6,19 @@ pkg/
 *.src.tar.*
 *.log
 *.log.*
-*.sig
 
-# pacman repository output
-*.db
-*.db.tar*
-*.files
-*.files.tar*
+# pacman repository output, if generated in the repository root
+/*.db
+/*.db.tar*
+/*.files
+/*.files.tar*
+/*.pkg.tar*
+/*.pkg.tar.*.sig
 
 # Local Ahriman configuration and state
-config/ahriman/ahriman.ini
-.ahriman/
-ahriman-state/
+/config/ahriman/ahriman.ini
+/.ahriman/
+/ahriman-state/
 
 # Local secrets and editor/OS files
 .env

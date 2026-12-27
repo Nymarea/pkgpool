@@ -6,9 +6,7 @@ on:
       - main
     paths:
       - "packages/**"
-      - "config/ahriman/**"
-      - "scripts/build-repository.sh"
-      - ".github/workflows/build-stable.yml"
+      - "!packages/README.md"
   workflow_dispatch:
     inputs:
       package_bases:
@@ -38,6 +36,7 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v4
         with:
+          fetch-depth: 0
           persist-credentials: false
 
       - name: Select changed package bases
@@ -66,18 +65,16 @@ jobs:
           fi
 
           declare -A selected=()
-          rebuild_all=false
 
           while IFS=$'\t' read -r status path; do
             [[ -n "$status" && -n "$path" ]] || continue
 
             if [[ "$path" != packages/* ]]; then
-              rebuild_all=true
               continue
             fi
 
             relative_path="${path#packages/}"
-            package_base="${relative_path`/*}"
+            package_base="${relative_path%%/*}"
 
             if [[ "$status" == D* && ! -f "packages/$package_base/PKGBUILD" ]]; then
               echo "Package PKGBUILD deletion requires the explicit retirement procedure: $path" >&2
@@ -87,11 +84,9 @@ jobs:
             if [[ -f "packages/$package_base/PKGBUILD" ]]; then
               selected["$package_base"]=1
             fi
-          done < <(git diff --name-status --no-renames "$BEFORE_SHA" "$GITHUB_SHA" --)
+          done < <(git diff --name-status --no-renames "$BEFORE_SHA" "$GITHUB_SHA" -- packages/)
 
-          if [[ "$rebuild_all" == true ]]; then
-            printf 'package_bases=all\n' >> "$GITHUB_OUTPUT"
-          elif (("${#selected[@]}" == 0)); then
+          if (("${#selected[@]}" == 0)); then
             printf 'package_bases=\n' >> "$GITHUB_OUTPUT"
           else
             package_list="$(printf '%s\n' "${!selected[@]}" | sort | paste -sd ' ' -)"
