@@ -3,7 +3,7 @@
 set -Eeuo pipefail
 
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
-for command_name in docker jq sudo tar stat; do
+for command_name in docker jq sudo tar stat setpriv; do
   command -v "$command_name" >/dev/null 2>&1 || die "$command_name is required"
 done
 
@@ -74,7 +74,7 @@ symlink="$restore_root/chroot/nymarea-stable/root/etc/os-release"
 
 [[ "$(cat "$root_file")" == root-owned ]] || die "root-owned file content changed"
 [[ "$(stat -c '%u:%g' "$root_file")" == "0:0" ]] || die "root-owned file ownership changed"
-[[ "$(sudo -u '#643' cat "$ahriman_file")" == ahriman-owned ]] || die "Ahriman UID 643 cannot read its restored file"
+[[ "$(sudo setpriv --reuid=643 --regid=643 --clear-groups cat "$ahriman_file")" == ahriman-owned ]] || die "Ahriman UID 643 cannot read its restored file"
 [[ "$(stat -c '%u:%g' "$ahriman_file")" == "643:643" ]] || die "Ahriman-owned file ownership changed"
 [[ "$(stat -c '%a' "$ahriman_file")" == "640" ]] || die "Ahriman-owned file permissions changed"
 [[ -L "$symlink" ]] || die "chroot symlink was not preserved"
