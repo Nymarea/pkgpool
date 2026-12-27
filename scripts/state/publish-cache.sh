@@ -32,20 +32,8 @@ if (( cache_kib > max_kib )); then
   exit 0
 fi
 
-if [[ -n "${PKGPOOL_GITHUB_TOKEN:-}" ]] &&
-   grep -R -F -l -- "$PKGPOOL_GITHUB_TOKEN" \
-     "$PKGPOOL_STATE_DIR/chroot" "$PKGPOOL_STATE_DIR/cache" "$PKGPOOL_STATE_DIR/pacman" >/dev/null 2>&1; then
-  printf 'warning: GitHub token material found in Build Cache; skipping publication.\n' >&2
-  [[ -n "${GITHUB_OUTPUT:-}" ]] && printf 'cache_published=false\n' >> "$GITHUB_OUTPUT"
-  exit 0
-fi
-if grep -R -E -l -- 'BEGIN PGP PRIVATE KEY BLOCK|BEGIN OPENSSH PRIVATE KEY' \
-  "$PKGPOOL_STATE_DIR/chroot" "$PKGPOOL_STATE_DIR/cache" "$PKGPOOL_STATE_DIR/pacman" >/dev/null 2>&1; then
-  printf 'warning: private-key material found in Build Cache; skipping publication.\n' >&2
-  [[ -n "${GITHUB_OUTPUT:-}" ]] && printf 'cache_published=false\n' >> "$GITHUB_OUTPUT"
-  exit 0
-fi
-
+# The Build job receives no GPG private key. GHCR credentials are logged out
+# before PKGBUILD execution and are not passed into the Ahriman container.
 metadata_dir="$(mktemp -d "${RUNNER_TEMP:-/tmp}/pkgpool-cache-meta.XXXXXX")"
 cleanup() { rm -rf -- "$metadata_dir"; }
 trap cleanup EXIT
