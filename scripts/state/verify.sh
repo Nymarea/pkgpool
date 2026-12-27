@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Validate state metadata before allowing Ahriman to consume the state.
+# Validate Repository State metadata and its Ahriman filesystem invariants.
 set -Eeuo pipefail
 
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
@@ -10,15 +10,23 @@ die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 [[ -s "$PKGPOOL_STATE_MANIFEST" ]] || die "state manifest is missing"
 command -v jq >/dev/null 2>&1 || die "jq is required"
 
-jq -e '
-  .schema_version == 1 and
-  .repository_root == "/var/lib/ahriman" and
-  (.repositories | type == "array")
-' "$PKGPOOL_STATE_MANIFEST" >/dev/null || die "unsupported or malformed state manifest"
+schema="$(jq -r '.schema_version // empty' "$PKGPOOL_STATE_MANIFEST")"
+case "$schema" in
+  1)
+    # Schema 1 is the existing monolithic State format. It is accepted only
+    # to allow the one-time extraction of legacy cache directories.
+    jq -e '.repository_root == "/var/lib/ahriman" and (.repositories | type == "array")' \
+      "$PKGPOOL_STATE_MANIFEST" >/dev/null || die "malformed legacy state manifest"
+    ;;
+  2)
+    jq -e '.kind == "state" and .repository_root == "/var/lib/ahriman" and (.repositories | type == "array")' \
+      "$PKGPOOL_STATE_MANIFEST" >/dev/null || die "malformed split Repository State manifest"
+    ;;
+  *) die "unsupported Repository State schema version: $schema" ;;
+esac
 
 version="$(jq -r '.ahriman_version // empty' "$PKGPOOL_STATE_MANIFEST")"
 [[ "$version" == "$PKGPOOL_AHRIMAN_VERSION" ]] || die "state Ahriman version '$version' does not match runtime '$PKGPOOL_AHRIMAN_VERSION'"
-
 source_commit="$(jq -r '.source_commit // empty' "$PKGPOOL_STATE_MANIFEST")"
 [[ "$source_commit" =~ ^[0-9a-f]{40}$ ]] || die "state manifest has an invalid source commit"
 
@@ -31,5 +39,16 @@ if [[ -n "${PKGPOOL_EXPECTED_STAGE:-}" ]]; then
   [[ "$stage" == "$PKGPOOL_EXPECTED_STAGE" ]] || die "expected state stage '$PKGPOOL_EXPECTED_STAGE', got '$stage'"
 fi
 
-printf 'Verified Ahriman state: version=%s stage=%s source=%s\n' \
-  "$version" "$(jq -r '.stage' "$PKGPOOL_STATE_MANIFEST")" "$source_commit"
+if [[ -n "${PKGPOOL_STATE_DIR:-}" ]]; then
+  [[ -s "$PKGPOOL_STATE_DIR/ahriman.db" ]] || die "restored Ahriman database is missing"
+  if [[ "$schema" == 2 ]]; then
+    [[ -d "$PKGPOOL_STATE_DIR/archive/packages" ]] || die "Repository State archive/packages is missing"
+    [[ -d "$PKGPOOL_STATE_DIR/repository/$PKGPOOL_REPOSITORY/$PKGPOOL_ARCHITECTURE" ]] || die "Repository State metadata directory is missing"
+    while IFS= read -r -d '' link; do
+      [[ -e "$link" ]] || die "dangling repository package symlink: $link"
+    done < <(find "$PKGPOOL_STATE_DIR/repository/$PKGPOOL_REPOSITORY/$PKGPOOL_ARCHITECTURE" -type l -print0)
+  fi
+fi
+
+printf 'Verified Repository State: schema=%s version=%s stage=%s source=%s\n' \
+  "$schema" "$version" "$(jq -r '.stage // legacy' "$PKGPOOL_STATE_MANIFEST")" "$source_commit"
