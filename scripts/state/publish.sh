@@ -33,11 +33,14 @@ fi
 
 # Restored Ahriman files are owned by UID/GID 643. Create only the stable
 # directory skeleton with that owner; do not recursively rewrite State.
-sudo install -d -o 643 -g 643 \
-  "$PKGPOOL_STATE_DIR/archive/packages" \
-  "$PKGPOOL_STATE_DIR/archive/repos" \
-  "$PKGPOOL_STATE_DIR/repository/$PKGPOOL_REPOSITORY/$PKGPOOL_ARCHITECTURE" \
-  "$PKGPOOL_STATE_DIR/.config/ahriman"
+[[ -d "$PKGPOOL_STATE_DIR/archive/packages" ]] || die "authoritative archive/packages directory is missing"
+[[ -d "$PKGPOOL_STATE_DIR/repository/$PKGPOOL_REPOSITORY/$PKGPOOL_ARCHITECTURE" ]] || die "Ahriman repository directory is missing"
+[[ -d "$PKGPOOL_STATE_DIR/.config/ahriman" ]] || die "generated Ahriman service configuration is missing"
+sudo install -d -o 643 -g 643 "$PKGPOOL_STATE_DIR/archive/repos"
+
+while IFS= read -r -d '' link; do
+  [[ -e "$link" ]] || die "dangling repository package symlink: $link"
+done < <(find "$PKGPOOL_STATE_DIR/repository/$PKGPOOL_REPOSITORY/$PKGPOOL_ARCHITECTURE" -type l -print0)
 
 if [[ -n "${PKGPOOL_GITHUB_TOKEN:-}" ]] &&
    grep -R -F -l -- "$PKGPOOL_GITHUB_TOKEN" "$PKGPOOL_STATE_DIR/ahriman.db" "$PKGPOOL_STATE_DIR/archive" "$PKGPOOL_STATE_DIR/repository" "$PKGPOOL_STATE_DIR/.config" >/dev/null 2>&1; then
