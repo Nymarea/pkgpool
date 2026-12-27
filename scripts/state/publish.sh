@@ -61,7 +61,12 @@ for path in ahriman.db archive/packages archive/repos repository .config/ahriman
 done
 
 metadata_dir="$(mktemp -d "${RUNNER_TEMP:-/tmp}/pkgpool-state-meta.XXXXXX")"
-cleanup() { rm -rf -- "$metadata_dir"; }
+cleanup() {
+  rm -rf -- "$metadata_dir"
+  if [[ -n "${tagged_image:-}" ]]; then
+    docker image rm "$tagged_image" "$PKGPOOL_STATE_IMAGE:main" >/dev/null 2>&1 || true
+  fi
+}
 trap cleanup EXIT
 
 jq -n \
