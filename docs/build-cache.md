@@ -49,3 +49,11 @@ The GitHub-hosted runner's disk is finite too. Streaming the tar archive avoids 
 Do not run `ahriman service-clean --chroot` after each package. That discards useful warm state and increases build time.
 
 Manual Cache eviction is safe because Cache can be reconstructed. Prefer deleting or replacing the whole Cache image over manually editing its internal chroot. State cleanup is a separate operation and must never be coupled to Cache cleanup.
+
+## Upstream references
+
+- [Docker `image import`](https://docs.docker.com/reference/cli/docker/image/import/) documents importing a root-filesystem tar from standard input and explicitly notes that tar must run with sufficient privileges to preserve ownership.
+- [Docker `container export`](https://docs.docker.com/reference/cli/docker/container/export/) documents exporting a container filesystem as a tar stream. The restore script filters that stream to the three Ahriman cache paths.
+- [Docker `container cp`](https://docs.docker.com/reference/cli/docker/container/cp/) documents archive mode for UID/GID preservation; pkgpool uses a tar extraction path for the devtools tree because its metadata requirements are broader.
+
+The first real Cache round-trip must verify actual devtools ownership, permissions, symlinks, and available extended attributes. The cache remains optional until that integration test passes.
