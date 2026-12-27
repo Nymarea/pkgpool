@@ -22,7 +22,7 @@ A Cache image may be deleted at any time. The next build must be able to prepare
 - `cache/` holds local PKGBUILD and VCS cache data shared across repositories and architectures.
 - `pacman/<repo>/<arch>` holds repository/architecture-specific pacman database caches.
 
-The chroot is a complete root filesystem and contains mixed ownership. Its numeric file ownership must be preserved. The Cache publisher therefore streams a numeric-owner tar archive as root into `docker import`; it does not use Dockerfile `COPY`, which would default files to root ownership or require one fixed owner. The import image contains only the three cache paths and a manifest, with no entrypoint or runtime.
+The chroot is a complete root filesystem and contains mixed ownership. Its numeric file ownership must be preserved. The Cache publisher therefore streams a numeric-owner tar archive as root into `docker import`; it does not use Dockerfile `COPY`, which would default files to root ownership or require one fixed owner. Restore uses a stopped container's exported filesystem and extracts only the three cache paths as root with ownership, permissions, ACL, and xattr preservation enabled. The import image contains only the three cache paths and a manifest, with no entrypoint or runtime.
 
 ## Reuse policy
 
