@@ -1,8 +1,6 @@
 # Build-only profile. This file must never contain signing or upload credentials.
 # Mount read-only at /etc/ahriman.ini.d/10-pkgpool-build.ini.
-
-[sign]
-target = disabled
+# Signing is disabled by service-setup; no sign section or key is provided here.
 
 [build]
 triggers = ahriman.core.housekeeping.ArchiveRotationTrigger ahriman.core.housekeeping.LogsRotationTrigger ahriman.core.housekeeping.EventsRotationTrigger

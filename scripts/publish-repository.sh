@@ -2,7 +2,8 @@
 # Sign and upload a previously built candidate. This script must run only in Publish job.
 set -Eeuo pipefail
 
-readonly ROOT_DIR="$(cd -- "$(dirname -- "$0")/.." && pwd -P)"
+ROOT_DIR="$(cd -- "$(dirname -- "$0")/.." && pwd -P)"
+readonly ROOT_DIR
 readonly STATE_DIR="${PKGPOOL_STATE_DIR:?PKGPOOL_STATE_DIR is required}"
 readonly GNUPGHOME_DIR="${PKGPOOL_GNUPGHOME_DIR:?PKGPOOL_GNUPGHOME_DIR is required}"
 readonly CONFIG_FILE="${PKGPOOL_PUBLISH_CONFIG_FILE:-$ROOT_DIR/config/ahriman/pkgpool-publish.ini.example}"
@@ -19,7 +20,6 @@ die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 [[ -d "$GNUPGHOME_DIR" && -r "$GNUPGHOME_DIR" ]] || die "Temporary GnuPG home is missing"
 command -v docker >/dev/null 2>&1 || die "Docker is required"
 
-chown -R 643:643 "$STATE_DIR"
 run_ahriman() {
     docker run --rm --privileged --init \
         --env "GNUPGHOME=/run/ahriman/gnupg" \

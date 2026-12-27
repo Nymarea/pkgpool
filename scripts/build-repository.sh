@@ -22,9 +22,8 @@ command -v docker >/dev/null 2>&1 || die "Docker is required"
     die "This bootstrap supports nymarea-stable / x86_64 only"
 
 for directory in chroot cache pacman; do
-    install -d -o 643 -g 643 -m 0755 "$CACHE_DIR/$directory"
+    sudo install -d -o 643 -g 643 -m 0755 "$CACHE_DIR/$directory"
 done
-chown -R 643:643 "$STATE_DIR" "$CACHE_DIR"
 
 if [[ "$1" == all ]]; then
     (($# == 1)) || die "'all' cannot be combined with package names"
@@ -50,7 +49,6 @@ done
 
 run_ahriman() {
     docker run --rm --privileged --init \
-        --env "GNUPGHOME=/tmp/empty-gnupg" \
         --mount "type=bind,src=$STATE_DIR,dst=/var/lib/ahriman" \
         --mount "type=bind,src=$CACHE_DIR/chroot,dst=/var/lib/ahriman/chroot" \
         --mount "type=bind,src=$CACHE_DIR/cache,dst=/var/lib/ahriman/cache" \

@@ -7,7 +7,8 @@ ahriman_root="${2:?Ahriman root is required}"
 manifest="${3:?Manifest path is required}"
 image_tag="${4:?Image tag is required}"
 
-readonly ROOT_DIR="$(cd -- "$(dirname -- "$0")/../.." && pwd -P)"
+ROOT_DIR="$(cd -- "$(dirname -- "$0")/../.." && pwd -P)"
+readonly ROOT_DIR
 readonly LAYER_LIMIT_BYTES="${PKGPOOL_LAYER_LIMIT_BYTES:-8589934592}"
 context="${RUNNER_TEMP:-/tmp}/pkgpool-${kind}-context"
 
@@ -16,15 +17,16 @@ size_guard() {
     local path="$1"
     [[ -d "$path" ]] || die "Required directory is missing: $path"
     local bytes
-    bytes="$(du -sb "$path" | awk '{print $1}')"
+    bytes="$(sudo du -sb "$path" | awk '{print $1}')"
     (( bytes < LAYER_LIMIT_BYTES )) ||
         die "OCI layer source exceeds safety limit ($bytes bytes): $path"
 }
 
 [[ -s "$manifest" ]] || die "Manifest is missing"
-rm -rf -- "$context"
-install -d "$context/root" "$context/metadata"
-cp -- "$manifest" "$context/metadata/manifest.json"
+sudo rm -rf -- "$context"
+trap 'sudo rm -rf -- "$context"' EXIT
+sudo install -d "$context/root" "$context/metadata"
+sudo cp -- "$manifest" "$context/metadata/manifest.json"
 
 case "$kind" in
     state)
@@ -32,17 +34,17 @@ case "$kind" in
         size_guard "$ahriman_root/archive/packages"
         size_guard "$ahriman_root/repository"
         size_guard "$ahriman_root/.config"
-        cp -a -- "$ahriman_root/ahriman.db" "$context/root/"
-        install -d "$context/root/archive"
-        cp -a -- "$ahriman_root/archive/packages" "$context/root/archive/"
-        cp -a -- "$ahriman_root/repository" "$context/root/"
-        cp -a -- "$ahriman_root/.config" "$context/root/"
+        sudo cp -a -- "$ahriman_root/ahriman.db" "$context/root/"
+        sudo install -d "$context/root/archive"
+        sudo cp -a -- "$ahriman_root/archive/packages" "$context/root/archive/"
+        sudo cp -a -- "$ahriman_root/repository" "$context/root/"
+        sudo cp -a -- "$ahriman_root/.config" "$context/root/"
         dockerfile="$ROOT_DIR/oci/state/Dockerfile"
         ;;
     cache)
         for directory in chroot cache pacman; do
             size_guard "$ahriman_root/$directory"
-            cp -a -- "$ahriman_root/$directory" "$context/root/"
+            sudo cp -a -- "$ahriman_root/$directory" "$context/root/"
         done
         dockerfile="$ROOT_DIR/oci/build-cache/Dockerfile"
         ;;
@@ -52,7 +54,7 @@ case "$kind" in
 esac
 
 revision="$(jq -r '.source_commit // "unknown"' "$manifest")"
-docker build --pull=false \
+sudo docker build --pull=false \
     --build-arg "OCI_REVISION=$revision" \
     --file "$dockerfile" --tag "$image_tag" "$context"
 printf 'Built %s image %s\n' "$kind" "$image_tag"

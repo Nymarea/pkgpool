@@ -4,14 +4,14 @@ on:
   pull_request:
     paths:
       - "packages/**"
-      - "scripts/validate-packages.sh"
+      - "scripts/**"
       - ".github/workflows/validate.yml"
   push:
     branches:
       - main
     paths:
       - "packages/**"
-      - "scripts/validate-packages.sh"
+      - "scripts/**"
       - ".github/workflows/validate.yml"
   workflow_dispatch:
 
@@ -24,20 +24,23 @@ concurrency:
 
 jobs:
   validate:
-    name: PKGBUILD source validation
-    runs-on: ubuntu-latest
+    name: PKGBUILD and shell validation
+    runs-on: ubuntu-24.04
     container:
       image: archlinux:base-devel
     timeout-minutes: 20
 
     steps:
       - name: Install validation tools
-        run: pacman -Syu --noconfirm --needed git nodejs namcap util-linux
+        run: pacman -Syu --noconfirm --needed git namcap util-linux shellcheck
 
       - name: Check out source
         uses: actions/checkout@v4
         with:
           persist-credentials: false
+
+      - name: Check shell scripts
+        run: find scripts -type f -name '*.sh' -print0 | xargs -0 -r shellcheck
 
       - name: Validate package sources
         run: bash scripts/validate-packages.sh

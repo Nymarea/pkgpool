@@ -1,0 +1,82 @@
+name: Initialize Ahriman State
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pkgpool-nymarea-stable-x86_64
+  cancel-in-progress: false
+
+env:
+  PKGPOOL_REPOSITORY: nymarea-stable
+  PKGPOOL_ARCHITECTURE: x86_64
+  PKGPOOL_AHRIMAN_IMAGE: ghcr.io/arcan1s/ahriman@sha256:2a0f935c3e4638097e63d19a156b2b19456f4fe1f21f6303648272f3fc38b7ba
+  PKGPOOL_STATE_IMAGE: ghcr.io/nymarea/pkgpool-state
+
+jobs:
+  initialize:
+    name: Create initial empty Repository State
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Prepare workspace
+        run: |
+          set -Eeuo pipefail
+          echo "PKGPOOL_STATE_DIR=$RUNNER_TEMP/pkgpool-state" >> "$GITHUB_ENV"
+          install -d "$RUNNER_TEMP/pkgpool-state"
+
+      - name: Login to GHCR
+        env:
+          GHCR_USERNAME: ${{ github.actor }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: echo "$GHCR_TOKEN" | docker login ghcr.io --username "$GHCR_USERNAME" --password-stdin
+
+      - name: Refuse to overwrite an existing State
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          if docker pull "$PKGPOOL_STATE_IMAGE:main" >/dev/null 2>&1; then
+            echo "Repository State already exists. Initialization is a one-time operation." >&2
+            exit 1
+          fi
+
+      - name: Initialize Ahriman
+        run: bash scripts/setup-ahriman.sh
+
+      - name: Create initial State manifest
+        run: |
+          set -Eeuo pipefail
+          jq -n \
+            --arg image "$PKGPOOL_AHRIMAN_IMAGE" \
+            --arg repository "$PKGPOOL_REPOSITORY" \
+            --arg architecture "$PKGPOOL_ARCHITECTURE" \
+            --arg source_commit "$GITHUB_SHA" \
+            --arg run_id "$GITHUB_RUN_ID" \
+            --arg created_at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            '{schema_version:1,kind:"state",ahriman_image:$image,repository:$repository,architectures:[$architecture],source_commit:$source_commit,workflow_run_id:$run_id,created_at:$created_at,stage:"initialized"}' \
+            > "$RUNNER_TEMP/initial-state-manifest.json"
+
+      - name: Build and push initial State image
+        env:
+          GHCR_USERNAME: ${{ github.actor }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          bash scripts/state/verify.sh state "$PKGPOOL_STATE_DIR"
+          bash scripts/state/publish.sh state "$PKGPOOL_STATE_DIR" \
+            "$RUNNER_TEMP/initial-state-manifest.json" "$PKGPOOL_STATE_IMAGE:main"
+          echo "$GHCR_TOKEN" | docker login ghcr.io --username "$GHCR_USERNAME" --password-stdin
+          docker push "$PKGPOOL_STATE_IMAGE:main"
+          docker logout ghcr.io

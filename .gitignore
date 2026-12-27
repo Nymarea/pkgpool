@@ -18,6 +18,9 @@ pkg/
 config/ahriman/ahriman.ini
 .ahriman/
 ahriman-state/
+pkgpool-state/
+pkgpool-cache/
+pkgpool-*-context/
 
 # Local secrets and editor/OS files
 .env

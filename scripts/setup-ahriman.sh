@@ -14,7 +14,7 @@ command -v docker >/dev/null 2>&1 || die "Docker is required"
 [[ "$REPOSITORY" == nymarea-stable && "$ARCHITECTURE" == x86_64 ]] ||
     die "This initializer supports nymarea-stable / x86_64 only"
 
-install -d -o 643 -g 643 -m 0755 "$STATE_DIR"
+sudo install -d -o 643 -g 643 -m 0755 "$STATE_DIR"
 if find "$STATE_DIR" -mindepth 1 -maxdepth 1 -print -quit | grep -q .; then
     die "Refusing to initialize a non-empty State directory: $STATE_DIR"
 fi
@@ -26,13 +26,13 @@ docker run --rm --privileged --init \
     --log-handler console -a "$ARCHITECTURE" -r "$REPOSITORY" \
     service-setup --packager "$PACKAGER" --sign-target disabled
 
-install -d -o 643 -g 643 -m 0755 \
+sudo install -d -o 643 -g 643 -m 0755 \
     "$STATE_DIR/archive/packages" \
     "$STATE_DIR/repository/$REPOSITORY/$ARCHITECTURE" \
     "$STATE_DIR/packages/$REPOSITORY/$ARCHITECTURE" \
     "$STATE_DIR/.config/ahriman"
 
-chown -R 643:643 "$STATE_DIR"
+sudo chown -R 643:643 "$STATE_DIR"
 
 docker run --rm \
     --mount "type=bind,src=$STATE_DIR,dst=/var/lib/ahriman" \

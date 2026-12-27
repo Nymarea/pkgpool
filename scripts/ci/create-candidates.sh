@@ -20,7 +20,7 @@ die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 
 "$ROOT_DIR/scripts/state/verify.sh" state "$STATE_DIR"
 
-if grep -RIlE 'BEGIN PGP PRIVATE KEY BLOCK|gh[pousr]_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]+' \
+if sudo grep -RIlE 'BEGIN PGP PRIVATE KEY BLOCK|gh[pousr]_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]+' \
     "$STATE_DIR" "$CACHE_DIR" >/dev/null 2>&1; then
     die "Credential-like material was found in State or Cache"
 fi
@@ -54,7 +54,7 @@ cache_ok=true
 for directory in chroot cache pacman; do
     path="$CACHE_DIR/$directory"
     [[ -d "$path" ]] || { cache_ok=false; break; }
-    bytes="$(du -sb "$path" | awk '{print $1}')"
+    bytes="$(sudo du -sb "$path" | awk '{print $1}')"
     if (( bytes >= LAYER_LIMIT_BYTES )); then
         printf 'Build Cache layer exceeds safety limit; skipping Cache candidate: %s (%s bytes)\n' "$path" "$bytes"
         cache_ok=false
@@ -73,8 +73,11 @@ if [[ "$cache_ok" == true ]]; then
         --arg created_at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
         '{schema_version:1,kind:$kind,ahriman_image:$ahriman_image,repository:$repository,architectures:[$architecture],source_commit:$source_commit,workflow_run_id:$run_id,created_at:$created_at,stage:"candidate"}' \
         > "$cache_manifest"
-    "$ROOT_DIR/scripts/state/publish.sh" cache "$CACHE_DIR" "$cache_manifest" "$CACHE_IMAGE:$CANDIDATE_TAG"
-    cache_created=true
+    if "$ROOT_DIR/scripts/state/publish.sh" cache "$CACHE_DIR" "$cache_manifest" "$CACHE_IMAGE:$CANDIDATE_TAG"; then
+        cache_created=true
+    else
+        echo "Build Cache candidate could not be created; continuing without a new Cache image."
+    fi
 fi
 
 if [[ -n "${GITHUB_OUTPUT:-}" ]]; then

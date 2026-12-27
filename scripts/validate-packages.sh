@@ -2,7 +2,8 @@
 # Validate PKGBUILD sources without building or installing packages.
 set -Eeuo pipefail
 
-readonly ROOT_DIR="$(cd -- "$(dirname -- "$0")/.." && pwd -P)"
+ROOT_DIR="$(cd -- "$(dirname -- "$0")/.." && pwd -P)"
+readonly ROOT_DIR
 readonly PACKAGES_DIR="$ROOT_DIR/packages"
 
 die() {

@@ -20,12 +20,13 @@ fi
 container_id="$(docker create "$image")"
 cleanup() {
     docker rm -f "$container_id" >/dev/null 2>&1 || true
+    docker image rm "$image" >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
 
 install -d "$destination" "$(dirname -- "$manifest_output")"
-docker cp "$container_id:/var/lib/ahriman/." "$destination/"
+docker cp -a "$container_id:/var/lib/ahriman/." "$destination/"
 docker cp "$container_id:/metadata/manifest.json" "$manifest_output"
-chown -R 643:643 "$destination"
+sudo chown 643:643 "$destination"
 
 printf 'Restored %s into %s\n' "$image" "$destination"

@@ -1,4 +1,4 @@
-name: Build Stable x86_64 repository
+name: Build and publish Stable x86_64
 
 on:
   push:
@@ -7,12 +7,13 @@ on:
     paths:
       - "packages/**"
       - "config/ahriman/**"
-      - "scripts/build-repository.sh"
+      - "scripts/**"
+      - "oci/**"
       - ".github/workflows/build-stable.yml"
   workflow_dispatch:
     inputs:
       package_bases:
-        description: Space-separated package bases to build, or "all"
+        description: Space-separated package bases to build, or all
         required: true
         default: all
         type: string
@@ -24,98 +25,332 @@ concurrency:
   group: pkgpool-nymarea-stable-x86_64
   cancel-in-progress: false
 
+env:
+  PKGPOOL_REPOSITORY: nymarea-stable
+  PKGPOOL_ARCHITECTURE: x86_64
+  PKGPOOL_AHRIMAN_IMAGE: ghcr.io/arcan1s/ahriman@sha256:2a0f935c3e4638097e63d19a156b2b19456f4fe1f21f6303648272f3fc38b7ba
+  PKGPOOL_STATE_IMAGE: ghcr.io/nymarea/pkgpool-state
+  PKGPOOL_CACHE_IMAGE: ghcr.io/nymarea/pkgpool-build-cache
+
 jobs:
-  publish:
-    name: Build and publish nymarea-stable / x86_64
-    runs-on:
-      - self-hosted
-      - linux
-      - x64
-      - pkgpool
+  build:
+    name: Build unsigned candidate
+    runs-on: ubuntu-24.04
     timeout-minutes: 360
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      has_work: ${{ steps.selection.outputs.package_bases != '' }}
+      state_candidate: ${{ steps.candidates.outputs.state_candidate }}
+      cache_candidate: ${{ steps.candidates.outputs.cache_candidate }}
+      cache_created: ${{ steps.candidates.outputs.cache_created }}
 
     steps:
       - name: Check out source
         uses: actions/checkout@v4
         with:
+          fetch-depth: 0
           persist-credentials: false
 
-      - name: Select changed package bases
+      - name: Prepare temporary directories
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          echo "PKGPOOL_STATE_DIR=$RUNNER_TEMP/pkgpool-state" >> "$GITHUB_ENV"
+          echo "PKGPOOL_CACHE_DIR=$RUNNER_TEMP/pkgpool-cache" >> "$GITHUB_ENV"
+          install -d "$RUNNER_TEMP/pkgpool-state" "$RUNNER_TEMP/pkgpool-cache"
+
+      - name: Restore Repository State and optional Build Cache
+        env:
+          GHCR_USERNAME: ${{ github.actor }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          echo "$GHCR_TOKEN" | docker login ghcr.io --username "$GHCR_USERNAME" --password-stdin
+
+          bash scripts/state/pull.sh \
+            "$PKGPOOL_STATE_IMAGE:main" \
+            "$PKGPOOL_STATE_DIR" \
+            "$RUNNER_TEMP/pkgpool-state-manifest.json"
+
+          bash scripts/state/verify.sh state "$PKGPOOL_STATE_DIR" "$RUNNER_TEMP/pkgpool-state-manifest.json"
+
+          if bash scripts/state/pull.sh \
+            "$PKGPOOL_CACHE_IMAGE:main" \
+            "$PKGPOOL_CACHE_DIR" \
+            "$RUNNER_TEMP/pkgpool-cache-manifest.json" true; then
+            if [[ -s "$RUNNER_TEMP/pkgpool-cache-manifest.json" ]] &&
+              jq -e --arg image "$PKGPOOL_AHRIMAN_IMAGE" \
+                '.kind == "cache" and .ahriman_image == $image and .repository == "nymarea-stable" and .architectures == ["x86_64"]' \
+                "$RUNNER_TEMP/pkgpool-cache-manifest.json" >/dev/null; then
+              if ! bash scripts/state/verify.sh cache "$PKGPOOL_CACHE_DIR" "$RUNNER_TEMP/pkgpool-cache-manifest.json"; then
+                echo "Build Cache failed verification; starting with an empty Cache."
+                rm -rf "$PKGPOOL_CACHE_DIR"
+                install -d "$PKGPOOL_CACHE_DIR"
+                rm -f "$RUNNER_TEMP/pkgpool-cache-manifest.json"
+              fi
+            else
+              echo "Build Cache is incompatible; starting with an empty Cache."
+              rm -rf "$PKGPOOL_CACHE_DIR"
+              install -d "$PKGPOOL_CACHE_DIR"
+            fi
+          fi
+
+          for directory in chroot cache pacman; do
+            install -d "$PKGPOOL_CACHE_DIR/$directory"
+          done
+          docker logout ghcr.io
+
+      - name: Select package bases
         id: selection
         env:
           EVENT_NAME: ${{ github.event_name }}
           REQUESTED_BASES: ${{ inputs.package_bases }}
-          BEFORE_SHA: ${{ github.event.before }}
+          SOURCE_MANIFEST: ${{ runner.temp }}/pkgpool-state-manifest.json
         shell: bash
         run: |
           set -Eeuo pipefail
-
-          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
-            requested="$REQUESTED_BASES"
-            [[ -n "$requested" ]] || {
-              echo "No package bases were specified." >&2
-              exit 1
-            }
-            printf 'package_bases=%s\n' "$requested" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-
-          if [[ -z "$BEFORE_SHA" || "$BEFORE_SHA" =~ ^0+$ ]]; then
-            printf 'package_bases=all\n' >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-
-          declare -A selected=()
+          selected=()
           rebuild_all=false
 
-          while IFS=$'\t' read -r status path; do
-            [[ -n "$status" && -n "$path" ]] || continue
-
-            if [[ "$path" != packages/* ]]; then
+          if [[ "$EVENT_NAME" == workflow_dispatch ]]; then
+            read -r -a requested <<< "$REQUESTED_BASES"
+            if (("${#requested[@]}" == 0)); then
               rebuild_all=true
-              continue
+            elif [[ "${requested[0]}" == all ]]; then
+              (("${#requested[@]}" == 1)) || {
+                echo "all cannot be combined with individual package bases." >&2
+                exit 1
+              }
+              rebuild_all=true
+            else
+              selected=("${requested[@]}")
             fi
-
-            relative_path="${path#packages/}"
-            package_base="${relative_path`/*}"
-
-            if [[ "$status" == D* && ! -f "packages/$package_base/PKGBUILD" ]]; then
-              echo "Package PKGBUILD deletion requires the explicit retirement procedure: $path" >&2
-              exit 1
-            fi
-
-            if [[ -f "packages/$package_base/PKGBUILD" ]]; then
-              selected["$package_base"]=1
-            fi
-          done < <(git diff --name-status --no-renames "$BEFORE_SHA" "$GITHUB_SHA" --)
-
-          if [[ "$rebuild_all" == true ]]; then
-            printf 'package_bases=all\n' >> "$GITHUB_OUTPUT"
-          elif (("${#selected[@]}" == 0)); then
-            printf 'package_bases=\n' >> "$GITHUB_OUTPUT"
           else
-            package_list="$(printf '%s\n' "${!selected[@]}" | sort | paste -sd ' ' -)"
-            printf 'package_bases=%s\n' "$package_list" >> "$GITHUB_OUTPUT"
+            base_commit="$(jq -r '.source_commit // empty' "$SOURCE_MANIFEST")"
+            if [[ -z "$base_commit" ]] || ! git cat-file -e "$base_commit^{commit}" 2>/dev/null; then
+              rebuild_all=true
+            else
+              while IFS=$'\t' read -r status path; do
+                [[ -n "$status" && -n "$path" ]] || continue
+                if [[ "$path" != packages/* ]]; then
+                  rebuild_all=true
+                  continue
+                fi
+
+                relative_path="${path#packages/}"
+                [[ "$relative_path" == */* ]] || continue
+                package_base="${relative_path%%/*}"
+
+                if [[ "$status" == D* && ! -f "packages/$package_base/PKGBUILD" ]]; then
+                  echo "Package source deletion requires the explicit retirement procedure: $path" >&2
+                  exit 1
+                fi
+
+                if [[ -f "packages/$package_base/PKGBUILD" ]]; then
+                  selected+=("$package_base")
+                fi
+              done < <(git diff --name-status --no-renames "$base_commit" "$GITHUB_SHA" --)
+            fi
           fi
 
-      - name: Build and publish
+          if [[ "$rebuild_all" == true ]]; then
+            mapfile -t selected < <(
+              find packages -mindepth 2 -maxdepth 2 -type f -name PKGBUILD -printf '%h\n' |
+                sed 's#^packages/##' | sort -u
+            )
+          fi
+
+          if (("${#selected[@]}" == 0)); then
+            echo "package_bases=" >> "$GITHUB_OUTPUT"
+            echo "No package bases need building."
+            exit 0
+          fi
+
+          declare -A unique=()
+          for package_base in "${selected[@]}"; do
+            [[ "$package_base" =~ ^[A-Za-z0-9][A-Za-z0-9@._+-]*$ ]] || {
+              echo "Invalid package-base name: $package_base" >&2
+              exit 1
+            }
+            [[ -f "packages/$package_base/PKGBUILD" ]] || {
+              echo "No PKGBUILD exists for selected package base: $package_base" >&2
+              exit 1
+            }
+            unique["$package_base"]=1
+          done
+
+          package_list="$(printf '%s\n' "${!unique[@]}" | sort | paste -sd ' ' -)"
+          echo "package_bases=$package_list" >> "$GITHUB_OUTPUT"
+          echo "Selected package bases: $package_list"
+
+      - name: Build packages with Ahriman
         if: steps.selection.outputs.package_bases != ''
         env:
-          PKGPOOL_PACKAGE_BASES: ${{ steps.selection.outputs.package_bases }}
-          PKGPOOL_STATE_DIR: ${{ vars.PKGPOOL_STATE_DIR }}
-          PKGPOOL_CONFIG_FILE: ${{ vars.PKGPOOL_CONFIG_FILE }}
-          PKGPOOL_GNUPGHOME_DIR: ${{ vars.PKGPOOL_GNUPGHOME_DIR }}
-          PKGPOOL_GITHUB_TOKEN: ${{ secrets.PKGPOOL_GITHUB_TOKEN }}
-          PKGPOOL_GPG_KEY: ${{ vars.PKGPOOL_GPG_KEY }}
-          PKGPOOL_AHRIMAN_IMAGE: ghcr.io/arcan1s/ahriman:2.24.0
-          PKGPOOL_REPOSITORY: nymarea-stable
-          PKGPOOL_ARCHITECTURE: x86_64
+          PACKAGE_BASES: ${{ steps.selection.outputs.package_bases }}
         shell: bash
         run: |
           set -Eeuo pipefail
-          read -r -a package_bases <<< "$PKGPOOL_PACKAGE_BASES"
+          read -r -a package_bases <<< "$PACKAGE_BASES"
           bash scripts/build-repository.sh "${package_bases[@]}"
 
-      - name: Report empty selection
-        if: steps.selection.outputs.package_bases == ''
-        run: echo "No package-base changes were found; publication was skipped."
+      - name: Create State and Cache candidates
+        if: steps.selection.outputs.package_bases != ''
+        id: candidates
+        env:
+          PKGPOOL_PREVIOUS_STATE_MANIFEST: ${{ runner.temp }}/pkgpool-state-manifest.json
+        shell: bash
+        run: bash scripts/ci/create-candidates.sh
+
+      - name: Push candidate OCI images
+        if: steps.selection.outputs.package_bases != ''
+        env:
+          GHCR_USERNAME: ${{ github.actor }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          STATE_CANDIDATE: ${{ steps.candidates.outputs.state_candidate }}
+          CACHE_CANDIDATE: ${{ steps.candidates.outputs.cache_candidate }}
+          CACHE_CREATED: ${{ steps.candidates.outputs.cache_created }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          echo "$GHCR_TOKEN" | docker login ghcr.io --username "$GHCR_USERNAME" --password-stdin
+          docker push "$STATE_CANDIDATE"
+          if [[ "$CACHE_CREATED" == true ]]; then
+            docker push "$CACHE_CANDIDATE"
+          fi
+          docker logout ghcr.io
+          docker image rm "$STATE_CANDIDATE" >/dev/null 2>&1 || true
+          if [[ "$CACHE_CREATED" == true ]]; then
+            docker image rm "$CACHE_CANDIDATE" >/dev/null 2>&1 || true
+          fi
+          docker builder prune --all --force >/dev/null 2>&1 || true
+
+  publish:
+    name: Sign, publish Release, and promote State
+    needs: build
+    if: needs.build.outputs.has_work == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    permissions:
+      contents: write
+      packages: write
+    env:
+      PKGPOOL_GPG_KEY: ${{ vars.PKGPOOL_GPG_KEY }}
+      PKGPOOL_GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      PKGPOOL_RELEASE_TAG: nymarea-stable-x86_64
+      PKGPOOL_GITHUB_REPOSITORY: Nymarea/pkgpool
+      STATE_CANDIDATE: ${{ needs.build.outputs.state_candidate }}
+      CACHE_CANDIDATE: ${{ needs.build.outputs.cache_candidate }}
+      CACHE_CREATED: ${{ needs.build.outputs.cache_created }}
+
+    steps:
+      - name: Check out trusted publication scripts
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Prepare publish workspace and restore candidate
+        env:
+          GHCR_USERNAME: ${{ github.actor }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          echo "PKGPOOL_STATE_DIR=$RUNNER_TEMP/pkgpool-publish-state" >> "$GITHUB_ENV"
+          echo "PKGPOOL_GNUPGHOME_DIR=$RUNNER_TEMP/pkgpool-gnupg" >> "$GITHUB_ENV"
+          install -d "$RUNNER_TEMP/pkgpool-publish-state"
+          echo "$GHCR_TOKEN" | docker login ghcr.io --username "$GHCR_USERNAME" --password-stdin
+          bash scripts/state/pull.sh "$STATE_CANDIDATE" "$RUNNER_TEMP/pkgpool-publish-state" "$RUNNER_TEMP/publish-state-manifest.json"
+          bash scripts/state/verify.sh state "$RUNNER_TEMP/pkgpool-publish-state" "$RUNNER_TEMP/publish-state-manifest.json"
+          echo "PKGPOOL_CACHE_PROMOTE=false" >> "$GITHUB_ENV"
+          if [[ "$CACHE_CREATED" == true ]]; then
+            cache_check="$RUNNER_TEMP/pkgpool-cache-check"
+            install -d "$cache_check"
+            if bash scripts/state/pull.sh "$CACHE_CANDIDATE" "$cache_check" "$RUNNER_TEMP/cache-candidate-manifest.json" &&
+              bash scripts/state/verify.sh cache "$cache_check" "$RUNNER_TEMP/cache-candidate-manifest.json" &&
+              jq -e --arg image "$PKGPOOL_AHRIMAN_IMAGE"                 '.ahriman_image == $image and .repository == "nymarea-stable" and .architectures == ["x86_64"]'                 "$RUNNER_TEMP/cache-candidate-manifest.json" >/dev/null; then
+              echo "PKGPOOL_CACHE_PROMOTE=true" >> "$GITHUB_ENV"
+            else
+              echo "Cache candidate failed verification; repository publication will continue without Cache promotion."
+            fi
+            rm -rf "$cache_check"
+          fi
+          jq -e --arg image "$PKGPOOL_AHRIMAN_IMAGE" --arg commit "$GITHUB_SHA" \
+            '.ahriman_image == $image and .source_commit == $commit and .stage == "candidate"' \
+            "$RUNNER_TEMP/publish-state-manifest.json" >/dev/null
+          docker logout ghcr.io
+
+      - name: Import repository signing key
+        env:
+          PKGPOOL_GPG_PRIVATE_KEY: ${{ secrets.PKGPOOL_GPG_PRIVATE_KEY }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          install -d -m 0700 "$PKGPOOL_GNUPGHOME_DIR"
+          printf '%s' "$PKGPOOL_GPG_PRIVATE_KEY" |
+            gpg --homedir "$PKGPOOL_GNUPGHOME_DIR" --batch --import
+          actual_fingerprint="$(
+            gpg --homedir "$PKGPOOL_GNUPGHOME_DIR" --batch --with-colons --list-secret-keys |
+              awk -F: '$1 == "fpr" { print $10; exit }'
+          )"
+          [[ "$actual_fingerprint" == "$PKGPOOL_GPG_KEY" ]] || {
+            echo "Imported signing-key fingerprint does not match PKGPOOL_GPG_KEY." >&2
+            exit 1
+          }
+          chmod 0700 "$PKGPOOL_GNUPGHOME_DIR"
+          sudo chown -R 643:643 "$PKGPOOL_GNUPGHOME_DIR"
+
+      - name: Sign repository and upload GitHub Release
+        env:
+          PKGPOOL_STATE_DIR: ${{ runner.temp }}/pkgpool-publish-state
+          PKGPOOL_GNUPGHOME_DIR: ${{ runner.temp }}/pkgpool-gnupg
+          PKGPOOL_GPG_KEY: ${{ vars.PKGPOOL_GPG_KEY }}
+          PKGPOOL_GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash scripts/publish-repository.sh
+
+      - name: Verify published Release assets
+        env:
+          PKGPOOL_STATE_DIR: ${{ runner.temp }}/pkgpool-publish-state
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash scripts/verify-release.sh
+
+      - name: Create and promote signed State snapshot
+        env:
+          PKGPOOL_STATE_DIR: ${{ runner.temp }}/pkgpool-publish-state
+          GHCR_USERNAME: ${{ github.actor }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          jq --arg tag "$PKGPOOL_RELEASE_TAG" \
+             --arg published_at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+             '.stage = "published" | .release_tag = $tag | .published_at = $published_at' \
+             "$RUNNER_TEMP/publish-state-manifest.json" > "$RUNNER_TEMP/published-state-manifest.json"
+
+          snapshot_tag="snapshot-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          snapshot_image="$PKGPOOL_STATE_IMAGE:$snapshot_tag"
+          bash scripts/state/publish.sh state "$PKGPOOL_STATE_DIR" \
+            "$RUNNER_TEMP/published-state-manifest.json" "$snapshot_image"
+
+          echo "$GHCR_TOKEN" | docker login ghcr.io --username "$GHCR_USERNAME" --password-stdin
+          docker push "$snapshot_image"
+          docker tag "$snapshot_image" "$PKGPOOL_STATE_IMAGE:main"
+          docker push "$PKGPOOL_STATE_IMAGE:main"
+
+          if [[ "$PKGPOOL_CACHE_PROMOTE" == true ]]; then
+            cache_snapshot="$PKGPOOL_CACHE_IMAGE:snapshot-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+            if ! bash scripts/state/promote.sh "$CACHE_CANDIDATE" "$cache_snapshot" "$PKGPOOL_CACHE_IMAGE:main"; then
+              echo "Cache promotion failed; the published Repository State remains valid."
+            fi
+          fi
+
+          docker logout ghcr.io
+          docker image rm "$snapshot_image" "$PKGPOOL_STATE_IMAGE:main" >/dev/null 2>&1 || true
+          docker builder prune --all --force >/dev/null 2>&1 || true
+
+      - name: Remove temporary signing material
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/pkgpool-gnupg"

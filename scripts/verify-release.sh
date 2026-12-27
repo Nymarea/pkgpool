@@ -22,7 +22,7 @@ gh release view "$RELEASE_TAG" --repo "$REPO_FULL_NAME" --json assets --jq '.ass
 mapfile -t expected_assets < <(
     find "$REPOSITORY_DIR" -mindepth 1 -maxdepth 1 \( -type f -o -type l \) -printf '%f\n' | sort -u
 )
-(("${#expected_assets[@]}" > 0)) || die "No repository assets were found"
+(( ${#expected_assets[@]} > 0 )) || die "No repository assets were found"
 
 for asset in "${expected_assets[@]}"; do
     grep -Fxq -- "$asset" "$actual_assets" ||
