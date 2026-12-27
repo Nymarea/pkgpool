@@ -66,8 +66,8 @@ jobs:
     timeout-minutes: 20
     env:
       PKGPOOL_AHRIMAN_IMAGE: ghcr.io/arcan1s/ahriman@sha256:2a0f935c3e4638097e63d19a156b2b19456f4fe1f21f6303648272f3fc38b7ba
-      PKGPOOL_VALIDATION_STATE: ${{ runner.temp }}/ahriman-validation-state
-      PKGPOOL_VALIDATION_GNUPGHOME: ${{ runner.temp }}/ahriman-validation-gnupg
+      PKGPOOL_VALIDATION_STATE: /tmp/ahriman-validation-state
+      PKGPOOL_VALIDATION_GNUPGHOME: /tmp/ahriman-validation-gnupg
     steps:
       - name: Check out source
         uses: actions/checkout@v4
