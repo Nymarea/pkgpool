@@ -32,6 +32,7 @@ jobs:
     outputs:
       package_bases: ${{ steps.selection.outputs.package_bases }}
       candidate_tag: ${{ steps.selection.outputs.candidate_tag }}
+      cache_candidate_tag: ${{ steps.cache.outputs.cache_candidate_tag }}
 
     steps:
       - name: Check out source
@@ -40,7 +41,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Prepare Docker
+      - name: Prepare Docker and authenticate for restore
         env:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         shell: bash
@@ -50,7 +51,7 @@ jobs:
           docker system prune --all --force
           df -h /
 
-      - name: Restore canonical Ahriman state
+      - name: Restore canonical Repository State
         env:
           PKGPOOL_STATE_IMAGE: ghcr.io/nymarea/pkgpool-state
           PKGPOOL_STATE_TAG: main
@@ -59,13 +60,28 @@ jobs:
           PKGPOOL_ALLOW_MISSING_STATE: "false"
         run: bash scripts/state/pull.sh
 
-      - name: Verify restored state
+      - name: Verify restored Repository State
         env:
+          PKGPOOL_STATE_DIR: ${{ runner.temp }}/ahriman-state
           PKGPOOL_STATE_MANIFEST: ${{ runner.temp }}/state-manifest.json
           PKGPOOL_AHRIMAN_VERSION: "2.24.0"
+          PKGPOOL_AHRIMAN_IMAGE_DIGEST: "sha256:2a0f935c3e4638097e63d19a156b2b19456f4fe1f21f6303648272f3fc38b7ba"
           PKGPOOL_REPOSITORY: nymarea-stable
           PKGPOOL_ARCHITECTURE: x86_64
         run: bash scripts/state/verify.sh
+
+      - name: Restore optional Build Cache
+        env:
+          PKGPOOL_CACHE_IMAGE: ghcr.io/nymarea/pkgpool-build-cache
+          PKGPOOL_CACHE_TAG: main
+          PKGPOOL_CACHE_MANIFEST: ${{ runner.temp }}/cache-manifest.json
+          PKGPOOL_STATE_MANIFEST: ${{ runner.temp }}/state-manifest.json
+          PKGPOOL_STATE_DIR: ${{ runner.temp }}/ahriman-state
+          PKGPOOL_AHRIMAN_VERSION: "2.24.0"
+          PKGPOOL_AHRIMAN_IMAGE_DIGEST: "sha256:2a0f935c3e4638097e63d19a156b2b19456f4fe1f21f6303648272f3fc38b7ba"
+          PKGPOOL_REPOSITORY: nymarea-stable
+          PKGPOOL_ARCHITECTURE: x86_64
+        run: bash scripts/state/pull-cache.sh
 
       - name: Select package bases
         id: selection
@@ -76,7 +92,6 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
-
           candidate_tag="candidate-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
           printf 'candidate_tag=%s\n' "$candidate_tag" >> "$GITHUB_OUTPUT"
 
@@ -101,7 +116,6 @@ jobs:
             [[ "$path" == packages/* ]] || continue
             relative="${path#packages/}"
             package_base="${relative%%/*}"
-
             if [[ "$status" == D* && ! -f "packages/$package_base/PKGBUILD" ]]; then
               echo "Package PKGBUILD deletion requires the explicit retirement procedure: $path" >&2
               exit 1
@@ -118,6 +132,11 @@ jobs:
             printf 'package_bases=%s\n' "$package_list" >> "$GITHUB_OUTPUT"
           fi
 
+      # Docker credentials must not remain available while PKGBUILD code runs.
+      - name: Log out of GHCR before package execution
+        if: steps.selection.outputs.package_bases != ''
+        run: docker logout ghcr.io
+
       - name: Build selected package bases
         if: steps.selection.outputs.package_bases != ''
         env:
@@ -133,15 +152,37 @@ jobs:
           read -r -a package_bases <<< "$PKGPOOL_PACKAGE_BASES"
           bash scripts/build-repository.sh "${package_bases[@]}"
 
-      - name: Push candidate state to GHCR
+      - name: Authenticate to GHCR for candidate uploads
+        if: steps.selection.outputs.package_bases != ''
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: echo "$GHCR_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+
+      - name: Push optional Build Cache candidate
+        id: cache
+        if: steps.selection.outputs.package_bases != ''
+        env:
+          PKGPOOL_CACHE_IMAGE: ghcr.io/nymarea/pkgpool-build-cache
+          PKGPOOL_CACHE_TAG: candidate-${{ github.run_id }}-${{ github.run_attempt }}
+          PKGPOOL_STATE_DIR: ${{ runner.temp }}/ahriman-state
+          PKGPOOL_SOURCE_COMMIT: ${{ github.sha }}
+          PKGPOOL_AHRIMAN_VERSION: "2.24.0"
+          PKGPOOL_AHRIMAN_IMAGE_DIGEST: "sha256:2a0f935c3e4638097e63d19a156b2b19456f4fe1f21f6303648272f3fc38b7ba"
+          PKGPOOL_REPOSITORY: nymarea-stable
+          PKGPOOL_ARCHITECTURE: x86_64
+        run: bash scripts/state/publish-cache.sh
+
+      - name: Push candidate Repository State to GHCR
         if: steps.selection.outputs.package_bases != ''
         env:
           PKGPOOL_STATE_IMAGE: ghcr.io/nymarea/pkgpool-state
-          PKGPOOL_STATE_TAG: ${{ steps.selection.outputs.candidate_tag }}
+          PKGPOOL_STATE_TAG: candidate-${{ github.run_id }}-${{ github.run_attempt }}
           PKGPOOL_STATE_STAGE: candidate
           PKGPOOL_STATE_DIR: ${{ runner.temp }}/ahriman-state
           PKGPOOL_SOURCE_COMMIT: ${{ github.sha }}
           PKGPOOL_AHRIMAN_VERSION: "2.24.0"
+          PKGPOOL_AHRIMAN_IMAGE_DIGEST: "sha256:2a0f935c3e4638097e63d19a156b2b19456f4fe1f21f6303648272f3fc38b7ba"
           PKGPOOL_REPOSITORY: nymarea-stable
           PKGPOOL_ARCHITECTURE: x86_64
           PKGPOOL_UPDATE_MAIN: "false"
@@ -176,21 +217,23 @@ jobs:
           docker system prune --all --force
           df -h /
 
-      - name: Restore candidate state
+      - name: Restore candidate Repository State
         env:
           PKGPOOL_STATE_IMAGE: ghcr.io/nymarea/pkgpool-state
-          PKGPOOL_STATE_TAG: ${{ needs.build-candidate.outputs.candidate_tag }}
+          PKGPOOL_STATE_TAG: candidate-${{ github.run_id }}-${{ github.run_attempt }}
           PKGPOOL_STATE_DIR: ${{ runner.temp }}/ahriman-state
           PKGPOOL_STATE_MANIFEST: ${{ runner.temp }}/state-manifest.json
           PKGPOOL_ALLOW_MISSING_STATE: "false"
         run: bash scripts/state/pull.sh
 
-      - name: Verify candidate state
+      - name: Verify candidate Repository State
         env:
+          PKGPOOL_STATE_DIR: ${{ runner.temp }}/ahriman-state
           PKGPOOL_STATE_MANIFEST: ${{ runner.temp }}/state-manifest.json
           PKGPOOL_AHRIMAN_VERSION: "2.24.0"
           PKGPOOL_REPOSITORY: nymarea-stable
           PKGPOOL_ARCHITECTURE: x86_64
+          PKGPOOL_AHRIMAN_IMAGE_DIGEST: "sha256:2a0f935c3e4638097e63d19a156b2b19456f4fe1f21f6303648272f3fc38b7ba"
           PKGPOOL_EXPECTED_STAGE: candidate
         run: bash scripts/state/verify.sh
 
@@ -206,7 +249,16 @@ jobs:
           PKGPOOL_GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: bash scripts/publish-repository.sh
 
-      - name: Publish immutable state and advance main
+      - name: Verify Release assets before State promotion
+        env:
+          PKGPOOL_STATE_DIR: ${{ runner.temp }}/ahriman-state
+          PKGPOOL_REPOSITORY: nymarea-stable
+          PKGPOOL_ARCHITECTURE: x86_64
+          PKGPOOL_RELEASE_TAG: nymarea-stable-x86_64
+          PKGPOOL_GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash scripts/verify-release.sh
+
+      - name: Publish immutable Repository State and advance main
         env:
           PKGPOOL_STATE_IMAGE: ghcr.io/nymarea/pkgpool-state
           PKGPOOL_STATE_TAG: snapshot-${{ github.run_id }}-${{ github.run_attempt }}
@@ -214,8 +266,21 @@ jobs:
           PKGPOOL_STATE_DIR: ${{ runner.temp }}/ahriman-state
           PKGPOOL_SOURCE_COMMIT: ${{ github.sha }}
           PKGPOOL_AHRIMAN_VERSION: "2.24.0"
+          PKGPOOL_AHRIMAN_IMAGE_DIGEST: "sha256:2a0f935c3e4638097e63d19a156b2b19456f4fe1f21f6303648272f3fc38b7ba"
           PKGPOOL_REPOSITORY: nymarea-stable
           PKGPOOL_ARCHITECTURE: x86_64
           PKGPOOL_UPDATE_MAIN: "true"
-          PKGPOOL_GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: bash scripts/state/publish.sh
+
+      - name: Promote Build Cache after State succeeds
+        if: needs.build-candidate.outputs.cache_candidate_tag != ''
+        continue-on-error: true
+        env:
+          PKGPOOL_CACHE_IMAGE: ghcr.io/nymarea/pkgpool-build-cache
+          PKGPOOL_CACHE_CANDIDATE_TAG: ${{ needs.build-candidate.outputs.cache_candidate_tag }}
+          PKGPOOL_CACHE_SNAPSHOT_TAG: snapshot-${{ github.run_id }}-${{ github.run_attempt }}
+          PKGPOOL_AHRIMAN_VERSION: "2.24.0"
+          PKGPOOL_AHRIMAN_IMAGE_DIGEST: "sha256:2a0f935c3e4638097e63d19a156b2b19456f4fe1f21f6303648272f3fc38b7ba"
+          PKGPOOL_REPOSITORY: nymarea-stable
+          PKGPOOL_ARCHITECTURE: x86_64
+        run: bash scripts/state/promote-cache.sh

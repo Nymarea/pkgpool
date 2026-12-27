@@ -1,0 +1,59 @@
+# Build Cache
+
+## Purpose
+
+Build Cache accelerates package builds but is not required for repository correctness. It is stored separately from Repository State in the private GHCR package `ghcr.io/nymarea/pkgpool-build-cache`.
+
+A Cache image may be deleted at any time. The next build must be able to prepare a fresh environment from the pinned Ahriman image and configured package repositories.
+
+## Included paths
+
+```text
+/var/lib/ahriman/
+├── chroot/
+│   └── nymarea-stable/
+├── cache/
+└── pacman/
+    └── nymarea-stable/
+        └── x86_64/
+```
+
+- `chroot/<repo>` is one devtools environment per Ahriman repository, shared across package bases and architectures for that repository.
+- `cache/` holds local PKGBUILD and VCS cache data shared across repositories and architectures.
+- `pacman/<repo>/<arch>` holds repository/architecture-specific pacman database caches.
+
+The chroot is a complete root filesystem and contains mixed ownership. Its numeric file ownership must be preserved. The Cache publisher therefore streams a numeric-owner tar archive as root into `docker import`; it does not use Dockerfile `COPY`, which would default files to root ownership or require one fixed owner. Restore uses a stopped container's exported filesystem and extracts only the three cache paths as root with ownership, permissions, ACL, and xattr preservation enabled. The import image contains only the three cache paths and a manifest, with no entrypoint or runtime.
+
+## Reuse policy
+
+1. Restore the authoritative Repository State first.
+2. Attempt to restore the optional Cache `:main`.
+3. Validate its manifest against the pinned Ahriman version/image digest, repository, and architecture.
+4. If the State is the old schema-1 monolithic image and no compatible split Cache is available, preserve the legacy `chroot/`, `cache/`, and `pacman/` directories for this migration build.
+5. If a valid split Cache exists, replace any duplicate legacy cache paths with it.
+6. For schema-2 State, a missing or invalid Cache is discarded and recreated empty.
+7. Reuse the restored chroot for all selected package bases in the current workflow run.
+8. Never clean the chroot between packages.
+9. Publish a new Cache candidate after package processing; promote it only after successful Repository State publication.
+
+Cache pull, validation, build, and push failures are treated as cache misses or skipped optimizations. They must not corrupt State or block a valid repository publication.
+
+## Size policy
+
+GHCR enforces a per-layer size limit. The Cache image is imported as one filesystem layer, so the combined `chroot/`, `cache/`, and `pacman/` data must remain below a conservative 8 GiB guard. If the combined Cache exceeds the guard or the runner does not have the Cache size plus a 2 GiB reserve available, Cache publication is skipped. Repository State remains authoritative and publication can continue.
+
+The GitHub-hosted runner's disk is finite too. Streaming the tar archive avoids a second explicit on-disk copy, but Docker still needs local storage to receive and push the image layer.
+
+## Cleaning
+
+Do not run `ahriman service-clean --chroot` after each package. That discards useful warm state and increases build time.
+
+Manual Cache eviction is safe because Cache can be reconstructed. Prefer deleting or replacing the whole Cache image over manually editing its internal chroot. State cleanup is a separate operation and must never be coupled to Cache cleanup.
+
+## Upstream references
+
+- [Docker `image import`](https://docs.docker.com/reference/cli/docker/image/import/) documents importing a root-filesystem tar from standard input and explicitly notes that tar must run with sufficient privileges to preserve ownership.
+- [Docker `container export`](https://docs.docker.com/reference/cli/docker/container/export/) documents exporting a container filesystem as a tar stream. The restore script filters that stream to the three Ahriman cache paths.
+- [Docker `container cp`](https://docs.docker.com/reference/cli/docker/container/cp/) documents archive mode for UID/GID preservation; pkgpool uses a tar extraction path for the devtools tree because its metadata requirements are broader.
+
+The first real Cache round-trip must verify actual devtools ownership, permissions, symlinks, and available extended attributes. The cache remains optional until that integration test passes.

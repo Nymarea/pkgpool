@@ -1,5 +1,17 @@
-# Build-only profile.
-# Intentionally contains no signing configuration, upload target, GitHub
-# credentials, or UploadTrigger. PKGBUILD execution happens only in the
-# unprivileged-credential build job.
+# Build-only profile. PKGBUILD execution occurs only in the credential-isolated
+# build job. This profile must never contain signing keys, UploadTrigger, or
+# GitHub upload credentials.
 
+[build]
+triggers[] = ahriman.core.housekeeping.ArchiveRotationTrigger
+triggers[] = ahriman.core.housekeeping.LogsRotationTrigger
+triggers[] = ahriman.core.housekeeping.EventsRotationTrigger
+
+[archive]
+keep_built_packages = 2
+
+[logs-rotation]
+keep_last_logs = 10
+
+[events-rotation]
+keep_last_events = 100

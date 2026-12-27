@@ -7,6 +7,9 @@ on:
       - "scripts/**"
       - "config/ahriman/**"
       - "oci/**"
+      - "docs/**"
+      - "README.md"
+      - "CONTRIBUTING.md"
       - ".github/workflows/**"
   push:
     branches: [main]
@@ -56,3 +59,69 @@ jobs:
 
       - name: Validate package sources
         run: bash scripts/validate-packages.sh
+
+  validate-ahriman-config:
+    name: Validate Ahriman 2.24.0 profiles
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      PKGPOOL_AHRIMAN_IMAGE: ghcr.io/arcan1s/ahriman@sha256:2a0f935c3e4638097e63d19a156b2b19456f4fe1f21f6303648272f3fc38b7ba
+      PKGPOOL_VALIDATION_STATE: /tmp/ahriman-validation-state
+      PKGPOOL_VALIDATION_GNUPGHOME: /tmp/ahriman-validation-gnupg
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Initialize temporary validation root
+        run: |
+          set -Eeuo pipefail
+          mkdir -p "$PKGPOOL_VALIDATION_STATE"
+          sudo chown -R 643:643 "$PKGPOOL_VALIDATION_STATE"
+          docker run --rm --privileged --init \
+            --entrypoint ahriman \
+            --env AHRIMAN_REPOSITORY=nymarea-stable \
+            --env AHRIMAN_ARCHITECTURE=x86_64 \
+            --mount "type=bind,src=$PKGPOOL_VALIDATION_STATE,dst=/var/lib/ahriman" \
+            --mount "type=bind,src=$PWD/config/ahriman/pkgpool-build.ini.example,dst=/etc/ahriman.ini.d/10-pkgpool.ini,readonly" \
+            "$PKGPOOL_AHRIMAN_IMAGE" --log-handler console -a x86_64 -r nymarea-stable \
+            service-setup --build-as-user ahriman --packager "Nymarea pkgpool <packages@localhost>"
+
+      - name: Validate build-only profile
+        run: |
+          set -Eeuo pipefail
+          docker run --rm --init \
+            --entrypoint ahriman \
+            --mount "type=bind,src=$PKGPOOL_VALIDATION_STATE,dst=/var/lib/ahriman" \
+            --mount "type=bind,src=$PWD/config/ahriman/pkgpool-build.ini.example,dst=/etc/ahriman.ini.d/10-pkgpool.ini,readonly" \
+            "$PKGPOOL_AHRIMAN_IMAGE" --log-handler console -a x86_64 -r nymarea-stable service-config-validate --exit-code
+
+      - name: Create temporary GPG key for publish-profile validation
+        id: validation-key
+        run: |
+          set -Eeuo pipefail
+          mkdir -p "$PKGPOOL_VALIDATION_GNUPGHOME"
+          chmod 700 "$PKGPOOL_VALIDATION_GNUPGHOME"
+          gpg --homedir "$PKGPOOL_VALIDATION_GNUPGHOME" --batch --passphrase '' \
+            --quick-generate-key "Nymarea pkgpool CI validation" ed25519 sign 1d
+          fingerprint="$(gpg --homedir "$PKGPOOL_VALIDATION_GNUPGHOME" --with-colons --list-secret-keys | awk -F: '$1 == "fpr" { print $10; exit }')"
+          [[ "$fingerprint" =~ ^[A-F0-9]{40}$ ]]
+          sudo chown -R 643:643 "$PKGPOOL_VALIDATION_GNUPGHOME"
+          printf 'fingerprint=%s\n' "$fingerprint" >> "$GITHUB_OUTPUT"
+
+      - name: Validate publish-only profile with temporary signing key
+        env:
+          PKGPOOL_GPG_KEY: ${{ steps.validation-key.outputs.fingerprint }}
+          PKGPOOL_GITHUB_TOKEN: validation-token-not-a-secret
+        run: |
+          set -Eeuo pipefail
+          docker run --rm --init \
+            --entrypoint ahriman \
+            --env "PKGPOOL_GPG_KEY=$PKGPOOL_GPG_KEY" \
+            --env "PKGPOOL_GITHUB_TOKEN=$PKGPOOL_GITHUB_TOKEN" \
+            --env "GNUPGHOME=/run/ahriman/gnupg" \
+            --mount "type=bind,src=$PKGPOOL_VALIDATION_GNUPGHOME,dst=/run/ahriman/gnupg" \
+            --mount "type=bind,src=$PKGPOOL_VALIDATION_STATE,dst=/var/lib/ahriman" \
+            --mount "type=bind,src=$PWD/config/ahriman/pkgpool-publish.ini.example,dst=/etc/ahriman.ini.d/10-pkgpool.ini,readonly" \
+            "$PKGPOOL_AHRIMAN_IMAGE" --log-handler console -a x86_64 -r nymarea-stable service-config-validate --exit-code

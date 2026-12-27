@@ -60,7 +60,7 @@ docker run --rm --init \
   --mount "type=bind,src=$GNUPGHOME_DIR,dst=/run/ahriman/gnupg" \
   "$IMAGE" --log-handler console -a "$ARCHITECTURE" -r "$REPOSITORY" service-config-validate --exit-code
 
-printf 'Signing and publishing %s / %s...\n' "$REPOSITORY" "$ARCHITECTURE"
+printf 'Signing the current repository database for %s / %s...\n' "$REPOSITORY" "$ARCHITECTURE"
 docker run --rm --init \
   --entrypoint ahriman \
   --env "AHRIMAN_REPOSITORY=$REPOSITORY" \
@@ -71,7 +71,20 @@ docker run --rm --init \
   --mount "type=bind,src=$PKGPOOL_STATE_DIR,dst=/var/lib/ahriman" \
   --mount "type=bind,src=$PKGPOOL_CONFIG_FILE,dst=/etc/ahriman.ini.d/10-pkgpool.ini,readonly" \
   --mount "type=bind,src=$GNUPGHOME_DIR,dst=/run/ahriman/gnupg" \
-  "$IMAGE" --log-handler console -a "$ARCHITECTURE" -r "$REPOSITORY" repo-update
+  "$IMAGE" --log-handler console -a "$ARCHITECTURE" -r "$REPOSITORY" repo-sign
+
+printf 'Uploading the already-built repository assets to GitHub Releases...\n'
+docker run --rm --init \
+  --entrypoint ahriman \
+  --env "AHRIMAN_REPOSITORY=$REPOSITORY" \
+  --env "AHRIMAN_ARCHITECTURE=$ARCHITECTURE" \
+  --env "PKGPOOL_GITHUB_TOKEN=$PKGPOOL_GITHUB_TOKEN" \
+  --env "PKGPOOL_GPG_KEY=$PKGPOOL_GPG_KEY" \
+  --env GNUPGHOME=/run/ahriman/gnupg \
+  --mount "type=bind,src=$PKGPOOL_STATE_DIR,dst=/var/lib/ahriman" \
+  --mount "type=bind,src=$PKGPOOL_CONFIG_FILE,dst=/etc/ahriman.ini.d/10-pkgpool.ini,readonly" \
+  --mount "type=bind,src=$GNUPGHOME_DIR,dst=/run/ahriman/gnupg" \
+  "$IMAGE" --log-handler console -a "$ARCHITECTURE" -r "$REPOSITORY" repo-triggers ahriman.core.upload.UploadTrigger
 
 [[ -s "$PKGPOOL_STATE_DIR/ahriman.db" ]] || die "Ahriman state disappeared after repository update"
 docker image rm "$IMAGE" >/dev/null 2>&1 || true
