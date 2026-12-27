@@ -231,9 +231,9 @@ Never overwrite immutable tags. Retain the current and previous known-good State
 
 ## Size and runner limits
 
-GHCR's per-layer limit is 10 GB. State and Cache data layers use a conservative 8 GiB guard. State is authoritative: if any State layer exceeds its guard, publication fails closed and no directory is silently omitted. Cache is optional: if any Cache layer exceeds its guard, Cache publication is skipped and the repository build may still succeed.
+GHCR's per-layer limit is 10 GB. Each independently copied State data layer has a conservative 8 GiB guard. State is authoritative: if any State layer exceeds its guard, publication fails closed and no directory is silently omitted. Build Cache is imported as one filesystem layer with a combined 8 GiB guard across chroot, source cache, and pacman cache. Cache is optional: if the combined layer exceeds its guard, Cache publication is skipped and the repository build may still succeed.
 
-The GitHub-hosted runner also has finite disk capacity. Streaming build contexts avoid an extra explicit staging copy but do not eliminate Docker daemon build-layer disk use. The first real package build must measure State size, Cache size, peak disk use, build duration, and upload time. This design does not promise unlimited storage or compute.
+The GitHub-hosted runner also has finite disk capacity. Streaming tar archives avoids an extra explicit staging copy, but Docker still needs local storage to receive and construct image layers. The first real package build must measure State size, Cache size, peak disk use, build duration, and upload time. This design does not promise unlimited storage or compute.
 
 ## Security boundaries
 
