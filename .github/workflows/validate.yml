@@ -61,25 +61,40 @@ jobs:
     name: Validate Ahriman 2.24.0 profiles
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    env:
+      PKGPOOL_AHRIMAN_IMAGE: ghcr.io/arcan1s/ahriman@sha256:2a0f935c3e4638097e63d19a156b2b19456f4fe1f21f6303648272f3fc38b7ba
+      PKGPOOL_VALIDATION_STATE: ${{ runner.temp }}/ahriman-validation-state
     steps:
       - name: Check out source
         uses: actions/checkout@v4
         with:
           persist-credentials: false
 
+      - name: Initialize temporary validation root
+        run: |
+          set -Eeuo pipefail
+          mkdir -p "$PKGPOOL_VALIDATION_STATE"
+          sudo chown -R 643:643 "$PKGPOOL_VALIDATION_STATE"
+          docker run --rm --privileged --init \
+            --entrypoint ahriman \
+            --env AHRIMAN_REPOSITORY=nymarea-stable \
+            --env AHRIMAN_ARCHITECTURE=x86_64 \
+            --mount "type=bind,src=$PKGPOOL_VALIDATION_STATE,dst=/var/lib/ahriman" \
+            --mount "type=bind,src=$PWD/config/ahriman/pkgpool-build.ini.example,dst=/etc/ahriman.ini.d/10-pkgpool.ini,readonly" \
+            "$PKGPOOL_AHRIMAN_IMAGE" --log-handler console -a x86_64 -r nymarea-stable \
+            service-setup --build-as-user ahriman --packager "Nymarea pkgpool <packages@localhost>"
+
       - name: Validate build-only profile
-        env:
-          PKGPOOL_AHRIMAN_IMAGE: ghcr.io/arcan1s/ahriman@sha256:2a0f935c3e4638097e63d19a156b2b19456f4fe1f21f6303648272f3fc38b7ba
         run: |
           set -Eeuo pipefail
           docker run --rm --init \
             --entrypoint ahriman \
+            --mount "type=bind,src=$PKGPOOL_VALIDATION_STATE,dst=/var/lib/ahriman" \
             --mount "type=bind,src=$PWD/config/ahriman/pkgpool-build.ini.example,dst=/etc/ahriman.ini.d/10-pkgpool.ini,readonly" \
             "$PKGPOOL_AHRIMAN_IMAGE" --log-handler console -a x86_64 -r nymarea-stable service-config-validate --exit-code
 
       - name: Validate publish-only profile with non-secret placeholders
         env:
-          PKGPOOL_AHRIMAN_IMAGE: ghcr.io/arcan1s/ahriman@sha256:2a0f935c3e4638097e63d19a156b2b19456f4fe1f21f6303648272f3fc38b7ba
           PKGPOOL_GPG_KEY: "0000000000000000000000000000000000000000"
           PKGPOOL_GITHUB_TOKEN: validation-token-not-a-secret
         run: |
@@ -88,5 +103,6 @@ jobs:
             --entrypoint ahriman \
             --env "PKGPOOL_GPG_KEY=$PKGPOOL_GPG_KEY" \
             --env "PKGPOOL_GITHUB_TOKEN=$PKGPOOL_GITHUB_TOKEN" \
+            --mount "type=bind,src=$PKGPOOL_VALIDATION_STATE,dst=/var/lib/ahriman" \
             --mount "type=bind,src=$PWD/config/ahriman/pkgpool-publish.ini.example,dst=/etc/ahriman.ini.d/10-pkgpool.ini,readonly" \
             "$PKGPOOL_AHRIMAN_IMAGE" --log-handler console -a x86_64 -r nymarea-stable service-config-validate --exit-code
