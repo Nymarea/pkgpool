@@ -14,13 +14,15 @@ Use these paths on the VM:
 
 ```sh
 sudo install -d -o 643 -g 643 -m 0755 /srv/pkgpool/state
-sudo install -d -o "$USER" -g "$(id -gn)" -m 0750 /srv/pkgpool/config
+RUNNER_USER=actions-runner
+sudo install -d -o "$RUNNER_USER" -g "$(id -gn "$RUNNER_USER")" -m 0755 /srv/pkgpool/config
+sudo install -o "$RUNNER_USER" -g "$(id -gn "$RUNNER_USER")" -m 0644 config/ahriman/pkgpool.ini.example /srv/pkgpool/config/ahriman.ini
 sudo install -d -o 643 -g 643 -m 0700 /srv/pkgpool/gnupg
 ```
 
 The official Ahriman image runs as UID/GID `643`. Keep its state and GnuPG directories writable by that identity. The config directory must be writable by the runner account so the one-time initialization marker can be created.
 
-Copy `config/ahriman/pkgpool.ini.example` to `/srv/pkgpool/config/ahriman.ini`. The active file must remain outside Git. Keep it readable by the runner and container.
+The example is installed as `/srv/pkgpool/config/ahriman.ini` by the commands above. Replace `actions-runner` with the actual Linux account that runs your GitHub Actions runner. The active file must remain outside Git. Its contents contain no token or private key; Ahriman reads those from the job environment.
 
 ## Generate the repository signing key
 

@@ -18,7 +18,7 @@ pkgpool is the source-of-truth Git repository and automation entry point for Nym
 | Signing | Repository database signature |
 | Package sources | Empty at bootstrap |
 
-The build and initialization workflows are not operational until the runner, persistent state, active config, GitHub token, and GPG key have been provisioned.
+The build workflow is not operational until the runner, persistent state, active config, GitHub token, and GPG key have been provisioned.
 
 ## One shared source tree
 
@@ -45,7 +45,7 @@ Ahriman selects the repository and architecture independently using its global `
 | Stable (future) | `nymarea-stable` | `aarch64` | `nymarea-stable-aarch64` |
 | Testing (future) | `nymarea-testing` | `aarch64` | `nymarea-testing-aarch64` |
 
-The GitHub repository remains `Nymarea/pkgpool`. Ahriman's `use_full_release_name = yes` setting makes release identity include both repository name and architecture. Each release is reserved exclusively for Ahriman-managed pacman assets.
+The GitHub repository remains `Nymarea/pkgpool`. Ahriman's `use_full_release_name = yes` setting makes release identity include repository and architecture. Each release is reserved exclusively for Ahriman-managed pacman assets.
 
 ## Architecture and `any`
 
@@ -61,7 +61,7 @@ Themes, icon sets, fonts, static data, and portable scripts are common `any` pac
 
 Channels are separate binary repositories, not separate Git branches. `main` is the single source branch; Stable is the only enabled channel. Testing is reserved as another Ahriman repository.
 
-The intended promotion invariant is to move the already-tested package archive from Testing to Stable, not rebuild it. Ahriman supports copying packages and metadata between local repositories, but the exact promotion process and signature behavior must be integration-tested before enabling this automation.
+The intended promotion invariant is to move the already-tested package archive from Testing to Stable, not rebuild it. The exact Ahriman copy/import command and its effect on repository metadata must be integration-tested before enabling this automation.
 
 ## Pull-request validation
 
@@ -71,7 +71,7 @@ Pull request
     v
 Ephemeral GitHub-hosted Arch Linux container
     |
-    +-- Bash syntax for repository scripts
+    +-- Bash syntax
     +-- makepkg --printsrcinfo
     +-- package-base and split-name checks
     +-- optional .SRCINFO consistency
@@ -83,25 +83,13 @@ Validation only (no secrets, persistent state, or publish access)
 
 PKGBUILDs are executable Bash. Validation therefore runs in a disposable, unprivileged environment.
 
-## Trusted initialization and publication
+## Trusted publication
 
 ```text
-One-time workflow_dispatch
+Merge to main
     |
     v
 Dedicated self-hosted runner (label: pkgpool)
-    |
-    +-- Ahriman service-setup
-    +-- repository database signing setup
-    +-- config validation
-    |
-    v
-Persistent Ahriman state
-
-Trusted push to main
-    |
-    v
-Dedicated self-hosted runner
     |
     v
 Docker: ghcr.io/arcan1s/ahriman:2.24.0
@@ -115,7 +103,6 @@ Docker: ghcr.io/arcan1s/ahriman:2.24.0
 Ahriman -r nymarea-stable -a x86_64
     |
     +-- register changed local PKGBUILDs
-    +-- refresh build package databases
     +-- build with devtools
     +-- update and sign repository database
     +-- UploadTrigger publishes GitHub release assets
@@ -132,7 +119,7 @@ The workflow handles additions and updates. Deleting a package PKGBUILD is rejec
 
 The following data stays outside Git: Ahriman state and databases, active Ahriman configuration, GnuPG home, and GitHub API token.
 
-The official Ahriman image uses UID/GID `643`. Host mounts must be accessible to that identity. The build workflow uses Docker `--privileged` for devtools mount and cgroup operations; run it only on an isolated VM.
+The official Ahriman image uses UID/GID `643`. Host mounts must be accessible to that identity. The initial build uses Docker `--privileged` for devtools mount and cgroup operations; run it only on an isolated VM.
 
 Ahriman 2.24.0 documents that its GPG signing integration does not support passphrase-protected keys. Protect the unencrypted signing key with host isolation, restrictive permissions, and controlled backups.
 

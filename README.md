@@ -16,10 +16,10 @@ There are intentionally **no product PKGBUILDs** in the initial commit.
 ## Layout
 
 ```text
-.github/workflows/   Source validation, one-time initialization, trusted publication
+.github/workflows/   Source validation and trusted publication
 packages/            One directory per PKGBUILD package base
 config/ahriman/      Non-secret Ahriman configuration example
-scripts/             Validation, Ahriman initialization, trusted build entry point
+scripts/             Local validation and trusted build entry point
 docs/                Architecture, maintenance, and operator guides
 ```
 
@@ -46,10 +46,6 @@ This uses pacman's standard `$repo` and `$arch` substitutions. See [repository u
 5. After merge, the trusted self-hosted runner builds and publishes changed package bases.
 
 Package deletion is deliberately not automatic. See [CONTRIBUTING.md](CONTRIBUTING.md).
-
-## Build infrastructure
-
-Follow [build host setup](docs/build-host.md) to provision the isolated runner, persistent state, signing key, and GitHub Actions settings. Run **Actions → Initialize Ahriman build repository** exactly once before the first package build.
 
 ## Documentation
 
