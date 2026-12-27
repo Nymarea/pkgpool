@@ -43,6 +43,13 @@ docker run --rm --privileged --init \
   --mount "type=bind,src=$PKGPOOL_CONFIG_FILE,dst=/etc/ahriman.ini.d/10-pkgpool.ini,readonly" \
   "$PKGPOOL_AHRIMAN_IMAGE" --log-handler console -a "$ARCHITECTURE" -r "$REPOSITORY" service-config-validate --exit-code
 
+# Ahriman creates the service configuration; ensure the empty repository's
+# stable archive and repository roots exist before the first State snapshot.
+sudo install -d -o 643 -g 643 \
+  "$PKGPOOL_STATE_DIR/archive/packages" \
+  "$PKGPOOL_STATE_DIR/archive/repos" \
+  "$PKGPOOL_STATE_DIR/repository/$REPOSITORY/$ARCHITECTURE"
+
 docker image rm "$PKGPOOL_AHRIMAN_IMAGE" >/dev/null 2>&1 || true
 
 export PKGPOOL_SOURCE_COMMIT=0000000000000000000000000000000000000000
