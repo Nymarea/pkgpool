@@ -24,7 +24,7 @@ sudo install -d -o 643 -g 643 \
 
 # docker import creates one filesystem layer. Use a single aggregate limit
 # below GHCR's 10 GB per-layer ceiling rather than checking each path separately.
-cache_kib="$(du -sk "$PKGPOOL_STATE_DIR/chroot" "$PKGPOOL_STATE_DIR/cache" "$PKGPOOL_STATE_DIR/pacman" | awk '{sum += $1} END {print sum + 0}')"
+cache_kib="$(sudo du -sk "$PKGPOOL_STATE_DIR/chroot" "$PKGPOOL_STATE_DIR/cache" "$PKGPOOL_STATE_DIR/pacman" | awk '{sum += $1} END {print sum + 0}')"
 max_kib=$((8 * 1024 * 1024))
 if (( cache_kib > max_kib )); then
   printf 'warning: combined Build Cache exceeds 8 GiB; skipping Cache publication.\n' >&2
