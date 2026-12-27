@@ -211,7 +211,7 @@ Trusted push to main / workflow_dispatch
       └─ Best-effort Cache snapshot and :main promotion
 ```
 
-The build profile omits signing and UploadTrigger. The publish profile enables repository signing and GitHub UploadTrigger. The publish job runs `repo-sign` followed by `repo-triggers`; it deliberately does not run `repo-update`, because `repo-update` can check for updates and start package builds.
+The build profile omits signing and UploadTrigger. The publish profile enables repository signing and GitHub UploadTrigger. The publish job runs `repo-sign` followed by `repo-triggers ahriman.core.upload.UploadTrigger`; it deliberately does not run `repo-update`, because `repo-update` can check for updates and start package builds.
 
 ## Promotion, consistency, and recovery
 
