@@ -1,0 +1,91 @@
+#!/usr/bin/env bash
+# Smoke-test the ownership-preserving Build Cache OCI import/export path.
+set -Eeuo pipefail
+
+die() { printf 'error: %s\n' "$*" >&2; exit 1; }
+for command_name in docker jq sudo tar stat setpriv; do
+  command -v "$command_name" >/dev/null 2>&1 || die "$command_name is required"
+done
+
+tmp="$(mktemp -d /tmp/pkgpool-cache-roundtrip.XXXXXX)"
+chmod 755 "$tmp"
+source_root="$tmp/source"
+metadata_dir="$tmp/metadata"
+restore_root="$tmp/restore"
+manifest_out="$tmp/restored-manifest.json"
+image="pkgpool-cache-roundtrip:${GITHUB_RUN_ID:-local}-${GITHUB_RUN_ATTEMPT:-1}"
+container_id=""
+
+cleanup() {
+  [[ -z "$container_id" ]] || docker rm -f "$container_id" >/dev/null 2>&1 || true
+  docker image rm "$image" >/dev/null 2>&1 || true
+  rm -rf -- "$tmp"
+}
+trap cleanup EXIT
+
+mkdir -p \
+  "$source_root/chroot/nymarea-stable/root/etc" \
+  "$source_root/chroot/nymarea-stable/root/usr/lib" \
+  "$source_root/cache" \
+  "$source_root/pacman/nymarea-stable/x86_64" \
+  "$metadata_dir" "$restore_root"
+
+printf 'root-owned\n' > "$source_root/chroot/nymarea-stable/root/etc/root-owned"
+printf 'ahriman-owned\n' > "$source_root/chroot/nymarea-stable/root/etc/ahriman-owned"
+printf 'test-os-release\n' > "$source_root/chroot/nymarea-stable/root/usr/lib/os-release"
+printf 'cached-source\n' > "$source_root/cache/source.tar"
+printf 'pacman-sync\n' > "$source_root/pacman/nymarea-stable/x86_64/sync.db"
+ln -s ../usr/lib/os-release "$source_root/chroot/nymarea-stable/root/etc/os-release"
+chmod 0640 "$source_root/chroot/nymarea-stable/root/etc/ahriman-owned"
+sudo chown 0:0 "$source_root/chroot/nymarea-stable/root/etc/root-owned"
+sudo chown 643:643 "$source_root/chroot/nymarea-stable/root/etc/ahriman-owned"
+
+jq -n '{
+  schema_version: 1,
+  kind: "build-cache",
+  ahriman_version: "2.24.0",
+  ahriman_image_digest: "sha256:roundtrip-test",
+  repositories: [{name: "nymarea-stable", architecture: "x86_64"}]
+}' > "$metadata_dir/manifest.json"
+
+# This is the same member-name transform and ownership-preserving import used
+# by publish-cache.sh. The image is local-only and contains synthetic data.
+sudo tar --numeric-owner --xattrs --xattrs-include='*' --acls --selinux \
+  --transform='s,^chroot,var/lib/ahriman/chroot,;s,^cache,var/lib/ahriman/cache,;s,^pacman,var/lib/ahriman/pacman,;s,^manifest.json,metadata/manifest.json,' \
+  -cf - -C "$source_root" chroot cache pacman -C "$metadata_dir" manifest.json |
+  docker import \
+    --change 'LABEL org.opencontainers.image.title="pkgpool Cache round-trip test"' \
+    - "$image" >/dev/null
+
+container_id="$(docker create "$image" /bin/true)"
+docker cp "$container_id:/metadata/manifest.json" "$manifest_out"
+
+# This is the same filtered extraction used by pull-cache.sh.
+docker export "$container_id" |
+  sudo tar -xpf - --numeric-owner --same-owner --same-permissions \
+    --xattrs --xattrs-include='*' --acls --selinux --strip-components=3 \
+    -C "$restore_root" --wildcards \
+    'var/lib/ahriman/chroot*' \
+    'var/lib/ahriman/cache*' \
+    'var/lib/ahriman/pacman*'
+
+root_file="$restore_root/chroot/nymarea-stable/root/etc/root-owned"
+ahriman_file="$restore_root/chroot/nymarea-stable/root/etc/ahriman-owned"
+symlink="$restore_root/chroot/nymarea-stable/root/etc/os-release"
+
+[[ "$(cat "$root_file")" == root-owned ]] || die "root-owned file content changed"
+[[ "$(stat -c '%u:%g' "$root_file")" == "0:0" ]] || die "root-owned file ownership changed"
+actual_owner="$(stat -c '%u:%g' "$ahriman_file")"
+actual_mode="$(stat -c '%a' "$ahriman_file")"
+printf 'Restored Ahriman file metadata: owner=%s mode=%s\n' "$actual_owner" "$actual_mode"
+[[ "$actual_owner" == "643:643" ]] || die "Ahriman-owned file ownership changed"
+[[ "$actual_mode" == "640" ]] || die "Ahriman-owned file permissions changed"
+[[ "$(sudo cat "$ahriman_file")" == ahriman-owned ]] || die "restored Ahriman-owned file content changed"
+[[ "$(sudo setpriv --reuid=643 --regid=643 --clear-groups cat "$ahriman_file")" == ahriman-owned ]] || die "Ahriman UID 643 cannot read its restored file"
+[[ -L "$symlink" ]] || die "chroot symlink was not preserved"
+[[ "$(readlink "$symlink")" == "../usr/lib/os-release" ]] || die "chroot symlink target changed"
+[[ "$(cat "$restore_root/cache/source.tar")" == cached-source ]] || die "source cache content changed"
+[[ "$(cat "$restore_root/pacman/nymarea-stable/x86_64/sync.db")" == pacman-sync ]] || die "pacman cache content changed"
+jq -e '.kind == "build-cache" and .ahriman_version == "2.24.0"' "$manifest_out" >/dev/null || die "Cache manifest did not survive the OCI round-trip"
+
+printf 'Build Cache OCI round-trip passed: ownership, modes, symlinks, cache data, and manifest verified.\n'

@@ -72,7 +72,7 @@ if ! sudo tar --numeric-owner --xattrs --xattrs-include='*' --acls --selinux \
   -cf - -C "$PKGPOOL_STATE_DIR" chroot cache pacman -C "$metadata_dir" manifest.json |
   docker import \
     --change "LABEL org.opencontainers.image.source=https://github.com/Nymarea/pkgpool" \
-    --change "LABEL org.opencontainers.image.title=Nymarea pkgpool Build Cache" \
+    --change 'LABEL org.opencontainers.image.title="Nymarea pkgpool Build Cache"' \
     --change "LABEL org.opencontainers.image.version=$PKGPOOL_AHRIMAN_VERSION" \
     - "$tagged_image"; then
   printf 'warning: Build Cache image import failed; Repository State can still be published.\n' >&2
