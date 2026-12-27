@@ -1,49 +1,104 @@
 # Build host setup
 
-## Isolation
+## Host and isolation
 
-Use a dedicated Linux VM or build host. The initial Ahriman Docker command uses `--privileged` because devtools requires mount and cgroup operations. Do not attach this runner to a personal workstation or expose it to pull-request jobs.
+Use a dedicated Linux x86_64 VM. Do not register a self-hosted runner on a personal workstation and never expose its Docker access or secrets to pull-request jobs.
 
-The runner must have labels `self-hosted`, `linux`, `x64`, and `pkgpool`.
+Install Docker Engine and configure the GitHub Actions runner on this VM. In GitHub, open **Nymarea/pkgpool → Settings → Actions → Runners → New self-hosted runner**. Choose Linux / x64, follow GitHub's displayed installation commands on the VM, and add the custom runner label `pkgpool`. The runner must have labels `self-hosted`, `linux`, `x64`, and `pkgpool`.
+
+Keep the runner service running under a dedicated unprivileged host account. That account needs access to Docker; this is effectively privileged access to the VM, which is why the VM must be isolated.
 
 ## Host directories
 
+Use these paths on the VM:
+
 ```sh
 sudo install -d -o 643 -g 643 -m 0755 /srv/pkgpool/state
-sudo install -d -o root -g root -m 0755 /srv/pkgpool/config
+sudo install -d -o "$USER" -g "$(id -gn)" -m 0750 /srv/pkgpool/config
 sudo install -d -o 643 -g 643 -m 0700 /srv/pkgpool/gnupg
 ```
 
-The official Ahriman image uses UID/GID `643`. Keep state and GnuPG directories writable by that identity.
+The official Ahriman image runs as UID/GID `643`. Keep its state and GnuPG directories writable by that identity. The config directory must be writable by the runner account so the one-time initialization marker can be created.
 
-Copy `config/ahriman/pkgpool.ini.example` to `/srv/pkgpool/config/ahriman.ini`. Do not commit the active host configuration.
+Copy `config/ahriman/pkgpool.ini.example` to `/srv/pkgpool/config/ahriman.ini`. The active file must remain outside Git. Keep it readable by the runner and container.
 
-## Signing key
+## Generate the repository signing key
 
-Create or import a dedicated repository-signing key into the persistent GnuPG home for UID 643. Set its fingerprint in the repository Actions variable `PKGPOOL_GPG_KEY`.
+Ahriman 2.24.0's GPG integration does not support passphrase-protected keys. Generate a dedicated key in the persistent GnuPG home mounted for UID 643. Do not reuse a personal key.
 
-Ahriman 2.24.0 documents that its GPG signing integration does not support passphrase-protected keys. Protect this unencrypted key by isolating the VM, restricting host access, protecting backups, and limiting runner administrators. Never put the private key in Git or a workflow artifact.
+For example, use the official Ahriman image to run GPG interactively:
 
-Distribute only the public key to pacman clients through a separately trusted channel.
+```sh
+docker run --rm -it \
+  --user 643:643 \
+  --entrypoint gpg \
+  --env GNUPGHOME=/run/ahriman/gnupg \
+  --mount type=bind,src=/srv/pkgpool/gnupg,dst=/run/ahriman/gnupg \
+  ghcr.io/arcan1s/ahriman:2.24.0 \
+  --full-generate-key
+```
 
-## GitHub token
+Choose a suitable signing key and leave the passphrase empty as required by Ahriman. Protect the VM, GnuPG directory, backups, and runner account accordingly.
 
-Create a token able to create and update releases in `Nymarea/pkgpool`. A fine-grained token should be restricted to this repository with **Contents: read and write** permission. A classic token for a public repository needs `public_repo` scope as described by Ahriman.
+List secret keys and copy the full fingerprint:
 
-Store it as the Actions repository secret `PKGPOOL_GITHUB_TOKEN`.
+```sh
+docker run --rm \
+  --user 643:643 \
+  --entrypoint gpg \
+  --env GNUPGHOME=/run/ahriman/gnupg \
+  --mount type=bind,src=/srv/pkgpool/gnupg,dst=/run/ahriman/gnupg \
+  ghcr.io/arcan1s/ahriman:2.24.0 \
+  --list-secret-keys --keyid-format long
+```
 
-## Actions variables
+Export only the public key for distribution to pacman clients:
 
-Set these repository Actions variables to paths on the self-hosted runner:
+```sh
+docker run --rm \
+  --user 643:643 \
+  --entrypoint gpg \
+  --env GNUPGHOME=/run/ahriman/gnupg \
+  --mount type=bind,src=/srv/pkgpool/gnupg,dst=/run/ahriman/gnupg \
+  ghcr.io/arcan1s/ahriman:2.24.0 \
+  --armor --export <FULL_FINGERPRINT> > nymarea-repository-key.asc
+```
 
-| Variable | Example |
+Verify the exported public key and its fingerprint before distributing it. Never upload or commit the private key.
+
+## GitHub Actions variables and secret
+
+Open **Nymarea/pkgpool → Settings → Secrets and variables → Actions**.
+
+Create these repository variables:
+
+| Name | Value |
 | --- | --- |
 | `PKGPOOL_STATE_DIR` | `/srv/pkgpool/state` |
 | `PKGPOOL_CONFIG_FILE` | `/srv/pkgpool/config/ahriman.ini` |
 | `PKGPOOL_GNUPGHOME_DIR` | `/srv/pkgpool/gnupg` |
-| `PKGPOOL_GPG_KEY` | Full signing-key fingerprint |
+| `PKGPOOL_GPG_KEY` | Full fingerprint from GPG |
+| `PKGPOOL_PACKAGER` | `Nymarea pkgpool <packages@localhost>` or your chosen public packager identity |
 
-The token must be a secret, not a variable.
+Create this repository **secret**:
+
+| Name | Value |
+| --- | --- |
+| `PKGPOOL_GITHUB_TOKEN` | Fine-grained GitHub personal access token |
+
+For the token, select **Only select repositories → Nymarea/pkgpool** and grant **Contents: Read and write**. The token is used only by trusted initialization/build jobs to create and update Releases. If the Nymarea organization requires approval for fine-grained tokens, complete that approval in GitHub.
+
+No GitHub account password is needed or should be shared. Do not paste the token, GPG private key, runner registration token, or any password into chat or commit them to the repository.
+
+## One-time initialization
+
+After the VM, runner, directories, active config, GPG key, GitHub variables, and token secret are ready:
+
+1. Open **Actions → Initialize Ahriman build repository**.
+2. Select **Run workflow** on `main`.
+3. Wait for the job to complete successfully.
+
+This workflow runs `service-setup` once for `nymarea-stable` / `x86_64`, configures repository-database signing, and validates the resulting Ahriman configuration. A marker is written beside the active config to prevent accidental reinitialization. Do not delete that marker or rerun initialization against an existing state directory without first backing up and reviewing the state.
 
 ## Runtime mounts
 
@@ -58,8 +113,14 @@ The build script pins `ghcr.io/arcan1s/ahriman:2.24.0` and mounts:
 
 Ahriman owns its internal state layout. Do not pre-create its database, cache, archive, or repository subdirectories.
 
-## First-run checklist
+## Build and publish
 
-Before merging the first package source, verify Docker access, runner labels, volume permissions, active config readability, GPG key availability for UID 643, token write access, image pull access, and sufficient disk space.
+After initialization, a trusted merge to `main` that changes a package base triggers the Stable x86_64 workflow. The workflow re-registers changed local PKGBUILDs with Ahriman, refreshes the build environment's package databases, builds, signs the repository database, and uploads the repository assets to the `nymarea-stable-x86_64` GitHub Release.
 
-The first package build is the integration test for Ahriman setup, Release naming, asset upload, and pacman database signature verification. Do not publish a real package until it succeeds.
+The first package build is the integration test for Ahriman setup, Release naming, asset upload, and pacman database signature verification. Start with a harmless test package and verify installation from a clean Arch VM before adding production packages.
+
+## Security notes
+
+The build container requires `--privileged` for devtools' mount and cgroup operations. The official Ahriman documentation also describes a narrower alternative using `--cap-add=SYS_ADMIN` and a cgroup mount; switch only after testing it on the target VM.
+
+The signing key is unencrypted because of Ahriman's current limitation. Protect it through host isolation, restrictive permissions, controlled backups, and limited runner administration. The GitHub token is a repository Actions secret and is injected only into trusted jobs.
