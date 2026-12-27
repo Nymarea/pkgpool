@@ -51,4 +51,4 @@ if [[ -n "${PKGPOOL_STATE_DIR:-}" ]]; then
 fi
 
 printf 'Verified Repository State: schema=%s version=%s stage=%s source=%s\n' \
-  "$schema" "$version" "$(jq -r '.stage // legacy' "$PKGPOOL_STATE_MANIFEST")" "$source_commit"
+  "$schema" "$version" "$(jq -r '.stage // "legacy"' "$PKGPOOL_STATE_MANIFEST")" "$source_commit"
