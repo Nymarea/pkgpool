@@ -22,7 +22,7 @@ A Cache image may be deleted at any time. The next build must be able to prepare
 - `cache/` holds local PKGBUILD and VCS cache data shared across repositories and architectures.
 - `pacman/<repo>/<arch>` holds repository/architecture-specific pacman database caches.
 
-The chroot is a complete root filesystem and contains mixed ownership. Its numeric file ownership must be preserved in the OCI image. Never blanket-`chown` the contents of `chroot/` to UID 643.
+The chroot is a complete root filesystem and contains mixed ownership. Its numeric file ownership must be preserved. The Cache publisher therefore streams a numeric-owner tar archive as root into `docker import`; it does not use Dockerfile `COPY`, which would default files to root ownership or require one fixed owner. The import image contains only the three cache paths and a manifest, with no entrypoint or runtime.
 
 ## Reuse policy
 
@@ -40,9 +40,9 @@ Cache pull, validation, build, and push failures are treated as cache misses or 
 
 ## Size policy
 
-GHCR enforces a per-layer size limit. The Cache Dockerfile keeps chroot, source cache, and pacman cache in separate layers. Each has a conservative 8 GiB preflight guard.
+GHCR enforces a per-layer size limit. The Cache image is imported as one filesystem layer, so the combined `chroot/`, `cache/`, and `pacman/` data must remain below a conservative 8 GiB guard. If the combined Cache exceeds the guard, Cache publication is skipped. Repository State remains authoritative and publication can continue.
 
-If any Cache layer exceeds the guard, Cache publication is skipped. Repository State remains authoritative and publication can continue. The GitHub-hosted runner's disk is finite too; Docker still needs local space to unpack and construct layers even when the build context is streamed.
+The GitHub-hosted runner's disk is finite too. Streaming the tar archive avoids a second explicit on-disk copy, but Docker still needs local storage to receive and push the image layer.
 
 ## Cleaning
 
