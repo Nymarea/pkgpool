@@ -25,9 +25,10 @@ command -v docker >/dev/null 2>&1 || die "Docker is required"
 command -v jq >/dev/null 2>&1 || die "jq is required"
 command -v tar >/dev/null 2>&1 || die "tar is required"
 command -v sudo >/dev/null 2>&1 || die "sudo is required"
+command -v sudo >/dev/null 2>&1 || die "sudo is required"
 
 queue="$PKGPOOL_STATE_DIR/packages/$PKGPOOL_REPOSITORY/$PKGPOOL_ARCHITECTURE"
-if [[ -d "$queue" ]] && find "$queue" -mindepth 1 -print -quit | grep -q .; then
+if [[ -d "$queue" ]] && sudo find "$queue" -mindepth 1 -print -quit | grep -q .; then
   die "Ahriman's transient package queue is not empty: $queue"
 fi
 
@@ -40,7 +41,7 @@ sudo install -d -o 643 -g 643 "$PKGPOOL_STATE_DIR/archive/repos"
 
 while IFS= read -r -d '' link; do
   [[ -e "$link" ]] || die "dangling repository package symlink: $link"
-done < <(find "$PKGPOOL_STATE_DIR/repository/$PKGPOOL_REPOSITORY/$PKGPOOL_ARCHITECTURE" -type l -print0)
+done < <(sudo find "$PKGPOOL_STATE_DIR/repository/$PKGPOOL_REPOSITORY/$PKGPOOL_ARCHITECTURE" -type l -print0)
 
 # The State image is built from an explicit allowlist. The GPG home and
 # GitHub credentials are mounted only outside this tree in the Publish job.
@@ -53,7 +54,7 @@ fi
 # per-layer limit; never omit authoritative data to make an image fit.
 max_kib=$((8 * 1024 * 1024))
 for path in ahriman.db archive/packages archive/repos repository .config/ahriman; do
-  size_kib="$(du -sk "$PKGPOOL_STATE_DIR/$path" | awk '{print $1}')"
+  size_kib="$(sudo du -sk "$PKGPOOL_STATE_DIR/$path" | awk '{print $1}')"
   (( size_kib <= max_kib )) || die "Repository State layer '$path' exceeds the 8 GiB safety limit"
 done
 
@@ -84,7 +85,7 @@ jq -n \
 tagged_image="$PKGPOOL_STATE_IMAGE:$PKGPOOL_STATE_TAG"
 # Stream selected authoritative paths into Docker. This avoids a second full
 # copy of the package archive on the runner's limited SSD.
-tar -cf - \
+sudo tar -cf - \
   -C "$ROOT_DIR/oci/pkgpool-state" Dockerfile \
   -C "$PKGPOOL_STATE_DIR" ahriman.db archive/packages archive/repos repository .config/ahriman \
   -C "$metadata_dir" manifest.json |
