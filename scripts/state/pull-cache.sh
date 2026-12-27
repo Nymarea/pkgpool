@@ -35,13 +35,21 @@ if ! pull_output="$(docker pull "$image" 2>&1)"; then
   exit 0
 fi
 printf '%s\n' "$pull_output"
-container_id="$(docker create "$image")"
+if ! container_id="$(docker create "$image" 2>&1)"; then
+  printf 'warning: cannot create Build Cache container; rebuilding cache. %s\\n' "$container_id" >&2
+  discard_cache
+  exit 0
+fi
 cleanup() {
   docker rm -f "$container_id" >/dev/null 2>&1 || true
   docker image rm "$image" >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
-docker cp "$container_id:/metadata/manifest.json" "$PKGPOOL_CACHE_MANIFEST"
+if ! docker cp "$container_id:/metadata/manifest.json" "$PKGPOOL_CACHE_MANIFEST"; then
+  printf 'warning: Build Cache manifest cannot be read; discarding cache.\\n' >&2
+  discard_cache
+  exit 0
+fi
 if ! jq -e \
   --arg version "$PKGPOOL_AHRIMAN_VERSION" \
   --arg repo "$PKGPOOL_REPOSITORY" \
@@ -59,6 +67,10 @@ fi
 sudo rm -rf -- "$root/chroot" "$root/cache" "$root/pacman"
 sudo install -d -o 643 -g 643 "$root/chroot" "$root/cache" "$root/pacman"
 for path in chroot cache pacman; do
-  docker cp -a "$container_id:/var/lib/ahriman/$path/." "$root/$path/"
+  if ! docker cp -a "$container_id:/var/lib/ahriman/$path/." "$root/$path/"; then
+    printf 'warning: Build Cache data is incomplete; discarding cache.\\n' >&2
+    discard_cache
+    exit 0
+  fi
 done
 printf 'Restored optional Ahriman Build Cache from %s.\n' "$image"
