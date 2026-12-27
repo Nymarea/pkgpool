@@ -76,5 +76,8 @@ if ! docker push "$tagged_image"; then
   [[ -n "${GITHUB_OUTPUT:-}" ]] && printf 'cache_published=false\n' >> "$GITHUB_OUTPUT"
   exit 0
 fi
-[[ -n "${GITHUB_OUTPUT:-}" ]] && printf 'cache_published=true\n' >> "$GITHUB_OUTPUT"
+if [[ -n "${GITHUB_OUTPUT:-}" ]]; then
+  printf 'cache_published=true\n' >> "$GITHUB_OUTPUT"
+  printf 'cache_candidate_tag=%s\n' "$PKGPOOL_CACHE_TAG" >> "$GITHUB_OUTPUT"
+fi
 printf 'Published optional Build Cache candidate %s.\n' "$tagged_image"
