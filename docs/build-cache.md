@@ -40,7 +40,7 @@ Cache pull, validation, build, and push failures are treated as cache misses or 
 
 ## Size policy
 
-GHCR enforces a per-layer size limit. The Cache image is imported as one filesystem layer, so the combined `chroot/`, `cache/`, and `pacman/` data must remain below a conservative 8 GiB guard. If the combined Cache exceeds the guard, Cache publication is skipped. Repository State remains authoritative and publication can continue.
+GHCR enforces a per-layer size limit. The Cache image is imported as one filesystem layer, so the combined `chroot/`, `cache/`, and `pacman/` data must remain below a conservative 8 GiB guard. If the combined Cache exceeds the guard or the runner does not have the Cache size plus a 2 GiB reserve available, Cache publication is skipped. Repository State remains authoritative and publication can continue.
 
 The GitHub-hosted runner's disk is finite too. Streaming the tar archive avoids a second explicit on-disk copy, but Docker still needs local storage to receive and push the image layer.
 
