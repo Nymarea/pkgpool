@@ -24,9 +24,12 @@ discard_cache() {
     # can be restored. The first successful run will publish it separately.
     sudo install -d -o 643 -g 643 "$root/chroot" "$root/cache" "$root/pacman"
   else
-    sudo rm -rf -- "$root/chroot" "$root/cache" "$root/pacman"
-    sudo install -d -o 643 -g 643 "$root/chroot" "$root/cache" "$root/pacman"
+    reset_cache
   fi
+}
+reset_cache() {
+  sudo rm -rf -- "$root/chroot" "$root/cache" "$root/pacman"
+  sudo install -d -o 643 -g 643 "$root/chroot" "$root/cache" "$root/pacman"
 }
 if ! pull_output="$(docker pull "$image" 2>&1)"; then
   printf '%s\n' "$pull_output" >&2
@@ -69,7 +72,7 @@ sudo install -d -o 643 -g 643 "$root/chroot" "$root/cache" "$root/pacman"
 for path in chroot cache pacman; do
   if ! docker cp -a "$container_id:/var/lib/ahriman/$path/." "$root/$path/"; then
     printf 'warning: Build Cache data is incomplete; discarding cache.\\n' >&2
-    discard_cache
+    reset_cache
     exit 0
   fi
 done
