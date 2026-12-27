@@ -53,7 +53,7 @@ sudo tar --numeric-owner --xattrs --xattrs-include='*' --acls --selinux \
   --transform='s,^chroot,var/lib/ahriman/chroot,;s,^cache,var/lib/ahriman/cache,;s,^pacman,var/lib/ahriman/pacman,;s,^manifest.json,metadata/manifest.json,' \
   -cf - -C "$source_root" chroot cache pacman -C "$metadata_dir" manifest.json |
   docker import \
-    --change "LABEL org.opencontainers.image.title=pkgpool Cache round-trip test" \
+    --change 'LABEL org.opencontainers.image.title="pkgpool Cache round-trip test"' \
     - "$image" >/dev/null
 
 container_id="$(docker create "$image" /bin/true)"
