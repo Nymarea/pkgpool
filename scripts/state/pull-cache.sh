@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# Restore optional Ahriman build caches. A cache failure never invalidates State.
+set -Eeuo pipefail
+die() { printf 'error: %s\n' "$*" >&2; exit 1; }
+: "${PKGPOOL_CACHE_IMAGE:?PKGPOOL_CACHE_IMAGE is required}"
+: "${PKGPOOL_CACHE_TAG:?PKGPOOL_CACHE_TAG is required}"
+: "${PKGPOOL_STATE_DIR:?PKGPOOL_STATE_DIR is required}"
+: "${PKGPOOL_CACHE_MANIFEST:?PKGPOOL_CACHE_MANIFEST is required}"
+: "${PKGPOOL_AHRIMAN_VERSION:?PKGPOOL_AHRIMAN_VERSION is required}"
+: "${PKGPOOL_REPOSITORY:?PKGPOOL_REPOSITORY is required}"
+: "${PKGPOOL_ARCHITECTURE:?PKGPOOL_ARCHITECTURE is required}"
+command -v docker >/dev/null 2>&1 || die "Docker is required"
+command -v jq >/dev/null 2>&1 || die "jq is required"
+
+root="$PKGPOOL_STATE_DIR"
+image="$PKGPOOL_CACHE_IMAGE:$PKGPOOL_CACHE_TAG"
+mkdir -p "$root"
+rm -f "$PKGPOOL_CACHE_MANIFEST"
+discard_cache() {
+  rm -rf -- "$root/chroot" "$root/cache" "$root/pacman"
+  mkdir -p "$root/chroot" "$root/cache" "$root/pacman"
+}
+if ! pull_output="$(docker pull "$image" 2>&1)"; then
+  printf '%s\n' "$pull_output" >&2
+  printf 'warning: Build Cache unavailable; a fresh build environment will be prepared.\n' >&2
+  discard_cache
+  exit 0
+fi
+printf '%s\n' "$pull_output"
+container_id="$(docker create "$image")"
+cleanup() {
+  docker rm -f "$container_id" >/dev/null 2>&1 || true
+  docker image rm "$image" >/dev/null 2>&1 || true
+}
+trap cleanup EXIT
+docker cp "$container_id:/metadata/manifest.json" "$PKGPOOL_CACHE_MANIFEST"
+if ! jq -e \
+  --arg version "$PKGPOOL_AHRIMAN_VERSION" \
+  --arg repo "$PKGPOOL_REPOSITORY" \
+  --arg arch "$PKGPOOL_ARCHITECTURE" \
+  --arg digest "${PKGPOOL_AHRIMAN_IMAGE_DIGEST:-}" '
+    .schema_version == 1 and .kind == "build-cache" and
+    .ahriman_version == $version and .ahriman_image_digest == $digest and
+    any(.repositories[]; .name == $repo and .architecture == $arch)
+  ' "$PKGPOOL_CACHE_MANIFEST" >/dev/null; then
+  printf 'warning: Build Cache manifest is incompatible; discarding it.\n' >&2
+  discard_cache
+  exit 0
+fi
+# If this is the one-time schema-1 migration, discard the duplicate legacy
+# cache paths before extracting the independently versioned cache image.
+discard_cache
+for path in chroot cache pacman; do
+  docker cp -a "$container_id:/var/lib/ahriman/$path/." "$root/$path/"
+done
+printf 'Restored optional Ahriman Build Cache from %s.\n' "$image"
