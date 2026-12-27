@@ -36,6 +36,7 @@ printf 'cached-source\n' > "$source_root/cache/source.tar"
 printf 'pacman-sync\n' > "$source_root/pacman/nymarea-stable/x86_64/sync.db"
 ln -s ../usr/lib/os-release "$source_root/chroot/nymarea-stable/root/etc/os-release"
 chmod 0640 "$source_root/chroot/nymarea-stable/root/etc/ahriman-owned"
+sudo chown 0:0 "$source_root/chroot/nymarea-stable/root/etc/root-owned"
 sudo chown 643:643 "$source_root/chroot/nymarea-stable/root/etc/ahriman-owned"
 
 jq -n '{
