@@ -25,7 +25,7 @@ cleanup() {
 trap cleanup EXIT
 
 docker pull "$source_image"
-container_id="$(docker create "$source_image")"
+container_id="$(docker create "$source_image" /bin/true)"
 docker cp "$container_id:/metadata/manifest.json" "$manifest_file"
 jq -e \
   --arg version "$PKGPOOL_AHRIMAN_VERSION" \
