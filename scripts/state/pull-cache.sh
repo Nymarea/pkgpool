@@ -55,9 +55,9 @@ if ! jq -e \
   discard_cache
   exit 0
 fi
-# If this is the one-time schema-1 migration, discard the duplicate legacy
-# cache paths before extracting the independently versioned cache image.
-discard_cache
+# A valid split cache supersedes any legacy cache directories in the State image.
+sudo rm -rf -- "$root/chroot" "$root/cache" "$root/pacman"
+sudo install -d -o 643 -g 643 "$root/chroot" "$root/cache" "$root/pacman"
 for path in chroot cache pacman; do
   docker cp -a "$container_id:/var/lib/ahriman/$path/." "$root/$path/"
 done
