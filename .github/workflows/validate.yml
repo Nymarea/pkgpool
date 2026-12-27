@@ -97,6 +97,9 @@ jobs:
             --mount "type=bind,src=$PWD/config/ahriman/pkgpool-build.ini.example,dst=/etc/ahriman.ini.d/10-pkgpool.ini,readonly" \
             "$PKGPOOL_AHRIMAN_IMAGE" --log-handler console -a x86_64 -r nymarea-stable service-config-validate --exit-code
 
+      - name: Smoke-test Build Cache OCI round-trip
+        run: bash scripts/state/test-cache-roundtrip.sh
+
       - name: Create temporary GPG key for publish-profile validation
         id: validation-key
         run: |
