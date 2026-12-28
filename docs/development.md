@@ -25,13 +25,17 @@ Read the relevant architecture and operational guide before editing:
 
 Search existing scripts and tests before introducing a helper. Prefer extending a generic helper over adding package-specific logic to shared infrastructure.
 
-## 3. Keep implementation and docs together
+## 3. Shared repository configuration
+
+`config/pkgpool.toml` is the source of truth for repository identity, the public key fingerprint and download URL, the Release server template, and client-side pacman paths and signature policy. Read scalar values through `scripts/pkgpool-config.py`; do not duplicate these values in shell scripts or tests. Ahriman-specific configuration remains under `config/ahriman/`, while GitHub permissions, environments, and secrets remain in workflow definitions and GitHub settings.
+
+## 4. Keep implementation and docs together
 
 Update the relevant documentation in the same branch. Check that README claims, commands, workflow names, environment names, package versions, image digests, and security descriptions match implementation.
 
 Do not add package archives, Ahriman State, Cache data, build output, credentials, or private signing keys to Git.
 
-## 4. Run focused validation
+## 5. Run focused validation
 
 On Arch Linux, install validation dependencies:
 
@@ -43,6 +47,7 @@ Run relevant checks:
 
 ```sh
 find scripts -type f -name '*.sh' -print0 | xargs -0 -n1 bash -n
+python scripts/test-pkgpool-config.py
 bash scripts/test-repository-installer.sh
 bash scripts/test-ahriman-profiles.sh
 bash scripts/test-workflow-security.sh
@@ -54,7 +59,7 @@ For workflow edits, run `actionlint`. For shell edits, run ShellCheck. For PKGBU
 
 Do not trigger the full Stable build, Publish workflow, or bootc compilation for documentation-only or static-CI changes. Production signing is not part of local validation.
 
-## 5. Review and open a pull request
+## 6. Review and open a pull request
 
 ```sh
 git diff --check
@@ -69,6 +74,6 @@ Before opening the PR, confirm the branch contains only intended changes, docs a
 
 Wait for validation. Inspect failures and the final PR diff. Fix failures in the same branch and wait for CI again. Merge only after all required checks pass and blocking findings are resolved. Prefer squash merge.
 
-## 6. Protect main
+## 7. Protect main
 
 GitHub settings should block force pushes and deletion of `main`. Require the validation workflow for PRs once its check name is stable. Until those rules are enabled, branch-and-PR discipline is mandatory but not server-enforced.

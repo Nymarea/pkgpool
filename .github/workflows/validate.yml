@@ -6,6 +6,7 @@ on:
       - "packages/**"
       - "scripts/**"
       - "config/ahriman/**"
+      - "config/pkgpool.toml"
       - "oci/**"
       - "docs/**"
       - "README.md"
@@ -21,6 +22,7 @@ on:
       - "packages/**"
       - "scripts/**"
       - "config/ahriman/**"
+      - "config/pkgpool.toml"
       - "oci/**"
       - "docs/**"
       - "README.md"
@@ -67,6 +69,9 @@ jobs:
 
       - name: Validate GitHub Actions workflows
         run: actionlint -color
+
+      - name: Test central pkgpool configuration
+        run: python scripts/test-pkgpool-config.py
 
       - name: Test first-install repository bootstrap helper
         run: bash scripts/test-repository-installer.sh
@@ -118,6 +123,12 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Load shared repository configuration
+        run: |
+          set -Eeuo pipefail
+          printf "PKGPOOL_REPOSITORY=%s\n" "$(python scripts/pkgpool-config.py repository.name)" >> "$GITHUB_ENV"
+          printf "PKGPOOL_ARCHITECTURE=%s\n" "$(python scripts/pkgpool-config.py repository.architecture)" >> "$GITHUB_ENV"
+
       - name: Initialize temporary validation root
         run: |
           set -Eeuo pipefail
@@ -125,11 +136,11 @@ jobs:
           sudo chown -R 643:643 "$PKGPOOL_VALIDATION_STATE"
           docker run --rm --privileged --init \
             --entrypoint ahriman \
-            --env AHRIMAN_REPOSITORY=nymarea-stable \
-            --env AHRIMAN_ARCHITECTURE=x86_64 \
+            --env "AHRIMAN_REPOSITORY=$PKGPOOL_REPOSITORY" \
+            --env "AHRIMAN_ARCHITECTURE=$PKGPOOL_ARCHITECTURE" \
             --mount "type=bind,src=$PKGPOOL_VALIDATION_STATE,dst=/var/lib/ahriman" \
             --mount "type=bind,src=$PWD/config/ahriman/pkgpool-build.ini.example,dst=/etc/ahriman.ini.d/10-pkgpool.ini,readonly" \
-            "$PKGPOOL_AHRIMAN_IMAGE" --log-handler console -a x86_64 -r nymarea-stable \
+            "$PKGPOOL_AHRIMAN_IMAGE" --log-handler console -a "$PKGPOOL_ARCHITECTURE" -r "$PKGPOOL_REPOSITORY" \
             service-setup --build-as-user ahriman --packager "Nymarea pkgpool <packages@localhost>"
 
       - name: Validate build-only profile

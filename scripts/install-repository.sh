@@ -2,11 +2,19 @@
 # Bootstrap Nymarea's pacman repository after independently verifying its key.
 set -Eeuo pipefail
 
-readonly KEY_FINGERPRINT="4A27CE5E2C48FEDD643E7C3F5700D60C23B28F76"
-readonly KEY_URL="https://raw.githubusercontent.com/Nymarea/pkgpool/main/packages/nymarea-keyring/nymarea.gpg"
-readonly REPOSITORY_NAME="nymarea-stable"
-readonly REPOSITORY_CONFIG="/etc/pacman.d/nymarea-stable.conf"
-readonly PACMAN_CONFIG="/etc/pacman.conf"
+readonly ROOT_DIR="$(cd -- "$(dirname -- "$0")/.." && pwd -P)"
+
+config_value() {
+  python "$ROOT_DIR/scripts/pkgpool-config.py" "$1"
+}
+
+readonly KEY_FINGERPRINT="$(config_value signing.public_key_fingerprint)"
+readonly KEY_URL="$(config_value signing.public_key_url)"
+readonly REPOSITORY_NAME="$(config_value repository.name)"
+readonly RELEASE_SERVER="$(config_value repository.release_server)"
+readonly REPOSITORY_CONFIG="$(config_value client.repository_config_path)"
+readonly PACMAN_CONFIG="$(config_value client.pacman_config_path)"
+readonly SIGNATURE_POLICY="$(config_value client.signature_policy)"
 
 die() {
   printf 'error: %s\n' "$*" >&2
@@ -18,7 +26,7 @@ if (( EUID != 0 )); then
   exec sudo -- bash "$0" "$@"
 fi
 
-for command_name in curl gpg pacman-key pacman grep install mktemp diff; do
+for command_name in curl gpg pacman-key pacman grep install mktemp diff python awk; do
   command -v "$command_name" >/dev/null 2>&1 || die "required command not found: $command_name"
 done
 
@@ -51,8 +59,8 @@ printf 'Verified Nymarea primary fingerprint: %s\n' "$KEY_FINGERPRINT"
 
 cat >"$tmp_dir/repository.conf" <<EOF
 [$REPOSITORY_NAME]
-SigLevel = PackageRequired DatabaseRequired TrustedOnly
-Server = https://github.com/Nymarea/pkgpool/releases/download/\$repo-\$arch
+SigLevel = $SIGNATURE_POLICY
+Server = $RELEASE_SERVER
 EOF
 
 include_line="Include = $REPOSITORY_CONFIG"
@@ -68,7 +76,7 @@ fi
 pacman-key --add "$key_file"
 pacman-key --lsign-key "$KEY_FINGERPRINT"
 
-install -d -m 755 "$(dirname "$REPOSITORY_CONFIG")"
+install -d -m 755 "$(dirname -- "$REPOSITORY_CONFIG")"
 install -m 644 "$tmp_dir/repository.conf" "$REPOSITORY_CONFIG"
 
 if ! grep -Fqx "$include_line" "$PACMAN_CONFIG"; then
