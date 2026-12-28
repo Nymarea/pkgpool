@@ -85,8 +85,13 @@ Do not rerun initialization to repair a failed build. Restore a known-good State
 
 Package deletion is deliberately not automatic. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
+## Forking and operating your own repository
+
+pkgpool can be forked, but a fork must use its own GitHub identity, GHCR State/Cache images, pacman repository ID, signing key, and keyring package. **Do not reuse Nymarea's signing key or persistent State.** Follow the [forking and self-hosting guide](docs/forking.md) before enabling Actions or publishing packages.
+
 ## Documentation
 
+- [Forking and operating your own repository](docs/forking.md)
 - [Architecture](docs/architecture.md)
 - [Ahriman Repository State](docs/ahriman-state.md)
 - [Build Cache](docs/build-cache.md)
