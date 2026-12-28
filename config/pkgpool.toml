@@ -15,3 +15,6 @@ public_key_url = "https://raw.githubusercontent.com/Nymarea/pkgpool/main/package
 repository_config_path = "/etc/pacman.d/nymarea-stable.conf"
 pacman_config_path = "/etc/pacman.conf"
 signature_policy = "PackageRequired DatabaseRequired TrustedOnly"
+
+[github]
+repository = "Nymarea/pkgpool"

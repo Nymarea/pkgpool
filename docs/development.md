@@ -27,7 +27,7 @@ Search existing scripts and tests before introducing a helper. Prefer extending 
 
 ## 3. Shared repository configuration
 
-`config/pkgpool.toml` is the source of truth for repository identity, the public key fingerprint and download URL, the Release server template, and client-side pacman paths and signature policy. Python tooling reads scalar values through `scripts/pkgpool-config.py`; Bash scripts use `scripts/lib/pkgpool-config.sh` for the same values and their explicit environment overrides. Do not duplicate repository identity, Release tag, or client trust values in scripts or tests. Ahriman-specific configuration remains under `config/ahriman/`, while GitHub permissions, environments, and secrets remain in workflow definitions and GitHub settings.
+`config/pkgpool.toml` is the source of truth for repository identity, the GitHub repository slug, the public key fingerprint and download URL, the Release server template, and client-side pacman paths and signature policy. Python tooling reads scalar values through `scripts/pkgpool-config.py`; host-side Bash entrypoints use `scripts/lib/pkgpool-config.sh` for the same values and their explicit environment overrides. Container-side signing and verification helpers receive repository identity through their caller environment. Do not duplicate repository identity, Release tag, or client trust values in scripts or tests. Ahriman-specific configuration remains under `config/ahriman/`, while GitHub permissions, environments, and secrets remain in workflow definitions and GitHub settings.
 
 ## 4. Keep implementation and docs together
 

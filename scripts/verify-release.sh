@@ -3,14 +3,22 @@
 # and that GitHub's server-reported asset digests match the candidate State.
 set -Eeuo pipefail
 
+ROOT_DIR="$(cd -- "$(dirname -- "$0")/.." && pwd -P)"
+readonly ROOT_DIR
+
+# shellcheck source=scripts/lib/pkgpool-config.sh
+source "$ROOT_DIR/scripts/lib/pkgpool-config.sh"
+
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 : "${PKGPOOL_STATE_DIR:?PKGPOOL_STATE_DIR is required}"
-: "${PKGPOOL_REPOSITORY:?PKGPOOL_REPOSITORY is required}"
-: "${PKGPOOL_ARCHITECTURE:?PKGPOOL_ARCHITECTURE is required}"
-: "${PKGPOOL_RELEASE_TAG:?PKGPOOL_RELEASE_TAG is required}"
+PKGPOOL_REPOSITORY="$(pkgpool_repository)"
+PKGPOOL_ARCHITECTURE="$(pkgpool_architecture)"
+PKGPOOL_RELEASE_TAG="$(pkgpool_release_tag)"
+readonly PKGPOOL_REPOSITORY PKGPOOL_ARCHITECTURE PKGPOOL_RELEASE_TAG
 : "${PKGPOOL_GITHUB_TOKEN:?PKGPOOL_GITHUB_TOKEN is required}"
 
-readonly GITHUB_REPOSITORY="${PKGPOOL_GITHUB_REPOSITORY:-${GITHUB_REPOSITORY:-Nymarea/pkgpool}}"
+GITHUB_REPOSITORY="$(pkgpool_github_repository)"
+readonly GITHUB_REPOSITORY
 command -v gh >/dev/null 2>&1 || die "GitHub CLI (gh) is required"
 command -v jq >/dev/null 2>&1 || die "jq is required"
 command -v sudo >/dev/null 2>&1 || die "sudo is required"

@@ -11,9 +11,29 @@ source "$ROOT_DIR/scripts/lib/pkgpool-config.sh"
 [[ "$(pkgpool_repository)" == "nymarea-stable" ]]
 [[ "$(pkgpool_architecture)" == "x86_64" ]]
 [[ "$(pkgpool_release_tag)" == "nymarea-stable-x86_64" ]]
+[[ "$(pkgpool_github_repository)" == "Nymarea/pkgpool" ]]
 
 [[ "$(PKGPOOL_REPOSITORY=custom-stable pkgpool_repository)" == "custom-stable" ]]
 [[ "$(PKGPOOL_ARCHITECTURE=aarch64 pkgpool_architecture)" == "aarch64" ]]
 [[ "$(PKGPOOL_RELEASE_TAG=custom-release pkgpool_release_tag)" == "custom-release" ]]
+[[ "$(PKGPOOL_GITHUB_REPOSITORY=custom/repo pkgpool_github_repository)" == "custom/repo" ]]
+[[ "$(GITHUB_REPOSITORY=workflow/repo pkgpool_github_repository)" == "workflow/repo" ]]
+[[ "$(PKGPOOL_GITHUB_REPOSITORY=override/repo GITHUB_REPOSITORY=workflow/repo pkgpool_github_repository)" == "override/repo" ]]
 
 printf 'Shared runtime configuration regression checks passed.\n'
+
+# Host-side entrypoints must consume shared defaults rather than duplicating them.
+for script in \
+  scripts/build-repository.sh \
+  scripts/state/pull.sh \
+  scripts/state/publish.sh \
+  scripts/state/verify.sh \
+  scripts/state/publish-cache.sh \
+  scripts/state/pull-cache.sh \
+  scripts/state/promote-cache.sh \
+  scripts/verify-release.sh; do
+  grep -Fq 'source "$ROOT_DIR/scripts/lib/pkgpool-config.sh"' "$ROOT_DIR/$script" || {
+    printf 'error: %s does not source the shared configuration library\\n' "$script" >&2
+    exit 1
+  }
+done

@@ -2,11 +2,18 @@
 # Validate Repository State metadata and its Ahriman filesystem invariants.
 set -Eeuo pipefail
 
+ROOT_DIR="$(cd -- "$(dirname -- "$0")/../.." && pwd -P)"
+readonly ROOT_DIR
+
+# shellcheck source=scripts/lib/pkgpool-config.sh
+source "$ROOT_DIR/scripts/lib/pkgpool-config.sh"
+
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 : "${PKGPOOL_STATE_MANIFEST:?PKGPOOL_STATE_MANIFEST is required}"
 : "${PKGPOOL_AHRIMAN_VERSION:?PKGPOOL_AHRIMAN_VERSION is required}"
-: "${PKGPOOL_REPOSITORY:?PKGPOOL_REPOSITORY is required}"
-: "${PKGPOOL_ARCHITECTURE:?PKGPOOL_ARCHITECTURE is required}"
+PKGPOOL_REPOSITORY="$(pkgpool_repository)"
+PKGPOOL_ARCHITECTURE="$(pkgpool_architecture)"
+readonly PKGPOOL_REPOSITORY PKGPOOL_ARCHITECTURE
 [[ -s "$PKGPOOL_STATE_MANIFEST" ]] || die "state manifest is missing"
 command -v jq >/dev/null 2>&1 || die "jq is required"
 command -v sudo >/dev/null 2>&1 || die "sudo is required"

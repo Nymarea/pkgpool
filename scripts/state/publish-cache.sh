@@ -2,14 +2,21 @@
 # Import an optional cache-only OCI image while preserving devtools ownership.
 set -Eeuo pipefail
 
+ROOT_DIR="$(cd -- "$(dirname -- "$0")/../.." && pwd -P)"
+readonly ROOT_DIR
+
+# shellcheck source=scripts/lib/pkgpool-config.sh
+source "$ROOT_DIR/scripts/lib/pkgpool-config.sh"
+
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 : "${PKGPOOL_CACHE_IMAGE:?PKGPOOL_CACHE_IMAGE is required}"
 : "${PKGPOOL_CACHE_TAG:?PKGPOOL_CACHE_TAG is required}"
 : "${PKGPOOL_STATE_DIR:?PKGPOOL_STATE_DIR is required}"
 : "${PKGPOOL_SOURCE_COMMIT:?PKGPOOL_SOURCE_COMMIT is required}"
 : "${PKGPOOL_AHRIMAN_VERSION:?PKGPOOL_AHRIMAN_VERSION is required}"
-: "${PKGPOOL_REPOSITORY:?PKGPOOL_REPOSITORY is required}"
-: "${PKGPOOL_ARCHITECTURE:?PKGPOOL_ARCHITECTURE is required}"
+PKGPOOL_REPOSITORY="$(pkgpool_repository)"
+PKGPOOL_ARCHITECTURE="$(pkgpool_architecture)"
+readonly PKGPOOL_REPOSITORY PKGPOOL_ARCHITECTURE
 : "${PKGPOOL_AHRIMAN_IMAGE_DIGEST:?PKGPOOL_AHRIMAN_IMAGE_DIGEST is required}"
 command -v docker >/dev/null 2>&1 || die "Docker is required"
 command -v jq >/dev/null 2>&1 || die "jq is required"

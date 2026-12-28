@@ -5,6 +5,9 @@ set -Eeuo pipefail
 
 ROOT_DIR="$(cd -- "$(dirname -- "$0")/../.." && pwd -P)"
 readonly ROOT_DIR
+
+# shellcheck source=scripts/lib/pkgpool-config.sh
+source "$ROOT_DIR/scripts/lib/pkgpool-config.sh"
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 
 : "${PKGPOOL_STATE_IMAGE:?PKGPOOL_STATE_IMAGE is required}"
@@ -13,8 +16,9 @@ die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 : "${PKGPOOL_SOURCE_COMMIT:?PKGPOOL_SOURCE_COMMIT is required}"
 : "${PKGPOOL_AHRIMAN_VERSION:?PKGPOOL_AHRIMAN_VERSION is required}"
 : "${PKGPOOL_AHRIMAN_IMAGE_DIGEST:?PKGPOOL_AHRIMAN_IMAGE_DIGEST is required}"
-: "${PKGPOOL_REPOSITORY:?PKGPOOL_REPOSITORY is required}"
-: "${PKGPOOL_ARCHITECTURE:?PKGPOOL_ARCHITECTURE is required}"
+PKGPOOL_REPOSITORY="$(pkgpool_repository)"
+PKGPOOL_ARCHITECTURE="$(pkgpool_architecture)"
+readonly PKGPOOL_REPOSITORY PKGPOOL_ARCHITECTURE
 : "${PKGPOOL_STATE_STAGE:?PKGPOOL_STATE_STAGE is required}"
 
 [[ -s "$PKGPOOL_STATE_DIR/ahriman.db" ]] || die "Ahriman database is missing; refusing to snapshot"

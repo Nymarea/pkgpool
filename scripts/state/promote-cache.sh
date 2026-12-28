@@ -2,13 +2,20 @@
 # Validate and promote a Build Cache candidate after Repository State succeeds.
 set -Eeuo pipefail
 
+ROOT_DIR="$(cd -- "$(dirname -- "$0")/../.." && pwd -P)"
+readonly ROOT_DIR
+
+# shellcheck source=scripts/lib/pkgpool-config.sh
+source "$ROOT_DIR/scripts/lib/pkgpool-config.sh"
+
 : "${PKGPOOL_CACHE_IMAGE:?PKGPOOL_CACHE_IMAGE is required}"
 : "${PKGPOOL_CACHE_CANDIDATE_TAG:?PKGPOOL_CACHE_CANDIDATE_TAG is required}"
 : "${PKGPOOL_CACHE_SNAPSHOT_TAG:?PKGPOOL_CACHE_SNAPSHOT_TAG is required}"
 : "${PKGPOOL_AHRIMAN_VERSION:?PKGPOOL_AHRIMAN_VERSION is required}"
 : "${PKGPOOL_AHRIMAN_IMAGE_DIGEST:?PKGPOOL_AHRIMAN_IMAGE_DIGEST is required}"
-: "${PKGPOOL_REPOSITORY:?PKGPOOL_REPOSITORY is required}"
-: "${PKGPOOL_ARCHITECTURE:?PKGPOOL_ARCHITECTURE is required}"
+PKGPOOL_REPOSITORY="$(pkgpool_repository)"
+PKGPOOL_ARCHITECTURE="$(pkgpool_architecture)"
+readonly PKGPOOL_REPOSITORY PKGPOOL_ARCHITECTURE
 command -v docker >/dev/null 2>&1 || { echo "error: Docker is required" >&2; exit 1; }
 command -v jq >/dev/null 2>&1 || { echo "error: jq is required" >&2; exit 1; }
 
