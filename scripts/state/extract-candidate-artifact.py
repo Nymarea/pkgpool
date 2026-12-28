@@ -9,9 +9,15 @@ destination = Path(sys.argv[2])
 members = []
 names = set()
 symlinks = set()
+total_bytes = 0
+max_bytes = 8 * 1024 * 1024 * 1024
+max_members = 200_000
 
 with tarfile.open(archive, "r:*") as bundle:
-    for member in bundle.getmembers():
+    all_members = bundle.getmembers()
+    if len(all_members) > max_members:
+        raise SystemExit(f"candidate artifact has too many members: {len(all_members)}")
+    for member in all_members:
         raw = member.name
         path = PurePosixPath(raw)
         parts = tuple(part for part in path.parts if part not in ("", "."))
@@ -21,6 +27,12 @@ with tarfile.open(archive, "r:*") as bundle:
         if normalized in names:
             raise SystemExit(f"duplicate archive member: {normalized!r}")
         names.add(normalized)
+        if member.isfile():
+            total_bytes += member.size
+            if total_bytes > max_bytes:
+                raise SystemExit("candidate artifact expands beyond the 8 GiB safety limit")
+        if len(raw) > 4096:
+            raise SystemExit(f"archive member path is too long: {raw!r}")
         if member.islnk():
             raise SystemExit(f"hard links are not allowed in candidate artifacts: {raw!r}")
         if not (member.isdir() or member.isfile() or member.issym()):
