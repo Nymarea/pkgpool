@@ -69,6 +69,9 @@ jobs:
       - name: Test writable State restoration for Ahriman
         run: bash scripts/state/test-state-permissions.sh
 
+      - name: Test package archive signing
+        run: bash scripts/state/test-package-signing.sh
+
       - name: Build and inspect the keyring package
         run: bash scripts/test-keyring-package.sh
 

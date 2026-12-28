@@ -2,6 +2,9 @@
 # Sign and publish an already-built candidate. This script never runs PKGBUILD builds.
 set -Eeuo pipefail
 
+ROOT_DIR="$(cd -- "$(dirname -- "$0")/.." && pwd -P)"
+readonly ROOT_DIR
+
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 
 : "${PKGPOOL_STATE_DIR:?PKGPOOL_STATE_DIR is required}"
@@ -75,6 +78,18 @@ docker run --rm --init \
   --mount "type=bind,src=$GNUPGHOME_DIR,dst=/var/lib/ahriman/.gnupg" \
   --workdir "/var/lib/ahriman/repository/$REPOSITORY/$ARCHITECTURE" \
   "$IMAGE" --log-handler console -a "$ARCHITECTURE" -r "$REPOSITORY" repo-sign
+
+printf 'Signing package archives with absolute repository paths...\n'
+docker run --rm --init --user 643:643 \
+  --entrypoint bash \
+  --env "PKGPOOL_REPOSITORY=$REPOSITORY" \
+  --env "PKGPOOL_ARCHITECTURE=$ARCHITECTURE" \
+  --env "PKGPOOL_GPG_KEY=$PKGPOOL_GPG_KEY" \
+  --env GNUPGHOME=/var/lib/ahriman/.gnupg \
+  --mount "type=bind,src=$PKGPOOL_STATE_DIR,dst=/var/lib/ahriman" \
+  --mount "type=bind,src=$GNUPGHOME_DIR,dst=/var/lib/ahriman/.gnupg" \
+  --mount "type=bind,src=$ROOT_DIR/scripts/sign-package-archives.sh,dst=/tmp/sign-package-archives.sh,readonly" \
+  "$IMAGE" /tmp/sign-package-archives.sh
 
 printf 'Verifying package and database signatures before upload...\n'
 docker run --rm --init --user 643:643 \
