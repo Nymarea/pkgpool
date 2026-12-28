@@ -22,7 +22,7 @@ mkdir -p \
   "$state_dir/repository/nymarea-stable/x86_64" \
   "$state_dir/.config/ahriman/pacman.conf.d" \
   "$fake_bin"
-: > "$state_dir/ahriman.db"
+printf 'synthetic-state-db\\n' > "$state_dir/ahriman.db"
 
 cat > "$fake_bin/sudo" <<'SUDO'
 #!/usr/bin/env bash
