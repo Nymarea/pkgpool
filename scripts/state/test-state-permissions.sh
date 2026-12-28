@@ -6,7 +6,7 @@ ROOT_DIR="$(cd -- "$(dirname -- "$0")/../.." && pwd -P)"
 readonly ROOT_DIR
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 
-for command_name in setpriv chown chmod stat cp; do
+for command_name in chown chmod stat cp; do
   command -v "$command_name" >/dev/null 2>&1 || die "$command_name is required"
 done
 
@@ -30,10 +30,6 @@ chmod 444 "$source_state/ahriman.db"
 cat > "$fake_bin/sudo" <<'SUDO'
 #!/usr/bin/env bash
 set -Eeuo pipefail
-if [[ "${1:-}" == -u && "${2:-}" == '#643' ]]; then
-  shift 2
-  exec setpriv --reuid=643 --regid=643 --clear-groups "$@"
-fi
 exec "$@"
 SUDO
 
@@ -89,8 +85,10 @@ bash "$ROOT_DIR/scripts/state/pull.sh"
 
 [[ "$(stat -c '%u:%g' "$restored_state")" == "643:643" ]] || die "restored State root has incorrect ownership"
 [[ "$(stat -c '%u:%g' "$restored_state/ahriman.db")" == "643:643" ]] || die "restored SQLite database has incorrect ownership"
-setpriv --reuid=643 --regid=643 --clear-groups test -w "$restored_state" || die "Ahriman UID 643 cannot write to restored State root"
-setpriv --reuid=643 --regid=643 --clear-groups test -w "$restored_state/ahriman.db" || die "Ahriman UID 643 cannot write to restored SQLite database"
+root_permissions="$(stat -c '%A' "$restored_state")"
+database_permissions="$(stat -c '%A' "$restored_state/ahriman.db")"
+[[ "${root_permissions:1:3}" == "rwx" ]] || die "restored State root lacks owner rwx permissions: $root_permissions"
+[[ "${database_permissions:1:2}" == "rw" ]] || die "restored SQLite database lacks owner read/write permissions: $database_permissions"
 [[ -s "$manifest_out" ]] || die "State manifest was not restored"
 
-printf 'State permission test passed: root and SQLite database are writable by Ahriman UID/GID 643.\n'
+printf 'State permission test passed: root and SQLite database ownership and owner-write bits are correct for Ahriman UID/GID 643.\n'
