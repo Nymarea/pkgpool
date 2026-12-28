@@ -5,6 +5,7 @@ on:
     paths:
       - "packages/bootc/**"
       - "scripts/test-bootc-package.sh"
+      - ".github/workflows/validate-bootc.yml"
   push:
     branches: [main]
     paths:
