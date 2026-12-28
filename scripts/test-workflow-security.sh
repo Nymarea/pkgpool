@@ -49,6 +49,10 @@ require("workflow_run:" in publisher_workflow and
         "branches:\n      - main" in publisher_workflow and
         "Build Stable x86_64 repository" in publisher_workflow,
         "privileged publisher must be triggered only by main build runs")
+require("group: pkgpool-ahriman-state" in build and
+        "group: pkgpool-ahriman-state" in publisher_workflow and
+        "group: pkgpool-ahriman-state" in initialize,
+        "build, publish, and initialization must share one State concurrency lock")
 require("github.event.workflow_run.head_branch == 'main'" in stager and
         "github.event.workflow_run.conclusion == 'success'" in stager,
         "candidate staging must accept only successful main build runs")
