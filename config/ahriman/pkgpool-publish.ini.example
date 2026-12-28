@@ -11,7 +11,7 @@ target = github
 [github]
 type = github
 owner = $GITHUB_REPOSITORY_OWNER
-repository = $GITHUB_REPOSITORY_NAME
+repository = pkgpool
 username = $GITHUB_REPOSITORY_OWNER
 password = $PKGPOOL_GITHUB_TOKEN
 use_full_release_name = yes
