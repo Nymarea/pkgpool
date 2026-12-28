@@ -15,7 +15,7 @@
 - A pacman keyring package, `nymarea-keyring`, for distributing public trust material.
 - GitHub Releases as the pacman repository endpoint.
 
-The initial source tree intentionally contains no product packages; `nymarea-keyring` is the repository bootstrap package.
+The initial package set includes `bootc` and `nymarea-keyring`, the repository bootstrap package. The bootc build currently disables SELinux support; see [package maintenance](docs/package-maintenance.md) for the packaging rationale.
 
 ## Repository layout
 

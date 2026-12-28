@@ -1,0 +1,92 @@
+# Maintainer: Nymarea contributors
+
+pkgname=bootc
+pkgver=1.17.7
+pkgrel=1
+pkgdesc='Boot and upgrade via container images'
+arch=('x86_64')
+url='https://github.com/bootc-dev/bootc'
+license=('Apache-2.0' 'MIT')
+depends=(
+  'bash'
+  'composefs'
+  'gcc-libs'
+  'glib2'
+  'glibc'
+  'openssl'
+  'ostree>=2025.3'
+  'pcre2'
+  'skopeo'
+  'systemd'
+  'systemd-libs'
+  'util-linux'
+  'zlib'
+  'zstd'
+)
+makedepends=(
+  'cargo'
+  'go-md2man'
+  'pkgconf'
+)
+optdepends=(
+  'podman: manage logically bound images and unified container storage'
+)
+options=('!debug')
+
+_source_url="https://github.com/bootc-dev/bootc/releases/download/v${pkgver}"
+
+source=(
+  "${pkgname}-${pkgver}.tar.zstd::${_source_url}/${pkgname}-${pkgver}.tar.zstd"
+  "${pkgname}-${pkgver}-vendor.tar.zstd::${_source_url}/${pkgname}-${pkgver}-vendor.tar.zstd"
+)
+noextract=("${pkgname}-${pkgver}-vendor.tar.zstd")
+sha256sums=(
+  'ccacd98defd93d307e7888638afa7ce7f8089bfe22899745af7ae5d9a831daf5'
+  '38b50d758873de81aa8a695ecfa658e5e4ad44bfc043fa0c5be2083933907ad0'
+)
+
+prepare() {
+  cd "${srcdir}/${pkgname}-${pkgver}"
+
+  # The upstream vendor archive contains the Cargo vendor/ directory.
+  # Keep extraction inside the source tree so the vendor config resolves it
+  # without relying on the network.
+  tar --zstd -xf "${srcdir}/${pkgname}-${pkgver}-vendor.tar.zstd"
+
+  [[ -d vendor ]] || {
+    error 'The upstream vendor archive did not create the vendor/ directory.'
+    return 1
+  }
+  [[ -f .cargo/vendor-config.toml ]] || {
+    error 'The upstream source archive is missing .cargo/vendor-config.toml.'
+    return 1
+  }
+
+  # Cargo reads config.toml, while upstream ships the generated vendor
+  # configuration separately for distribution packagers.
+  touch .cargo/config.toml
+  cat .cargo/vendor-config.toml >> .cargo/config.toml
+}
+
+build() {
+  cd "${srcdir}/${pkgname}-${pkgver}"
+
+  export CARGO_NET_OFFLINE=true
+  export CARGO_PROFILE_RELEASE_DEBUG=false
+
+  # Nymarea does not enable SELinux yet. Keep install-to-disk while disabling
+  # default features so bootc does not require libselinux.
+  make bin CARGO_OPTIONS='--no-default-features --features "install-to-disk"'
+}
+
+package() {
+  cd "${srcdir}/${pkgname}-${pkgver}"
+
+  # Binaries and man pages were built above. Generate shell completions and
+  # stage the upstream runtime files without rebuilding Cargo targets.
+  make install SKIP_BUILD=1 DESTDIR="${pkgdir}" prefix=/usr
+
+  install -Dm644 README.md "${pkgdir}/usr/share/doc/${pkgname}/README.md"
+  install -Dm644 LICENSE-APACHE "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE-APACHE"
+  install -Dm644 LICENSE-MIT "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE-MIT"
+}

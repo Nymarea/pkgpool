@@ -79,6 +79,14 @@ The validation script checks Bash syntax, parses source metadata using makepkg, 
 
 Validation does not build every package, download every source, or prove that packages install correctly. A successful build and installation test are required before production release.
 
+## bootc package
+
+The `bootc` package tracks an immutable upstream release and builds from both the official source archive and its matching vendored-Cargo archive. Both archives are pinned by SHA-256 checksums in `packages/bootc/PKGBUILD`; update the version and both checksums together when packaging a new upstream release.
+
+The current package deliberately disables bootc's default Cargo features and enables only `install-to-disk`. Nymarea does not enable SELinux yet, so the package must not add a direct `libselinux` build or runtime dependency. This does not claim that SELinux is supported or active on the host: enabling it later requires a separate system-level integration effort, including libraries, policy, kernel and userspace support.
+
+The package uses the upstream `make bin` and `make install` targets. It installs the standard runtime, systemd and dracut integration, shell completions, and man pages; it intentionally omits the optional OSTree compatibility hooks and integration-test binary. `scripts/test-bootc-package.sh` builds it as an unprivileged user in a clean Arch container and inspects its payload and shared-library linkage.
+
 ## Add, update, and retire
 
 Create or update a package-base directory and submit a pull request. After merge, the trusted Stable x86_64 workflow registers the changed local PKGBUILD with Ahriman.

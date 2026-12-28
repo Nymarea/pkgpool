@@ -84,6 +84,24 @@ jobs:
       - name: Build and inspect the keyring package
         run: bash scripts/test-keyring-package.sh
 
+  validate-bootc-package:
+    name: Build bootc in a clean Arch environment
+    runs-on: ubuntu-24.04
+    container:
+      image: archlinux:base-devel
+    timeout-minutes: 60
+    steps:
+      - name: Install bootc build and runtime dependencies
+        run: pacman -Syu --noconfirm --needed cargo go-md2man namcap ostree composefs skopeo systemd util-linux zstd openssl pcre2 zlib glib2 pkgconf libarchive
+
+      - name: Check out source
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Build and inspect bootc package
+        run: bash scripts/test-bootc-package.sh
+
   validate-ahriman-config:
     name: Validate Ahriman 2.24.0 profiles
     runs-on: ubuntu-24.04
