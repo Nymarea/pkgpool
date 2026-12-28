@@ -11,9 +11,12 @@ die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 : "${GNUPGHOME:?GNUPGHOME is required}"
 
 [[ "$PKGPOOL_GPG_KEY" =~ ^[A-F0-9]{40}$ ]] || die "PKGPOOL_GPG_KEY must be a full uppercase fingerprint"
-readonly STATE_ROOT="$(realpath -e -- "${PKGPOOL_STATE_ROOT:-/var/lib/ahriman}")"
-readonly REPOSITORY_DIR="$(realpath -e -- "$STATE_ROOT/repository/$PKGPOOL_REPOSITORY/$PKGPOOL_ARCHITECTURE")"
-readonly ARCHIVE_PACKAGES_DIR="$(realpath -e -- "$STATE_ROOT/archive/packages")"
+STATE_ROOT="$(realpath -e -- "${PKGPOOL_STATE_ROOT:-/var/lib/ahriman}")"
+readonly STATE_ROOT
+REPOSITORY_DIR="$(realpath -e -- "$STATE_ROOT/repository/$PKGPOOL_REPOSITORY/$PKGPOOL_ARCHITECTURE")"
+readonly REPOSITORY_DIR
+ARCHIVE_PACKAGES_DIR="$(realpath -e -- "$STATE_ROOT/archive/packages")"
+readonly ARCHIVE_PACKAGES_DIR
 
 sign_detached() {
   local payload="$1"
