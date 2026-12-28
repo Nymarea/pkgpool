@@ -30,9 +30,11 @@ jobs:
       - name: Load shared repository configuration
         run: |
           set -Eeuo pipefail
-          printf 'PKGPOOL_REPOSITORY=%s\n' "$(python scripts/pkgpool-config.py repository.name)" >> "$GITHUB_ENV"
-          printf 'PKGPOOL_ARCHITECTURE=%s\n' "$(python scripts/pkgpool-config.py repository.architecture)" >> "$GITHUB_ENV"
-          printf 'PKGPOOL_RELEASE_TAG=%s\n' "$(python scripts/pkgpool-config.py repository.release_tag)" >> "$GITHUB_ENV"
+          {
+            printf 'PKGPOOL_REPOSITORY=%s\n' "$(python scripts/pkgpool-config.py repository.name)"
+            printf 'PKGPOOL_ARCHITECTURE=%s\n' "$(python scripts/pkgpool-config.py repository.architecture)"
+            printf 'PKGPOOL_RELEASE_TAG=%s\n' "$(python scripts/pkgpool-config.py repository.release_tag)"
+          } >> "$GITHUB_ENV"
 
       - name: Prepare Docker
         env:
