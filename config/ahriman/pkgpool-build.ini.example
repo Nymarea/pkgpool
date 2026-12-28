@@ -9,6 +9,9 @@ retry_backoff = 1.0
 timeout = 30
 
 [build]
+# Replace Ahriman's default trigger list; [] alone appends to inherited defaults.
+# Build jobs must never run upload, remote-pull, remote-push, or report triggers.
+triggers =
 # Keep debug-symbol packages out of the public repository by default.
 include_debug_packages = no
 triggers[] = ahriman.core.housekeeping.ArchiveRotationTrigger
