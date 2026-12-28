@@ -76,6 +76,6 @@ export PKGPOOL_STATE_DIR="$tmp/symlink-state"
 if bash "$ROOT_DIR/scripts/state/pull.sh" >/dev/null 2>&1; then
   die "symlinked State destination was accepted"
 fi
-[[ ! -e "$PKGPOOL_TEST_DOCKER_LOG.extra" ]] || die "unexpected test marker"
+[[ "$(wc -l < "$PKGPOOL_TEST_DOCKER_LOG")" -eq 1 ]] || die "symlink destination reached Docker"
 
 printf 'State pull safety test passed: non-empty and symlinked destinations are rejected; empty initialization remains supported.\n'
