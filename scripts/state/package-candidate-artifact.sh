@@ -26,6 +26,9 @@ temporary="${PKGPOOL_CANDIDATE_ARCHIVE}.tmp"
 trap 'rm -f -- "$temporary"' EXIT
 tar --numeric-owner --xattrs --xattrs-include='*' --acls --selinux \
   -cpf "$temporary" -C "$state_root" .
+archive_bytes="$(stat -c '%s' "$temporary")"
+max_bytes=$((8 * 1024 * 1024 * 1024))
+(( archive_bytes <= max_bytes )) || die "candidate artifact exceeds the 8 GiB transfer safety limit"
 mv -f -- "$temporary" "$PKGPOOL_CANDIDATE_ARCHIVE"
 printf 'Packaged candidate State artifact: %s (%s bytes).\n' \
   "$PKGPOOL_CANDIDATE_ARCHIVE" "$(stat -c '%s' "$PKGPOOL_CANDIDATE_ARCHIVE")"
