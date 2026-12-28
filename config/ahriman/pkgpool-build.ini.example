@@ -2,7 +2,15 @@
 # build job. This profile must never contain signing keys, UploadTrigger, or
 # GitHub upload credentials.
 
+[aur]
+# Retry transient AUR HTTP failures without making network outages indefinite.
+max_retries = 3
+retry_backoff = 1.0
+timeout = 30
+
 [build]
+# Keep debug-symbol packages out of the public repository by default.
+include_debug_packages = no
 triggers[] = ahriman.core.housekeeping.ArchiveRotationTrigger
 triggers[] = ahriman.core.housekeeping.LogsRotationTrigger
 triggers[] = ahriman.core.housekeeping.EventsRotationTrigger

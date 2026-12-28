@@ -40,6 +40,19 @@ jq -e --arg repo "$PKGPOOL_REPOSITORY" --arg arch "$PKGPOOL_ARCHITECTURE" '
   any(.repositories[]; .name == $repo and .architecture == $arch)
 ' "$PKGPOOL_STATE_MANIFEST" >/dev/null || die "state manifest does not include the requested repository/architecture"
 
+if [[ -n "${PKGPOOL_EXPECTED_SOURCE_COMMIT:-}" ]]; then
+  [[ "$source_commit" == "$PKGPOOL_EXPECTED_SOURCE_COMMIT" ]] || die "state source commit does not match the expected build input"
+fi
+
+if [[ -n "${PKGPOOL_EXPECTED_WORKFLOW_RUN_ID:-}" ]]; then
+  manifest_run_id="$(jq -r '.workflow_run_id // empty' "$PKGPOOL_STATE_MANIFEST")"
+  [[ "$manifest_run_id" == "$PKGPOOL_EXPECTED_WORKFLOW_RUN_ID" ]] || die "state manifest belongs to workflow run '$manifest_run_id', not '$PKGPOOL_EXPECTED_WORKFLOW_RUN_ID'"
+fi
+if [[ -n "${PKGPOOL_EXPECTED_WORKFLOW_RUN_ATTEMPT:-}" ]]; then
+  manifest_attempt="$(jq -r '.workflow_run_attempt // empty' "$PKGPOOL_STATE_MANIFEST")"
+  [[ "$manifest_attempt" == "$PKGPOOL_EXPECTED_WORKFLOW_RUN_ATTEMPT" ]] || die "state manifest belongs to workflow attempt '$manifest_attempt', not '$PKGPOOL_EXPECTED_WORKFLOW_RUN_ATTEMPT'"
+fi
+
 if [[ -n "${PKGPOOL_EXPECTED_STAGE:-}" ]]; then
   stage="$(jq -r '.stage // empty' "$PKGPOOL_STATE_MANIFEST")"
   [[ "$stage" == "$PKGPOOL_EXPECTED_STAGE" ]] || die "expected state stage '$PKGPOOL_EXPECTED_STAGE', got '$stage'"
@@ -53,8 +66,13 @@ if [[ -n "${PKGPOOL_STATE_DIR:-}" ]]; then
     [[ -d "$PKGPOOL_STATE_DIR/repository/$PKGPOOL_REPOSITORY/$PKGPOOL_ARCHITECTURE" ]] || die "Repository State metadata directory is missing"
     [[ -d "$PKGPOOL_STATE_DIR/.config/ahriman" ]] || die "generated Ahriman service configuration is missing"
     [[ -d "$PKGPOOL_STATE_DIR/.config/ahriman/pacman.conf.d" ]] || die "Ahriman devtools pacman configuration directory is missing"
+    state_root="$(sudo realpath -e -- "$PKGPOOL_STATE_DIR")"
     while IFS= read -r -d '' link; do
-      sudo test -e "$link" || die "dangling repository package symlink: $link"
+      resolved="$(sudo realpath -e -- "$link")" || die "dangling repository symlink: $link"
+      case "$resolved" in
+        "$state_root"/*) ;;
+        *) die "repository symlink escapes the State directory: $link -> $resolved" ;;
+      esac
     done < <(sudo find "$PKGPOOL_STATE_DIR/repository/$PKGPOOL_REPOSITORY/$PKGPOOL_ARCHITECTURE" -type l -print0)
   fi
 fi

@@ -26,8 +26,10 @@ The chroot is a complete root filesystem and contains mixed ownership. Its numer
 
 ## Reuse policy
 
-1. Restore the authoritative Repository State first.
-2. Attempt to restore the optional Cache `:main`.
+1. Restore and verify the authoritative Repository State first.
+2. Select package bases that need building.
+3. If the selection is empty, stop without downloading Cache.
+4. Attempt to restore the optional Cache `:main` only when at least one package base will be built.
 3. Validate its manifest against the pinned Ahriman version/image digest, repository, and architecture.
 4. If the State is the old schema-1 monolithic image and no compatible split Cache is available, preserve the legacy `chroot/`, `cache/`, and `pacman/` directories for this migration build.
 5. If a valid split Cache exists, replace any duplicate legacy cache paths with it.

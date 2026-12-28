@@ -41,8 +41,13 @@ fi
 [[ -d "$PKGPOOL_STATE_DIR/.config/ahriman/pacman.conf.d" ]] || die "Ahriman devtools pacman configuration directory is missing"
 sudo install -d -o 643 -g 643 "$PKGPOOL_STATE_DIR/archive/repos"
 
+state_root="$(sudo realpath -e -- "$PKGPOOL_STATE_DIR")"
 while IFS= read -r -d '' link; do
-  sudo test -e "$link" || die "dangling repository package symlink: $link"
+  resolved="$(sudo realpath -e -- "$link")" || die "dangling repository symlink: $link"
+  case "$resolved" in
+    "$state_root"/*) ;;
+    *) die "repository symlink escapes the State directory: $link -> $resolved" ;;
+  esac
 done < <(sudo find "$PKGPOOL_STATE_DIR/repository/$PKGPOOL_REPOSITORY/$PKGPOOL_ARCHITECTURE" -type l -print0)
 
 # The State image is built from an explicit allowlist. The GPG home and

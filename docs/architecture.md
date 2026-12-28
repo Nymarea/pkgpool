@@ -190,10 +190,11 @@ Pull request
 
 Trusted push to main / workflow_dispatch
   └─ Build Candidate job on ephemeral ubuntu-24.04
-      ├─ Restore Repository State :main
-      ├─ Restore optional Build Cache :main
-      ├─ Migrate legacy cache paths if needed
+      ├─ Restore and verify Repository State :main
       ├─ Select package bases from the last successful source commit
+      ├─ Stop immediately when the selection is empty
+      ├─ Restore optional Build Cache :main only when packages need building
+      ├─ Migrate legacy cache paths if needed
       ├─ Log out of GHCR before executing PKGBUILD code
       ├─ Build all selected bases with one shared chroot
       ├─ Log in to GHCR after builds
@@ -217,7 +218,7 @@ The build profile omits signing and UploadTrigger. The publish profile configure
 
 ## Promotion, consistency, and recovery
 
-A workflow-level concurrency group serializes State writers. Package diffs are derived from the source commit recorded in the last successfully published State, not only from `github.event.before`; this prevents coalesced pending runs from losing package changes.
+A workflow-level concurrency group serializes State writers. Package diffs are derived from the source commit recorded in the last successfully published State, not only from `github.event.before`; this prevents coalesced pending runs from losing package changes. Manual `package_bases=all` advances the source watermark to the current commit. A manual build of only selected package bases deliberately retains the previous watermark, so unselected changes remain pending for a later automatic build. This can rebuild already selected packages on that later run, but avoids silently losing package updates without introducing per-package watermark state.
 
 GitHub Releases and GHCR tag promotion are not one atomic transaction. The workflow therefore:
 

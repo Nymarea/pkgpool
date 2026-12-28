@@ -84,12 +84,15 @@ A trusted push to `main` that changes `packages/**` starts the Stable x86_64 wor
 The build job:
 
 1. restores and verifies Repository State `:main`;
-2. attempts to restore the optional Cache `:main`;
-3. preserves legacy chroot/cache/pacman paths during the one-time schema-1 migration if no compatible split Cache is available;
-4. computes package changes against the source commit recorded in the last successful State;
-5. logs out of GHCR before executing PKGBUILD code;
-6. builds all selected package bases with one shared devtools chroot;
-7. logs in to GHCR only after the package build, then pushes a State candidate and an optional Cache candidate.
+2. selects package bases against the source commit recorded in the last successful State;
+3. stops before downloading Cache when no package bases need building;
+4. restores the optional Cache `:main` only when a build is required;
+5. preserves legacy chroot/cache/pacman paths during the one-time schema-1 migration if no compatible split Cache is available;
+6. logs out of GHCR before executing PKGBUILD code;
+7. builds all selected package bases with one shared devtools chroot;
+8. logs in to GHCR only after the package build, then pushes a State candidate and an optional Cache candidate.
+
+For a manual run, `package_bases=all` advances the source watermark to the current commit. A manual run naming only selected package bases keeps the previous watermark, ensuring unselected package changes are picked up by a later push. This may rebuild the manually selected packages on that later run, which is an intentional simple and safe trade-off instead of maintaining per-package watermark metadata.
 
 The Build job has no signing key and no GitHub Release write permission. The Ahriman container receives neither the GHCR login token nor the GitHub Release token.
 
