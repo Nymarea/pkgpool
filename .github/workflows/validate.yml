@@ -72,6 +72,9 @@ jobs:
       - name: Test package archive signing
         run: bash scripts/state/test-package-signing.sh
 
+      - name: Test repository and package signature verification
+        run: bash scripts/state/test-signature-verification.sh
+
       - name: Build and inspect the keyring package
         run: bash scripts/test-keyring-package.sh
 
