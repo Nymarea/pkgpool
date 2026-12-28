@@ -12,6 +12,7 @@ concurrency:
 
 jobs:
   initialize:
+    if: github.ref == 'refs/heads/main'
     name: Restore or safely initialize the shared Ahriman state
     runs-on: ubuntu-24.04
     timeout-minutes: 45
@@ -31,7 +32,6 @@ jobs:
         run: |
           set -Eeuo pipefail
           echo "$GHCR_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
-          docker system prune --all --force
 
       - name: Restore existing State or safely initialize the first snapshot
         env:
