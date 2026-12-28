@@ -70,17 +70,16 @@ Do not make either package public. State contains Ahriman's database and package
 
 Configure the `pkgpool-state` Environment before initialization. The signing key is not needed to initialize an empty State. Configure `pkgpool-publish` before the first package publication; do not start a package-changing build until its signing secret is in place.
 
-The first trusted package push to `main` can initialize the State automatically. The build workflow:
-1. attempts to restore `ghcr.io/nymarea/pkgpool-state:main`;
-2. if and only if the State manifest is absent, verifies that the public Stable Release tag does not exist;
-3. initializes an empty Ahriman root with the build-only configuration and publishes an immutable initial snapshot plus `:main`;
-4. continues with package selection and build.
+Initialize the repository State exactly once before the first package-changing build:
 
-This automatic path is fail-closed. A missing State after the public Release exists is a recovery incident, not permission to reset repository history. An inaccessible or malformed State also causes the workflow to fail rather than initialize over it.
+1. Configure the `pkgpool-state` Environment with deployments restricted to `main`.
+2. Open **Actions → Initialize Ahriman state → Run workflow** and run it on `main`.
+3. Confirm that the workflow succeeds and creates the initial State snapshot and `:main` tag in the private GHCR State package.
+4. Only then enable package-changing builds.
 
-You may instead run **Actions → Initialize Ahriman state** manually before the first package push. It creates the same empty, unsigned State without requiring the signing key, but it does require the `pkgpool-state` Environment. The initialization script refuses to overwrite an existing State. It does not create the Build Cache package.
+Initialization does not require the signing key or create the Build Cache package. It does require the `pkgpool-state` Environment and GHCR package-write access.
 
-Do not rerun initialization to repair a failed build. Restore a known-good State snapshot or investigate the existing State first.
+The initialization workflow refuses to overwrite an existing State. Do not rerun it to repair a failed build. Restore a known-good State snapshot or investigate the existing State first. The normal Build workflow requires canonical State to exist and fails closed when it is missing or invalid.
 
 ## Build and publication
 
@@ -98,11 +97,11 @@ The build job:
 5. preserves legacy chroot/cache/pacman paths during the one-time schema-1 migration if no compatible split Cache is available;
 6. logs out of GHCR before executing PKGBUILD code;
 7. builds all selected package bases with one shared devtools chroot;
-8. logs in to GHCR only after the package build, then pushes a State candidate and an optional Cache candidate.
+8. packages the updated State into a short-lived candidate artifact with run metadata and uploads it to the Actions artifact store; it does not push to GHCR.
 
 For a manual run, `package_bases=all` advances the source watermark to the current commit. A manual run naming only selected package bases keeps the previous watermark, ensuring unselected package changes are picked up by a later push. This may rebuild the manually selected packages on that later run, which is an intentional simple and safe trade-off instead of maintaining per-package watermark metadata.
 
-The Build job has no signing key and no GitHub Release write permission. The Ahriman container receives neither the GHCR login token nor the GitHub Release token.
+The Build job has no signing key, GHCR write permission, or GitHub Release write permission. The Ahriman container receives neither the GHCR login token nor the GitHub Release token. After a successful Build run, the separate trusted publisher validates the artifact identity and contents, then the `pkgpool-state` staging job publishes the State candidate and optional Cache candidate. The `pkgpool-publish` job signs and publishes the repository.
 
 The separate `workflow_run` Publish workflow (loaded from the default branch) restores the State candidate, imports the environment-scoped signing key, directly signs the canonical repository database and every package archive with GPG, cryptographically verifies all detached signatures, then runs only `repo-triggers ahriman.core.upload.UploadTrigger` with the publish profile. It verifies that every local repository asset exists in the expected GitHub Release and compares GitHub's server-reported SHA-256 digest for each asset with the local candidate before promotion. It intentionally does not run `repo-update`, because that command can initiate package builds. Only after Release verification does it publish an immutable State snapshot and advance State `:main`. Cache promotion is best-effort and happens afterward.
 
