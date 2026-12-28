@@ -2,7 +2,7 @@
 # Verify that every local repository asset has reached the expected GitHub Release.
 set -Eeuo pipefail
 
-die() { printf 'error: %s\\n' "$*" >&2; exit 1; }
+die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 : "${PKGPOOL_STATE_DIR:?PKGPOOL_STATE_DIR is required}"
 : "${PKGPOOL_REPOSITORY:?PKGPOOL_REPOSITORY is required}"
 : "${PKGPOOL_ARCHITECTURE:?PKGPOOL_ARCHITECTURE is required}"
@@ -32,7 +32,7 @@ while IFS= read -r -d '' asset; do
       sudo test -s "$asset.sig" || die "package signature is missing: $asset.sig"
       ;;
   esac
-done < <(sudo find "$repository_dir" -maxdepth 1 \\( -type f -o -type l \\) -print0)
+done < <(sudo find "$repository_dir" -maxdepth 1 \( -type f -o -type l \) -print0)
 
 export GH_TOKEN="$PKGPOOL_GITHUB_TOKEN"
 release_json="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$PKGPOOL_RELEASE_TAG")"
@@ -42,7 +42,7 @@ release_id="$(jq -r '.id // empty' <<<"$release_json")"
 remote_assets="$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases/$release_id/assets" --jq '.[].name')"
 [[ -n "$remote_assets" ]] || die "GitHub Release has no assets: $PKGPOOL_RELEASE_TAG"
 
-mapfile -t expected_assets < <(sudo find "$repository_dir" -maxdepth 1 \\( -type f -o -type l \\) -printf '%f\\n' | sort -u)
+mapfile -t expected_assets < <(sudo find "$repository_dir" -maxdepth 1 \( -type f -o -type l \) -printf '%f\n' | sort -u)
 (("${#expected_assets[@]}" > 0)) || die "local repository directory contains no publishable assets"
 
 missing=()
@@ -53,10 +53,10 @@ for asset in "${expected_assets[@]}"; do
 done
 
 if (("${#missing[@]}" > 0)); then
-  printf 'error: Release %s is missing expected assets:\\n' "$PKGPOOL_RELEASE_TAG" >&2
-  printf '  %s\\n' "${missing[@]}" >&2
+  printf 'error: Release %s is missing expected assets:\n' "$PKGPOOL_RELEASE_TAG" >&2
+  printf '  %s\n' "${missing[@]}" >&2
   exit 1
 fi
 
-printf 'Verified %d Release assets in %s, including the signed repository database.\\n' \\
+printf 'Verified %d Release assets in %s, including the signed repository database.\n' \
   "${#expected_assets[@]}" "$PKGPOOL_RELEASE_TAG"
