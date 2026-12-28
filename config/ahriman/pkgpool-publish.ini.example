@@ -3,6 +3,8 @@
 # Never put literal credentials or private keys in this file.
 
 [build]
+# Reset inherited defaults; the publisher invokes UploadTrigger explicitly.
+triggers =
 triggers[] = ahriman.core.upload.UploadTrigger
 
 [upload]
