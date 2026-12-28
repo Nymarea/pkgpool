@@ -57,7 +57,7 @@ The archive and repository are copied into separate OCI layers but are always re
 
 ## Snapshot lifecycle
 
-The build job restores State `:main` and creates a unique candidate. The publish job updates and signs the repository, uploads the Release, verifies the expected assets, and only then creates an immutable post-publication snapshot and advances `:main`.
+The Build job restores State `:main`, updates it after package processing, and uploads it as a short-lived Actions artifact with run metadata. The trusted `workflow_run` publisher validates and safely extracts that artifact, then the `pkgpool-state` staging job publishes a unique GHCR candidate. The separate `pkgpool-publish` job updates and signs the repository, uploads the Release, verifies the expected assets, and only then creates an immutable post-publication snapshot and advances `:main`.
 
 Tags:
 
