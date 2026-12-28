@@ -4,12 +4,10 @@ on:
   pull_request:
     paths:
       - "packages/bootc/**"
-      - "scripts/test-bootc-package.sh"
   push:
     branches: [main]
     paths:
       - "packages/bootc/**"
-      - "scripts/test-bootc-package.sh"
   workflow_dispatch:
 
 permissions:
