@@ -35,7 +35,7 @@ The chroot is a complete root filesystem and contains mixed ownership. Its numer
 7. If a valid split Cache exists, replace duplicate legacy cache paths with it.
 8. For schema-2 State, a missing or invalid Cache is discarded and recreated empty.
 9. Reuse the restored chroot for all selected package bases in the current workflow run; never clean it between packages.
-10. After the Build job finishes, the trusted publisher stages the optional Cache candidate in GHCR. Promote it only after successful Repository State publication.
+10. After the Build job finishes, the trusted publisher stages the optional Cache candidate in GHCR. Before promotion, verify its Ahriman version/image digest, repository/architecture, exact source commit, workflow run ID, and run attempt against the triggering build. Promote it only after successful Repository State publication.
 
 Cache pull, validation, build, and push failures are treated as cache misses or skipped optimizations. They must not corrupt State or block a valid repository publication.
 

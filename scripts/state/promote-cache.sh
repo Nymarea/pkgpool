@@ -13,6 +13,21 @@ source "$ROOT_DIR/scripts/lib/pkgpool-config.sh"
 : "${PKGPOOL_CACHE_SNAPSHOT_TAG:?PKGPOOL_CACHE_SNAPSHOT_TAG is required}"
 : "${PKGPOOL_AHRIMAN_VERSION:?PKGPOOL_AHRIMAN_VERSION is required}"
 : "${PKGPOOL_AHRIMAN_IMAGE_DIGEST:?PKGPOOL_AHRIMAN_IMAGE_DIGEST is required}"
+: "${PKGPOOL_SOURCE_COMMIT:?PKGPOOL_SOURCE_COMMIT is required}"
+: "${PKGPOOL_WORKFLOW_RUN_ID:?PKGPOOL_WORKFLOW_RUN_ID is required}"
+: "${PKGPOOL_WORKFLOW_RUN_ATTEMPT:?PKGPOOL_WORKFLOW_RUN_ATTEMPT is required}"
+[[ "$PKGPOOL_SOURCE_COMMIT" =~ ^[0-9a-f]{40}$ ]] || {
+  echo "error: source commit must be a full Git SHA" >&2
+  exit 1
+}
+[[ "$PKGPOOL_WORKFLOW_RUN_ID" =~ ^[0-9]+$ ]] || {
+  echo "error: workflow run ID must be numeric" >&2
+  exit 1
+}
+[[ "$PKGPOOL_WORKFLOW_RUN_ATTEMPT" =~ ^[0-9]+$ ]] || {
+  echo "error: workflow run attempt must be numeric" >&2
+  exit 1
+}
 PKGPOOL_REPOSITORY="$(pkgpool_repository)"
 PKGPOOL_ARCHITECTURE="$(pkgpool_architecture)"
 readonly PKGPOOL_REPOSITORY PKGPOOL_ARCHITECTURE
@@ -38,9 +53,14 @@ jq -e \
   --arg version "$PKGPOOL_AHRIMAN_VERSION" \
   --arg digest "$PKGPOOL_AHRIMAN_IMAGE_DIGEST" \
   --arg repo "$PKGPOOL_REPOSITORY" \
-  --arg arch "$PKGPOOL_ARCHITECTURE" '
+  --arg arch "$PKGPOOL_ARCHITECTURE" \
+  --arg commit "$PKGPOOL_SOURCE_COMMIT" \
+  --arg run_id "$PKGPOOL_WORKFLOW_RUN_ID" \
+  --arg attempt "$PKGPOOL_WORKFLOW_RUN_ATTEMPT" '
     .schema_version == 1 and .kind == "build-cache" and
     .ahriman_version == $version and .ahriman_image_digest == $digest and
+    .source_commit == $commit and
+    .workflow_run_id == $run_id and .workflow_run_attempt == $attempt and
     any(.repositories[]; .name == $repo and .architecture == $arch)
   ' "$manifest_file" >/dev/null
 
@@ -50,4 +70,5 @@ docker tag "$source_image" "$snapshot_image"
 docker push "$snapshot_image"
 docker tag "$snapshot_image" "$main_image"
 docker push "$main_image"
-printf 'Promoted verified Build Cache %s to snapshot and main.\n' "$PKGPOOL_CACHE_CANDIDATE_TAG"
+printf 'Promoted verified Build Cache %s for workflow run %s (attempt %s) to snapshot and main.\n' \
+  "$PKGPOOL_CACHE_CANDIDATE_TAG" "$PKGPOOL_WORKFLOW_RUN_ID" "$PKGPOOL_WORKFLOW_RUN_ATTEMPT"
