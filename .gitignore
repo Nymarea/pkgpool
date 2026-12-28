@@ -22,9 +22,11 @@ pkg/
 /state-staging/
 
 # Local signing-key material (never commit)
-/private-key.asc
-/private-key.asc.*
-/private-key.*.asc
+**/gnupg/
+**/private-key.asc
+**/private-key.asc.*
+**/private-key.*.asc
+**/*secret-key*.asc
 /key-material/
 /pkgpool-signing/
 

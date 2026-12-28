@@ -38,8 +38,8 @@ printf '%s:6:\n' "$fingerprint" > "$OUTPUT_DIR/keyring/nymarea-trusted"
 : > "$OUTPUT_DIR/keyring/nymarea-revoked"
 printf '%s\n' "$fingerprint" > "$OUTPUT_DIR/fingerprint.txt"
 
-chmod 0600 "$OUTPUT_DIR/private-key.asc" "$OUTPUT_DIR/fingerprint.txt"
-chmod 0644 "$OUTPUT_DIR/public-key.asc" "$OUTPUT_DIR/keyring/nymarea.gpg" \
+chmod 0600 "$OUTPUT_DIR/private-key.asc"
+chmod 0644 "$OUTPUT_DIR/public-key.asc" "$OUTPUT_DIR/fingerprint.txt" "$OUTPUT_DIR/keyring/nymarea.gpg" \
   "$OUTPUT_DIR/keyring/nymarea-trusted" "$OUTPUT_DIR/keyring/nymarea-revoked"
 
 [[ -s "$OUTPUT_DIR/private-key.asc" && -s "$OUTPUT_DIR/public-key.asc" && -s "$OUTPUT_DIR/keyring/nymarea.gpg" ]] ||
