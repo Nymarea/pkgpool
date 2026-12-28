@@ -15,7 +15,7 @@ cleanup() { rm -rf -- "$tmp"; }
 trap cleanup EXIT
 source="$tmp/source"
 restored="$tmp/restored"
-mkdir -p "$source/archive/packages" "$source/repository/nymarea-stable/x86_64"
+mkdir -p "$source/archive/packages" "$source/repository/nymarea-stable/x86_64" "$source/chroot/root/usr"
 printf 'database\n' > "$source/ahriman.db"
 printf 'package\n' > "$source/archive/packages/pkg.pkg.tar.zst"
 ln -s ../../../archive/packages/pkg.pkg.tar.zst \
