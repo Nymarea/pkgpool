@@ -29,7 +29,8 @@ fingerprint="$(GNUPGHOME="$gnupg_home" gpg --batch --with-colons --list-keys |
 
 package="$archive_dir/nymarea-keyring-2026.12.28-1-any.pkg.tar.zst"
 printf 'synthetic package archive for signature test\n' > "$package"
-ln -s ../../../archive/packages/$(basename -- "$package") "$repository_dir/$(basename -- "$package")"
+package_name="$(basename -- "$package")"
+ln -s "../../../archive/packages/$package_name" "$repository_dir/$package_name"
 
 GNUPGHOME="$gnupg_home" \
 PKGPOOL_REPOSITORY=nymarea-stable \
