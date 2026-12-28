@@ -39,11 +39,14 @@ mapfile -d '' -t packages < <(find "$build_root/nymarea-keyring" -maxdepth 1 -ty
 package_file="${packages[0]}"
 namcap "$package_file"
 
+package_contents="$tmp_root/package-contents.txt"
+bsdtar -tf "$package_file" > "$package_contents"
+
 for expected in \
   usr/share/pacman/keyrings/nymarea.gpg \
   usr/share/pacman/keyrings/nymarea-trusted \
   usr/share/pacman/keyrings/nymarea-revoked; do
-  if ! bsdtar -tf "$package_file" | grep -Fxq "$expected"; then
+  if ! grep -Fxq "$expected" "$package_contents"; then
     die "built package is missing $expected"
   fi
 done
