@@ -19,12 +19,20 @@ source_commit="$GITHUB_SHA"
 if [[ "$EVENT_NAME" == workflow_dispatch ]]; then
   requested="${REQUESTED_BASES:-}"
   [[ -n "$requested" ]] || die "No package bases were specified."
-  if [[ "$requested" != all ]]; then
+  if [[ "$requested" == all ]]; then
+    package_bases=all
+  else
+    read -r -a requested_bases <<< "$requested"
+    (("${#requested_bases[@]}" > 0)) || die "At least one package base must be specified."
+    for package_base in "${requested_bases[@]}"; do
+      [[ "$package_base" != all ]] || die "'all' cannot be combined with package names."
+      [[ "$package_base" =~ ^[A-Za-z0-9][A-Za-z0-9@._+-]*$ ]] || die "invalid package-base name: $package_base"
+    done
+    package_bases="$(printf '%s\n' "${requested_bases[@]}" | sort -u | paste -sd ' ' -)"
     # A partial manual build must not advance the global source watermark:
     # other changes since last_commit still need to be picked up by a later push.
     source_commit="$last_commit"
   fi
-  package_bases="$requested"
 else
   if ! git cat-file -e "${last_commit}^{commit}" 2>/dev/null; then
     package_bases=all
