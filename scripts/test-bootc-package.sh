@@ -59,8 +59,8 @@ for expected in \
 done
 
 [[ -d "$package_root/usr/share/doc/bootc/baseimage" ]] || die "base image integration files are missing"
-find "$package_root/usr/share/man" -type f -name '*bootc*' -print -quit | grep -q . ||
-  die "bootc man pages are missing"
+manpage="$(find "$package_root/usr/share/man" -type f -name '*bootc*' -print -quit)"
+[[ -n "$manpage" ]] || die "bootc man pages are missing"
 [[ -f "$package_root/usr/share/bash-completion/completions/bootc" ]] ||
   die "bash completion is missing"
 [[ -f "$package_root/usr/share/fish/vendor_completions.d/bootc.fish" ]] ||
