@@ -10,7 +10,7 @@ die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 : "${PKGPOOL_RELEASE_TAG:?PKGPOOL_RELEASE_TAG is required}"
 : "${PKGPOOL_GITHUB_TOKEN:?PKGPOOL_GITHUB_TOKEN is required}"
 
-readonly GITHUB_REPOSITORY="${PKGPOOL_GITHUB_REPOSITORY:-Nymarea/pkgpool}"
+readonly GITHUB_REPOSITORY="${PKGPOOL_GITHUB_REPOSITORY:-${GITHUB_REPOSITORY:-Nymarea/pkgpool}}"
 command -v gh >/dev/null 2>&1 || die "GitHub CLI (gh) is required"
 command -v jq >/dev/null 2>&1 || die "jq is required"
 command -v sudo >/dev/null 2>&1 || die "sudo is required"
