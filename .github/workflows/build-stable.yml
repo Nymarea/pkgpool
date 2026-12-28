@@ -30,6 +30,7 @@ concurrency:
 
 jobs:
   build-candidate:
+    if: github.ref == 'refs/heads/main'
     name: Build candidate without publication credentials
     runs-on: ubuntu-24.04
     timeout-minutes: 360
@@ -175,9 +176,11 @@ jobs:
   publish:
     name: Sign and publish repository
     needs: build-candidate
-    if: needs.build-candidate.outputs.package_bases != ''
+    if: github.ref == 'refs/heads/main' && needs.build-candidate.outputs.package_bases != ''
     runs-on: ubuntu-24.04
     timeout-minutes: 90
+    environment:
+      name: pkgpool-publish
     permissions:
       contents: write
       packages: write
@@ -227,7 +230,7 @@ jobs:
           PKGPOOL_REPOSITORY: nymarea-stable
           PKGPOOL_ARCHITECTURE: x86_64
           PKGPOOL_GPG_KEY: ${{ vars.PKGPOOL_GPG_KEY }}
-          PKGPOOL_GPG_PRIVATE_KEY: ${{ secrets.PKGPOOL_GPG_PRIVATE_KEY }}
+          PKGPOOL_GPG_PRIVATE_KEY: ${{ secrets.PKGPOOL_RELEASE_SIGNING_KEY }}
           PKGPOOL_GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: bash scripts/publish-repository.sh
 
