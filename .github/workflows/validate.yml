@@ -40,7 +40,7 @@ jobs:
     timeout-minutes: 30
     steps:
       - name: Install validation tools
-        run: pacman -Syu --noconfirm --needed git namcap shellcheck actionlint util-linux gnupg libarchive
+        run: pacman -Syu --noconfirm --needed git namcap shellcheck actionlint util-linux gnupg libarchive jq
 
       - name: Check out source
         uses: actions/checkout@v4
@@ -102,6 +102,9 @@ jobs:
             --mount "type=bind,src=$PKGPOOL_VALIDATION_STATE,dst=/var/lib/ahriman" \
             --mount "type=bind,src=$PWD/config/ahriman/pkgpool-build.ini.example,dst=/etc/ahriman.ini.d/10-pkgpool.ini,readonly" \
             "$PKGPOOL_AHRIMAN_IMAGE" --log-handler console -a x86_64 -r nymarea-stable service-config-validate --exit-code
+
+      - name: Test Repository State OCI build context
+        run: bash scripts/state/test-state-context.sh
 
       - name: Smoke-test Build Cache OCI round-trip
         run: bash scripts/state/test-cache-roundtrip.sh

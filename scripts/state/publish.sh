@@ -75,6 +75,8 @@ cleanup() {
 }
 trap cleanup EXIT
 
+# Keep the archive path aligned with the Dockerfile's COPY metadata/manifest.json.
+mkdir -p "$metadata_dir/metadata"
 jq -n \
   --arg version "$PKGPOOL_AHRIMAN_VERSION" \
   --arg image_digest "$PKGPOOL_AHRIMAN_IMAGE_DIGEST" \
@@ -95,7 +97,7 @@ jq -n \
     workflow_run_attempt: $run_attempt,
     stage: $stage,
     repositories: [{name: $repository, architecture: $architecture}]
-  }' > "$metadata_dir/manifest.json"
+  }' > "$metadata_dir/metadata/manifest.json"
 
 tagged_image="$PKGPOOL_STATE_IMAGE:$PKGPOOL_STATE_TAG"
 # Stream selected authoritative paths into Docker. This avoids a second full
@@ -103,7 +105,7 @@ tagged_image="$PKGPOOL_STATE_IMAGE:$PKGPOOL_STATE_TAG"
 sudo tar -cf - \
   -C "$ROOT_DIR/oci/pkgpool-state" Dockerfile \
   -C "$PKGPOOL_STATE_DIR" ahriman.db archive/packages archive/repos repository .config/ahriman \
-  -C "$metadata_dir" manifest.json |
+  -C "$metadata_dir" metadata/manifest.json |
   docker build --pull=false \
     --label "org.opencontainers.image.source=https://github.com/Nymarea/pkgpool" \
     --label "org.opencontainers.image.title=Nymarea pkgpool Repository State" \
