@@ -6,6 +6,10 @@ on:
     paths:
       - "packages/**"
       - "!packages/README.md"
+      - "scripts/**"
+      - "config/ahriman/**"
+      - "oci/**"
+      - ".github/workflows/build-stable.yml"
   workflow_dispatch:
     inputs:
       package_bases:

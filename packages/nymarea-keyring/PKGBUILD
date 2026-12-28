@@ -7,7 +7,7 @@ pkgdesc='Public OpenPGP keyring for Nymarea package repositories'
 arch=('any')
 url='https://github.com/Nymarea/pkgpool'
 license=('GPL-3.0-only')
-# Required by the install hook, which runs pacman-key --populate nymarea.
+# The install hook runs pacman-key --populate nymarea, provided by pacman.
 depends=('pacman')
 install="$pkgname.install"
 source=(
