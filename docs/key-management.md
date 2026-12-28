@@ -7,7 +7,7 @@ pkgpool uses one dedicated OpenPGP key to sign:
 - every package archive;
 - the pacman repository database.
 
-The Publish job imports the private key into a temporary GnuPG home, marks the key as ultimately trusted for Ahriman, signs the repository, verifies the detached signatures, and removes the temporary key home when the job exits.
+The Publish job imports the private key into a temporary GnuPG home, marks the key as ultimately trusted for Ahriman, signs the repository database with Ahriman, signs package archives with GPG using their absolute repository paths, verifies every detached signature, and removes the temporary key home when the job exits.
 
 The key is not a personal key. Never commit private-key material to Git, place it in a GHCR image, include it in a Release, or expose it to PKGBUILD execution.
 

@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# Sign every package archive exposed by the Ahriman repository directory.
+# Run inside the trusted Publish container with GNUPGHOME already populated.
+set -Eeuo pipefail
+
+die() { printf 'error: %s\n' "$*" >&2; exit 1; }
+
+: "${PKGPOOL_REPOSITORY:?PKGPOOL_REPOSITORY is required}"
+: "${PKGPOOL_ARCHITECTURE:?PKGPOOL_ARCHITECTURE is required}"
+: "${PKGPOOL_GPG_KEY:?PKGPOOL_GPG_KEY is required}"
+: "${GNUPGHOME:?GNUPGHOME is required}"
+
+[[ "$PKGPOOL_GPG_KEY" =~ ^[A-F0-9]{40}$ ]] || die "PKGPOOL_GPG_KEY must be a full uppercase fingerprint"
+readonly STATE_ROOT="${PKGPOOL_STATE_ROOT:-/var/lib/ahriman}"
+readonly REPOSITORY_DIR="$STATE_ROOT/repository/$PKGPOOL_REPOSITORY/$PKGPOOL_ARCHITECTURE"
+[[ -d "$REPOSITORY_DIR" ]] || die "repository directory is missing: $REPOSITORY_DIR"
+
+mapfile -d '' -t packages < <(
+  find "$REPOSITORY_DIR" -maxdepth 1 \
+    \( -type f -o -type l \) \
+    -name '*.pkg.tar.*' ! -name '*.sig' -print0 | sort -z
+)
+(("${#packages[@]}" > 0)) || die "no package archives found in $REPOSITORY_DIR"
+
+for package in "${packages[@]}"; do
+  [[ -s "$package" ]] || die "package archive is missing or empty: $package"
+  signature="$package.sig"
+  printf 'Signing %s\n' "$(basename -- "$package")"
+  gpg --batch --yes --local-user "$PKGPOOL_GPG_KEY" \
+    --detach-sign --output "$signature" "$package"
+  gpg --batch --verify "$signature" "$package"
+done
+
+printf 'Signed and verified %d package archive(s).\n' "${#packages[@]}"
