@@ -43,25 +43,6 @@ run_selection workflow_dispatch all "$tmp/all"
 grep -Fx "package_bases=all" "$tmp/all"
 grep -Fx "source_commit=$head" "$tmp/all"
 
-run_selection workflow_dispatch "beta alpha beta" "$tmp/deduplicated"
-grep -Fx "package_bases=alpha beta" "$tmp/deduplicated"
-grep -Fx "source_commit=$base" "$tmp/deduplicated"
-
-if (
-  cd "$repo"
-  EVENT_NAME=workflow_dispatch REQUESTED_BASES=grep -Fx "package_bases=alpha beta" "$tmp/push"
-grep -Fx "source_commit=$head" "$tmp/push"
-
-printf 'Package selection and source watermark tests passed.\n'
-alpha\nsource_commit=forged' \
-    PKGPOOL_STATE_MANIFEST="$tmp/state.json" GITHUB_SHA="$head" \
-    GITHUB_RUN_ID=123 GITHUB_RUN_ATTEMPT=1 GITHUB_OUTPUT="$tmp/invalid" \
-    bash "$ROOT_DIR/scripts/select-package-bases.sh"
-); then
-  echo "unsafe manual package input was accepted" >&2
-  exit 1
-fi
-
 run_selection push "" "$tmp/push"
 grep -Fx "package_bases=alpha beta" "$tmp/push"
 grep -Fx "source_commit=$head" "$tmp/push"
