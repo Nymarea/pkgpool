@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Assert repository-wide CI trust boundaries without depending on package names.
+# Assert repository-wide CI trust boundaries and resource-aware trigger isolation.
 set -Eeuo pipefail
 
 ROOT_DIR="$(cd -- "$(dirname -- "$0")/.." && pwd -P)"
@@ -7,16 +7,28 @@ readonly ROOT_DIR
 python3 - "$ROOT_DIR/.github/workflows/build-stable.yml" \
   "$ROOT_DIR/.github/workflows/publish-stable.yml" \
   "$ROOT_DIR/.github/workflows/initialize-ahriman.yml" \
-  "$ROOT_DIR/scripts/publish-repository.sh" <<'PY'
+  "$ROOT_DIR/scripts/publish-repository.sh" \
+  "$ROOT_DIR/.github/workflows/validate.yml" \
+  "$ROOT_DIR/.github/workflows/validate-bootc.yml" <<'PY'
 from pathlib import Path
 import re
 import sys
 
-build_path, publisher_path, init_path, publish_script_path = map(Path, sys.argv[1:])
+(
+    build_path,
+    publisher_path,
+    init_path,
+    publish_script_path,
+    validation_path,
+    bootc_validation_path,
+) = map(Path, sys.argv[1:])
 build = build_path.read_text(encoding="utf-8")
 publisher_workflow = publisher_path.read_text(encoding="utf-8")
 initialize = init_path.read_text(encoding="utf-8")
 publish_script = publish_script_path.read_text(encoding="utf-8")
+validation = validation_path.read_text(encoding="utf-8")
+bootc_validation = bootc_validation_path.read_text(encoding="utf-8")
+
 
 def job_block(source: str, name: str) -> str:
     match = re.search(
@@ -28,14 +40,28 @@ def job_block(source: str, name: str) -> str:
         raise SystemExit(f"missing workflow job: {name}")
     return match.group(0)
 
+
+def section(source: str, start: str, end: str) -> str:
+    match = re.search(
+        rf"^  {re.escape(start)}:\n(.*?)(?=^  {re.escape(end)}:)",
+        source,
+        re.MULTILINE | re.DOTALL,
+    )
+    if not match:
+        raise SystemExit(f"missing workflow section: {start}")
+    return match.group(0)
+
+
 builder = job_block(build, "build-candidate")
 stager = job_block(publisher_workflow, "stage-candidate")
 publisher = job_block(publisher_workflow, "publish")
 initializer = job_block(initialize, "initialize")
 
+
 def require(condition: bool, message: str) -> None:
     if not condition:
         raise SystemExit(message)
+
 
 require("if: github.ref == 'refs/heads/main'" in builder,
         "package build job must be restricted to main")
@@ -91,5 +117,32 @@ require("if: github.ref == 'refs/heads/main'" in initializer and
         "State initialization must be main-only and use pkgpool-state")
 require("docker system prune" not in initialize,
         "initialization must not destructively prune the runner Docker cache")
-print("Workflow security regression test passed: untrusted build and trusted publisher boundaries are enforced.")
+
+# Keep expensive workflows narrowly scoped. Documentation and ordinary
+# maintenance tests belong to validation, never to package or bootc builds.
+build_push = section(build, "push", "workflow_dispatch")
+require('"packages/**"' in build_push and
+        '"config/ahriman/**"' in build_push and
+        '"oci/**"' in build_push and
+        '"scripts/build-repository.sh"' in build_push and
+        '"scripts/select-package-bases.sh"' in build_push,
+        "Stable build trigger must retain all build-affecting paths")
+require('"docs/**"' not in build_push and
+        '"README.md"' not in build_push and
+        '"scripts/**"' not in build_push,
+        "documentation and broad script changes must not trigger the Stable build")
+require('"docs/**"' in validation,
+        "documentation changes must still receive ordinary CI validation")
+
+bootc_pull_request = section(bootc_validation, "pull_request", "push")
+bootc_push = section(bootc_validation, "push", "workflow_dispatch")
+require(bootc_pull_request.count('"packages/bootc/**"') == 1 and
+        bootc_push.count('"packages/bootc/**"') == 1,
+        "automatic bootc compilation must be limited to bootc package changes")
+require('"docs/**"' not in bootc_validation and
+        '"scripts/**"' not in bootc_validation and
+        "workflow_dispatch:" in bootc_validation,
+        "bootc compilation must stay opt-in for non-package maintenance work")
+
+print("Workflow regression test passed: trust boundaries and resource-aware trigger isolation are enforced.")
 PY
