@@ -20,11 +20,16 @@ restored_state="$tmp/restored-state"
 source_manifest="$tmp/source-manifest.json"
 manifest_out="$tmp/restored-manifest.json"
 fake_bin="$tmp/bin"
-mkdir -p "$source_state" "$restored_state" "$fake_bin"
+mkdir -p \
+  "$source_state/archive/packages" \
+  "$source_state/archive/repos" \
+  "$source_state/repository/nymarea-stable/x86_64" \
+  "$restored_state" "$fake_bin"
 printf 'synthetic-sqlite-database\n' > "$source_state/ahriman.db"
 printf '{"schema_version":2,"kind":"state"}\n' > "$source_manifest"
-chown 643:643 "$source_state" "$source_state/ahriman.db"
-chmod 555 "$source_state"
+chown -R 643:643 "$source_state"
+chmod 555 "$source_state" "$source_state/archive" "$source_state/archive/packages" "$source_state/archive/repos" \
+  "$source_state/repository" "$source_state/repository/nymarea-stable" "$source_state/repository/nymarea-stable/x86_64"
 chmod 444 "$source_state/ahriman.db"
 
 cat > "$fake_bin/sudo" <<'SUDO'
@@ -80,11 +85,24 @@ export PKGPOOL_STATE_IMAGE=ghcr.io/example/pkgpool-state
 export PKGPOOL_STATE_TAG=main
 export PKGPOOL_STATE_DIR="$restored_state"
 export PKGPOOL_STATE_MANIFEST="$manifest_out"
+export PKGPOOL_REPOSITORY=nymarea-stable
+export PKGPOOL_ARCHITECTURE=x86_64
 
 bash "$ROOT_DIR/scripts/state/pull.sh"
 
 [[ "$(stat -c '%u:%g' "$restored_state")" == "643:643" ]] || die "restored State root has incorrect ownership"
 [[ "$(stat -c '%u:%g' "$restored_state/ahriman.db")" == "643:643" ]] || die "restored SQLite database has incorrect ownership"
+for required_dir in \
+  "$restored_state/archive" \
+  "$restored_state/archive/packages" \
+  "$restored_state/archive/repos" \
+  "$restored_state/repository" \
+  "$restored_state/repository/nymarea-stable" \
+  "$restored_state/repository/nymarea-stable/x86_64"; do
+  [[ "$(stat -c '%u:%g' "$required_dir")" == "643:643" ]] || die "restored mutable directory has incorrect ownership: $required_dir"
+  permissions="$(stat -c '%A' "$required_dir")"
+  [[ "${permissions:1:3}" == "rwx" ]] || die "restored mutable directory lacks owner rwx permissions: $required_dir ($permissions)"
+done
 root_permissions="$(stat -c '%A' "$restored_state")"
 database_permissions="$(stat -c '%A' "$restored_state/ahriman.db")"
 [[ "${root_permissions:1:3}" == "rwx" ]] || die "restored State root lacks owner rwx permissions: $root_permissions"
