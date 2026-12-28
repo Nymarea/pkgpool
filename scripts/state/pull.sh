@@ -2,6 +2,12 @@
 # Pull and extract a data-only Ahriman state image.
 set -Eeuo pipefail
 
+ROOT_DIR="$(cd -- "$(dirname -- "$0")/../.." && pwd -P)"
+readonly ROOT_DIR
+
+# shellcheck source=scripts/lib/pkgpool-config.sh
+source "$ROOT_DIR/scripts/lib/pkgpool-config.sh"
+
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 : "${PKGPOOL_STATE_IMAGE:?PKGPOOL_STATE_IMAGE is required}"
 : "${PKGPOOL_STATE_TAG:?PKGPOOL_STATE_TAG is required}"
@@ -13,8 +19,9 @@ command -v stat >/dev/null 2>&1 || die "stat is required"
 
 readonly PULL_TAG="${PKGPOOL_STATE_PULL_TAG:-$PKGPOOL_STATE_TAG}"
 readonly IMAGE="$PKGPOOL_STATE_IMAGE:$PULL_TAG"
-readonly REPOSITORY="${PKGPOOL_REPOSITORY:-nymarea-stable}"
-readonly ARCHITECTURE="${PKGPOOL_ARCHITECTURE:-x86_64}"
+REPOSITORY="$(pkgpool_repository)"
+ARCHITECTURE="$(pkgpool_architecture)"
+readonly REPOSITORY ARCHITECTURE
 mkdir -p "$PKGPOOL_STATE_DIR"
 rm -f -- "$PKGPOOL_STATE_MANIFEST"
 

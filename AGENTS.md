@@ -49,8 +49,9 @@ Update affected documentation in the same branch and PR whenever code, configura
 
 ## Shared configuration
 
-- `config/pkgpool.toml` is the source of truth for repository name, architecture, Release tag, public signing-key fingerprint/URL, and pacman client trust settings.
-- Python scripts must read it through `scripts/pkgpool-config.py`; Bash scripts that resolve TOML values directly must use `scripts/lib/pkgpool-config.sh`. Workflows should load shared values once and pass them through environment variables to their steps.
+- `config/pkgpool.toml` is the source of truth for repository name, architecture, Release tag, GitHub repository slug, public signing-key fingerprint/URL, and pacman client trust settings.
+- Python scripts must read it through `scripts/pkgpool-config.py`; host-side Bash entrypoints must use `scripts/lib/pkgpool-config.sh`. Workflows load shared values once and pass them through environment variables to their steps.
+- Container-side signing and verification helpers intentionally consume explicit environment values supplied by the trusted caller; do not make those helpers depend on repository checkout paths.
 - GitHub workflow permissions, Environments, and secrets remain explicit workflow/account configuration, not TOML values.
 
 ## Coding standards
