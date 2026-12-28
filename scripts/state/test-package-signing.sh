@@ -41,6 +41,11 @@ PKGPOOL_GPG_KEY="$fingerprint" \
 PKGPOOL_STATE_ROOT="$state_root" \
   bash "$ROOT_DIR/scripts/sign-package-archives.sh"
 
+database_signature="$repository_dir/nymarea-stable.db.sig"
+[[ -s "$database_signature" ]] || die "repository database signature was not created"
+GNUPGHOME="$gnupg_home" gpg --batch --verify "$database_signature" "$repository_dir/nymarea-stable.db" >/dev/null 2>&1 \
+  || die "repository database signature verification failed"
+
 signature="$repository_dir/$(basename -- "$package").sig"
 [[ -s "$signature" ]] || die "package signature was not created"
 GNUPGHOME="$gnupg_home" gpg --batch --verify "$signature" "$repository_dir/$(basename -- "$package")" >/dev/null 2>&1 \
