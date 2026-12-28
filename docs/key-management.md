@@ -38,21 +38,34 @@ Do not upload the private GnuPG home or `private-key.asc` to GitHub. Keep the fu
 
 ## Configure GitHub Actions
 
-Create the following repository settings:
+Create the following GitHub Environments and restrict both to deployments from `main` only:
+
+- `pkgpool-state`: candidate State staging and manual State initialization.
+- `pkgpool-publish`: trusted Release publication.
+
+Add this Environment secret to `pkgpool-publish`:
 
 | Type | Name | Value |
 | --- | --- | --- |
-| Secret | `PKGPOOL_GPG_PRIVATE_KEY` | Complete ASCII-armored private key |
-| Variable | `PKGPOOL_GPG_KEY` | Full primary-key fingerprint |
+| Environment secret | `PKGPOOL_RELEASE_SIGNING_KEY` | Complete ASCII-armored private key |
 
-With GitHub CLI:
+Keep the public fingerprint as a repository variable:
+
+| Type | Name | Value |
+| --- | --- | --- |
+| Repository variable | `PKGPOOL_GPG_KEY` | Full primary-key fingerprint |
+
+After confirming the Environment secret is configured, delete the legacy repository-level secret `PKGPOOL_GPG_PRIVATE_KEY`. The publisher must never fall back to a repository-level private-key secret.
+
+With GitHub CLI, set the public fingerprint variable:
 
 ```sh
-gh secret set PKGPOOL_GPG_PRIVATE_KEY --repo Nymarea/pkgpool < ~/.local/share/nymarea/pkgpool-signing/private-key.asc
 gh variable set PKGPOOL_GPG_KEY --repo Nymarea/pkgpool --body "$(cat ~/.local/share/nymarea/pkgpool-signing/fingerprint.txt)"
 ```
 
-The secret is consumed only by the Publish job. The Build job must never receive it.
+Set the Environment secret through GitHub Environment settings or a carefully scoped administrative workflow. Do not expose its value in shell history, terminal output, logs, issues, pull requests, or chat.
+
+The signing key is consumed only by the trusted Publish job. The Build job receives neither the signing key nor GitHub Release write permission. The workflow uses the automatically provided `GITHUB_TOKEN`; no personal access token is required.
 
 ## Pacman keyring package
 
@@ -77,40 +90,46 @@ A keyring package cannot establish trust in the key that signs that same package
 
 ## First-install bootstrap
 
-1. Download the public binary keyring from the repository's reviewed source:
+The recommended path is the reviewed installer script in this repository. It downloads the public key over HTTPS, checks the exact primary fingerprint embedded in the script, imports and locally trusts the key, writes a strict pacman repository drop-in, and installs the keyring package:
 
 ```sh
-curl -fLO https://raw.githubusercontent.com/Nymarea/pkgpool/main/packages/nymarea-keyring/nymarea.gpg
+git clone --depth 1 https://github.com/Nymarea/pkgpool.git
+cd pkgpool
+less scripts/install-repository.sh
+sudo bash scripts/install-repository.sh
 ```
 
-2. Import it and inspect the full fingerprint:
+Read the script before running it. The expected fingerprint is `4A27CE5E2C48FEDD643E7C3F5700D60C23B28F76`; verify this value through an independently trusted Nymarea channel. The script refuses to continue if the downloaded key does not contain exactly that primary fingerprint.
+
+For a manual bootstrap:
+
+1. Download the public binary keyring:
+
+```sh
+curl --fail --location --output nymarea.gpg \
+  https://raw.githubusercontent.com/Nymarea/pkgpool/main/packages/nymarea-keyring/nymarea.gpg
+```
+
+2. Inspect the key and verify its full fingerprint independently:
+
+```sh
+gpg --show-keys --with-fingerprint nymarea.gpg
+```
+
+3. Only after the fingerprint matches, import and locally trust it:
 
 ```sh
 sudo pacman-key --add nymarea.gpg
-sudo pacman-key --finger 4A27CE5E2C48FEDD643E7C3F5700D60C23B28F76
-```
-
-3. Compare the displayed fingerprint with the value above through an independently trusted Nymarea channel. Only after it matches, locally sign the key:
-
-```sh
 sudo pacman-key --lsign-key 4A27CE5E2C48FEDD643E7C3F5700D60C23B28F76
 ```
 
-4. Add the `nymarea-stable` repository with strict signature requirements:
-
-```ini
-[nymarea-stable]
-SigLevel = PackageRequired DatabaseRequired TrustedOnly
-Server = https://github.com/Nymarea/pkgpool/releases/download/$repo-$arch
-```
-
-5. Synchronize and install the keyring package:
+4. Add the strict repository configuration from `config/pacman/nymarea-stable.conf` to pacman's configuration (or include that file), then synchronize and install the keyring package:
 
 ```sh
 sudo pacman -Syu nymarea-keyring
 ```
 
-After bootstrap, the keyring package keeps the system keyring synchronized. Do not use `TrustAll`, `SigLevel = Optional`, or disable signature verification to work around trust errors.
+The keyring package cannot bootstrap trust in the key that signs itself. The first trust decision must be made out of band. Do not use `TrustAll`, `SigLevel = Optional`, or disable signature verification.
 
 ## Rotation and revocation
 
