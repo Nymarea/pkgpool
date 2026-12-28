@@ -11,6 +11,8 @@ Two private GHCR packages are used:
 
 GitHub Releases remain the public pacman distribution endpoint.
 
+See [signing keys and pacman keyring](key-management.md) for key generation, GitHub configuration, trust bootstrap, and rotation.
+
 ## Required repository configuration
 
 ### Actions variable

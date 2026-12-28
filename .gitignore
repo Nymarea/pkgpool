@@ -21,6 +21,15 @@ pkg/
 /pkgpool-state/
 /state-staging/
 
+# Local signing-key material (never commit)
+**/gnupg/
+**/private-key.asc
+**/private-key.asc.*
+**/private-key.*.asc
+**/*secret-key*.asc
+/key-material/
+/pkgpool-signing/
+
 # Local secrets and editor/OS files
 .env
 .env.*
