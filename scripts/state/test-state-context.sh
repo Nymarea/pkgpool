@@ -27,6 +27,17 @@ printf 'synthetic-state-db\\n' > "$state_dir/ahriman.db"
 cat > "$fake_bin/sudo" <<'SUDO'
 #!/usr/bin/env bash
 set -Eeuo pipefail
+if [[ "${1:-}" == install ]]; then
+  shift
+  args=()
+  while (($#)); do
+    case "$1" in
+      -o|-g|-m) shift 2 ;;
+      *) args+=("$1"); shift ;;
+    esac
+  done
+  exec install "${args[@]}"
+fi
 exec "$@"
 SUDO
 
