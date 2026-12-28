@@ -18,7 +18,7 @@ if (( EUID != 0 )); then
   exec sudo -- bash "$0" "$@"
 fi
 
-for command_name in curl gpg pacman-key pacman grep install mktemp; do
+for command_name in curl gpg pacman-key pacman grep install mktemp diff; do
   command -v "$command_name" >/dev/null 2>&1 || die "required command not found: $command_name"
 done
 
