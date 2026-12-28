@@ -65,20 +65,9 @@ docker run --rm --init \
   --mount "type=bind,src=$GNUPGHOME_DIR,dst=/var/lib/ahriman/.gnupg" \
   "$IMAGE" --log-handler console -a "$ARCHITECTURE" -r "$REPOSITORY" service-config-validate --exit-code
 
-printf 'Signing the current repository database for %s / %s...\n' "$REPOSITORY" "$ARCHITECTURE"
-docker run --rm --init \
-  --entrypoint ahriman \
-  --env "AHRIMAN_REPOSITORY=$REPOSITORY" \
-  --env "AHRIMAN_ARCHITECTURE=$ARCHITECTURE" \
-  --env "PKGPOOL_GITHUB_TOKEN=$PKGPOOL_GITHUB_TOKEN" \
-  --env "PKGPOOL_GPG_KEY=$PKGPOOL_GPG_KEY" \
-  --env GNUPGHOME=/var/lib/ahriman/.gnupg \
-  --mount "type=bind,src=$PKGPOOL_STATE_DIR,dst=/var/lib/ahriman" \
-  --mount "type=bind,src=$PKGPOOL_CONFIG_FILE,dst=/etc/ahriman.ini.d/10-pkgpool.ini,readonly" \
-  --mount "type=bind,src=$GNUPGHOME_DIR,dst=/var/lib/ahriman/.gnupg" \
-  --workdir "/var/lib/ahriman/repository/$REPOSITORY/$ARCHITECTURE" \
-  "$IMAGE" --log-handler console -a "$ARCHITECTURE" -r "$REPOSITORY" repo-sign
-
+# Do not call Ahriman repo-sign here: it runs configured build triggers,
+# including UploadTrigger. Sign every local artifact first, verify the whole
+# repository, and invoke UploadTrigger exactly once afterwards.
 printf 'Signing package archives with absolute repository paths...\n'
 docker run --rm --init --user 643:643 \
   --entrypoint bash \
