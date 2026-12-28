@@ -1,0 +1,54 @@
+#!/usr/bin/env python3
+"""Regression tests for the central pkgpool TOML configuration reader."""
+
+from __future__ import annotations
+
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+READER = ROOT / "scripts" / "pkgpool-config.py"
+CONFIG = ROOT / "config" / "pkgpool.toml"
+
+
+class PkgpoolConfigTests(unittest.TestCase):
+    def read(self, key: str, config: Path = CONFIG) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            [sys.executable, str(READER), "--config", str(config), key],
+            check=False,
+            capture_output=True,
+            text=True,
+        )
+
+    def test_repository_identity_and_security_policy(self) -> None:
+        self.assertEqual(self.read("repository.name").stdout.strip(), "nymarea-stable")
+        self.assertEqual(self.read("repository.architecture").stdout.strip(), "x86_64")
+        self.assertEqual(
+            self.read("client.signature_policy").stdout.strip(),
+            "PackageRequired DatabaseRequired TrustedOnly",
+        )
+
+    def test_public_key_fingerprint_is_pinned(self) -> None:
+        result = self.read("signing.public_key_fingerprint")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertRegex(result.stdout.strip(), r"^[A-F0-9]{40}$")
+
+    def test_missing_key_fails_closed(self) -> None:
+        result = self.read("repository.missing")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(result.stdout, "")
+
+    def test_multiline_value_is_rejected(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            invalid_config = Path(directory) / "invalid.toml"
+            invalid_config.write_text('[sample]\nvalue = "first\\nsecond"\n', encoding="utf-8")
+            result = self.read("sample.value", invalid_config)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(result.stdout, "")
+
+
+if __name__ == "__main__":
+    unittest.main()
