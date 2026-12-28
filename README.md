@@ -90,6 +90,7 @@ Package deletion is deliberately not automatic. See [CONTRIBUTING.md](CONTRIBUTI
 - [Ahriman Repository State](docs/ahriman-state.md)
 - [Build Cache](docs/build-cache.md)
 - [GitHub Actions operations and setup](docs/github-actions.md)
+- [Signing keys and pacman keyring](docs/key-management.md)
 - [Package maintenance](docs/package-maintenance.md)
 - [Repository usage](docs/repository-usage.md)
 
