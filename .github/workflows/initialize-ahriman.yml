@@ -27,6 +27,15 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Load shared repository configuration
+        run: |
+          set -Eeuo pipefail
+          {
+            printf 'PKGPOOL_REPOSITORY=%s\n' "$(python scripts/pkgpool-config.py repository.name)"
+            printf 'PKGPOOL_ARCHITECTURE=%s\n' "$(python scripts/pkgpool-config.py repository.architecture)"
+            printf 'PKGPOOL_RELEASE_TAG=%s\n' "$(python scripts/pkgpool-config.py repository.release_tag)"
+          } >> "$GITHUB_ENV"
+
       - name: Prepare Docker
         env:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -44,8 +53,5 @@ jobs:
           PKGPOOL_AHRIMAN_IMAGE: ghcr.io/arcan1s/ahriman@sha256:2a0f935c3e4638097e63d19a156b2b19456f4fe1f21f6303648272f3fc38b7ba
           PKGPOOL_AHRIMAN_IMAGE_DIGEST: "sha256:2a0f935c3e4638097e63d19a156b2b19456f4fe1f21f6303648272f3fc38b7ba"
           PKGPOOL_AHRIMAN_VERSION: "2.24.0"
-          PKGPOOL_REPOSITORY: nymarea-stable
-          PKGPOOL_ARCHITECTURE: x86_64
-          PKGPOOL_RELEASE_TAG: nymarea-stable-x86_64
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: bash scripts/restore-or-initialize-state.sh

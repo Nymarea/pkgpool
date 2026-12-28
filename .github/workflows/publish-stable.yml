@@ -43,6 +43,15 @@ jobs:
           ref: main
           persist-credentials: false
 
+      - name: Load shared repository configuration
+        run: |
+          set -Eeuo pipefail
+          {
+            printf 'PKGPOOL_REPOSITORY=%s\n' "$(python scripts/pkgpool-config.py repository.name)"
+            printf 'PKGPOOL_ARCHITECTURE=%s\n' "$(python scripts/pkgpool-config.py repository.architecture)"
+            printf 'PKGPOOL_RELEASE_TAG=%s\n' "$(python scripts/pkgpool-config.py repository.release_tag)"
+          } >> "$GITHUB_ENV"
+
       - name: Download artifact from the completed build run
         uses: actions/download-artifact@v4
         with:
@@ -102,8 +111,6 @@ jobs:
           PKGPOOL_WORKFLOW_RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
           PKGPOOL_AHRIMAN_VERSION: "2.24.0"
           PKGPOOL_AHRIMAN_IMAGE_DIGEST: "sha256:2a0f935c3e4638097e63d19a156b2b19456f4fe1f21f6303648272f3fc38b7ba"
-          PKGPOOL_REPOSITORY: nymarea-stable
-          PKGPOOL_ARCHITECTURE: x86_64
           PKGPOOL_UPDATE_MAIN: "false"
         run: bash scripts/state/publish.sh
 
@@ -121,8 +128,6 @@ jobs:
           PKGPOOL_WORKFLOW_RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
           PKGPOOL_AHRIMAN_VERSION: "2.24.0"
           PKGPOOL_AHRIMAN_IMAGE_DIGEST: "sha256:2a0f935c3e4638097e63d19a156b2b19456f4fe1f21f6303648272f3fc38b7ba"
-          PKGPOOL_REPOSITORY: nymarea-stable
-          PKGPOOL_ARCHITECTURE: x86_64
         run: bash scripts/state/publish-cache.sh
 
   publish:
@@ -143,6 +148,15 @@ jobs:
         with:
           ref: main
           persist-credentials: false
+
+      - name: Load shared repository configuration
+        run: |
+          set -Eeuo pipefail
+          {
+            printf 'PKGPOOL_REPOSITORY=%s\n' "$(python scripts/pkgpool-config.py repository.name)"
+            printf 'PKGPOOL_ARCHITECTURE=%s\n' "$(python scripts/pkgpool-config.py repository.architecture)"
+            printf 'PKGPOOL_RELEASE_TAG=%s\n' "$(python scripts/pkgpool-config.py repository.release_tag)"
+          } >> "$GITHUB_ENV"
 
       - name: Prepare Docker
         env:
@@ -167,8 +181,6 @@ jobs:
           PKGPOOL_STATE_DIR: ${{ runner.temp }}/ahriman-state
           PKGPOOL_STATE_MANIFEST: ${{ runner.temp }}/state-manifest.json
           PKGPOOL_AHRIMAN_VERSION: "2.24.0"
-          PKGPOOL_REPOSITORY: nymarea-stable
-          PKGPOOL_ARCHITECTURE: x86_64
           PKGPOOL_AHRIMAN_IMAGE_DIGEST: "sha256:2a0f935c3e4638097e63d19a156b2b19456f4fe1f21f6303648272f3fc38b7ba"
           PKGPOOL_EXPECTED_STAGE: candidate
           PKGPOOL_EXPECTED_SOURCE_COMMIT: ${{ needs.stage-candidate.outputs.source_commit }}
@@ -181,19 +193,14 @@ jobs:
           PKGPOOL_STATE_DIR: ${{ runner.temp }}/ahriman-state
           PKGPOOL_CONFIG_FILE: ${{ github.workspace }}/config/ahriman/pkgpool-publish.ini.example
           PKGPOOL_AHRIMAN_IMAGE: ghcr.io/arcan1s/ahriman@sha256:2a0f935c3e4638097e63d19a156b2b19456f4fe1f21f6303648272f3fc38b7ba
-          PKGPOOL_REPOSITORY: nymarea-stable
-          PKGPOOL_ARCHITECTURE: x86_64
           PKGPOOL_GPG_KEY: ${{ vars.PKGPOOL_GPG_KEY }}
-          PKGPOOL_GPG_PRIVATE_KEY: ${{ secrets.PKGPOOL_RELEASE_SIGNING_KEY }}
+          PKGPOOL_RELEASE_SIGNING_KEY: ${{ secrets.PKGPOOL_RELEASE_SIGNING_KEY }}
           PKGPOOL_GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: bash scripts/publish-repository.sh
 
       - name: Verify Release assets before State promotion
         env:
           PKGPOOL_STATE_DIR: ${{ runner.temp }}/ahriman-state
-          PKGPOOL_REPOSITORY: nymarea-stable
-          PKGPOOL_ARCHITECTURE: x86_64
-          PKGPOOL_RELEASE_TAG: nymarea-stable-x86_64
           PKGPOOL_GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: bash scripts/verify-release.sh
 
@@ -208,8 +215,6 @@ jobs:
           PKGPOOL_WORKFLOW_RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
           PKGPOOL_AHRIMAN_VERSION: "2.24.0"
           PKGPOOL_AHRIMAN_IMAGE_DIGEST: "sha256:2a0f935c3e4638097e63d19a156b2b19456f4fe1f21f6303648272f3fc38b7ba"
-          PKGPOOL_REPOSITORY: nymarea-stable
-          PKGPOOL_ARCHITECTURE: x86_64
           PKGPOOL_UPDATE_MAIN: "true"
         run: bash scripts/state/publish.sh
 
@@ -223,6 +228,4 @@ jobs:
           PKGPOOL_CACHE_SNAPSHOT_TAG: snapshot-${{ github.event.workflow_run.id }}-${{ github.event.workflow_run.run_attempt }}
           PKGPOOL_AHRIMAN_VERSION: "2.24.0"
           PKGPOOL_AHRIMAN_IMAGE_DIGEST: "sha256:2a0f935c3e4638097e63d19a156b2b19456f4fe1f21f6303648272f3fc38b7ba"
-          PKGPOOL_REPOSITORY: nymarea-stable
-          PKGPOOL_ARCHITECTURE: x86_64
         run: bash scripts/state/promote-cache.sh

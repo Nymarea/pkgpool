@@ -6,15 +6,17 @@ ROOT_DIR="$(cd -- "$(dirname -- "$0")/.." && pwd -P)"
 readonly ROOT_DIR
 python3 - "$ROOT_DIR/.github/workflows/build-stable.yml" \
   "$ROOT_DIR/.github/workflows/publish-stable.yml" \
-  "$ROOT_DIR/.github/workflows/initialize-ahriman.yml" <<'PY'
+  "$ROOT_DIR/.github/workflows/initialize-ahriman.yml" \
+  "$ROOT_DIR/scripts/publish-repository.sh" <<'PY'
 from pathlib import Path
 import re
 import sys
 
-build_path, publisher_path, init_path = map(Path, sys.argv[1:])
+build_path, publisher_path, init_path, publish_script_path = map(Path, sys.argv[1:])
 build = build_path.read_text(encoding="utf-8")
 publisher_workflow = publisher_path.read_text(encoding="utf-8")
 initialize = init_path.read_text(encoding="utf-8")
+publish_script = publish_script_path.read_text(encoding="utf-8")
 
 def job_block(source: str, name: str) -> str:
     match = re.search(
@@ -37,6 +39,17 @@ def require(condition: bool, message: str) -> None:
 
 require("if: github.ref == 'refs/heads/main'" in builder,
         "package build job must be restricted to main")
+require("repository.name" in builder and "repository.architecture" in builder and
+        "repository.release_tag" in builder,
+        "build workflow must load repository identity from central configuration")
+require("repository.name" in stager and "repository.architecture" in stager and
+        "repository.release_tag" in stager and
+        "repository.name" in publisher and "repository.architecture" in publisher and
+        "repository.release_tag" in publisher,
+        "publisher jobs must load repository identity from central configuration")
+require("repository.name" in initializer and "repository.architecture" in initializer and
+        "repository.release_tag" in initializer,
+        "initialization workflow must load repository identity from central configuration")
 require(re.search(r"^      packages: read$", builder, re.MULTILINE) is not None,
         "package build job must have read-only GHCR permission")
 require(re.search(r"^      packages: write$", builder, re.MULTILINE) is None,
@@ -68,6 +81,9 @@ require("name: pkgpool-publish" in publisher and
         "PKGPOOL_RELEASE_SIGNING_KEY" in publisher and
         "${{ secrets.PKGPOOL_GPG_PRIVATE_KEY }}" not in publisher,
         "Release publishing must use the protected environment signing secret")
+require("PKGPOOL_RELEASE_SIGNING_KEY" in publish_script and
+        "PKGPOOL_GPG_PRIVATE_KEY" not in publish_script,
+        "publisher script must consume only the environment-scoped signing variable")
 require("ref: main" in publisher,
         "privileged publisher must check out trusted main source")
 require("if: github.ref == 'refs/heads/main'" in initializer and

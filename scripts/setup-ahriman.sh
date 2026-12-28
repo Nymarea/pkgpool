@@ -4,6 +4,9 @@ set -Eeuo pipefail
 
 ROOT_DIR="$(cd -- "$(dirname -- "$0")/.." && pwd -P)"
 readonly ROOT_DIR
+
+# shellcheck source=scripts/lib/pkgpool-config.sh
+source "$ROOT_DIR/scripts/lib/pkgpool-config.sh"
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 
 : "${PKGPOOL_STATE_IMAGE:?PKGPOOL_STATE_IMAGE is required}"
@@ -13,8 +16,9 @@ die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 : "${PKGPOOL_CONFIG_FILE:?PKGPOOL_CONFIG_FILE is required}"
 : "${PKGPOOL_AHRIMAN_IMAGE:?PKGPOOL_AHRIMAN_IMAGE is required}"
 
-readonly REPOSITORY="${PKGPOOL_REPOSITORY:-nymarea-stable}"
-readonly ARCHITECTURE="${PKGPOOL_ARCHITECTURE:-x86_64}"
+REPOSITORY="$(pkgpool_repository)"
+ARCHITECTURE="$(pkgpool_architecture)"
+readonly REPOSITORY ARCHITECTURE
 
 [[ "$REPOSITORY" == nymarea-stable && "$ARCHITECTURE" == x86_64 ]] || die "unsupported repository/architecture"
 [[ -r "$PKGPOOL_CONFIG_FILE" ]] || die "build-only Ahriman config is missing"

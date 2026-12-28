@@ -4,6 +4,9 @@ set -Eeuo pipefail
 
 ROOT_DIR="$(cd -- "$(dirname -- "$0")/.." && pwd -P)"
 readonly ROOT_DIR
+
+# shellcheck source=scripts/lib/pkgpool-config.sh
+source "$ROOT_DIR/scripts/lib/pkgpool-config.sh"
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 
 : "${PKGPOOL_STATE_IMAGE:?PKGPOOL_STATE_IMAGE is required}"
@@ -15,10 +18,15 @@ die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 : "${PKGPOOL_AHRIMAN_VERSION:?PKGPOOL_AHRIMAN_VERSION is required}"
 : "${GITHUB_TOKEN:?GITHUB_TOKEN is required}"
 
-readonly REPOSITORY="${PKGPOOL_REPOSITORY:-nymarea-stable}"
-readonly ARCHITECTURE="${PKGPOOL_ARCHITECTURE:-x86_64}"
-readonly RELEASE_TAG="${PKGPOOL_RELEASE_TAG:-nymarea-stable-x86_64}"
+REPOSITORY="$(pkgpool_repository)"
+ARCHITECTURE="$(pkgpool_architecture)"
+readonly REPOSITORY ARCHITECTURE
+RELEASE_TAG="$(pkgpool_release_tag)"
+readonly RELEASE_TAG
 readonly GITHUB_REPOSITORY="${PKGPOOL_GITHUB_REPOSITORY:-${GITHUB_REPOSITORY:-Nymarea/pkgpool}}"
+export PKGPOOL_REPOSITORY="$REPOSITORY"
+export PKGPOOL_ARCHITECTURE="$ARCHITECTURE"
+export PKGPOOL_RELEASE_TAG="$RELEASE_TAG"
 
 [[ "$REPOSITORY" == nymarea-stable && "$ARCHITECTURE" == x86_64 ]] || die "unsupported repository/architecture"
 [[ "$RELEASE_TAG" == nymarea-stable-x86_64 ]] || die "unsupported initial Release tag"

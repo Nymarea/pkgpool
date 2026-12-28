@@ -5,17 +5,16 @@ set -Eeuo pipefail
 ROOT_DIR="$(cd -- "$(dirname -- "$0")/.." && pwd -P)"
 readonly ROOT_DIR
 
-config_value() {
-  python "$ROOT_DIR/scripts/pkgpool-config.py" "$1"
-}
+# shellcheck source=scripts/lib/pkgpool-config.sh
+source "$ROOT_DIR/scripts/lib/pkgpool-config.sh"
 
-KEY_FINGERPRINT="$(config_value signing.public_key_fingerprint)"
-KEY_URL="$(config_value signing.public_key_url)"
-REPOSITORY_NAME="$(config_value repository.name)"
-RELEASE_SERVER="$(config_value repository.release_server)"
-REPOSITORY_CONFIG="$(config_value client.repository_config_path)"
-PACMAN_CONFIG="$(config_value client.pacman_config_path)"
-SIGNATURE_POLICY="$(config_value client.signature_policy)"
+KEY_FINGERPRINT="$(pkgpool_config_value signing.public_key_fingerprint)"
+KEY_URL="$(pkgpool_config_value signing.public_key_url)"
+REPOSITORY_NAME="$(pkgpool_repository)"
+RELEASE_SERVER="$(pkgpool_config_value repository.release_server)"
+REPOSITORY_CONFIG="$(pkgpool_config_value client.repository_config_path)"
+PACMAN_CONFIG="$(pkgpool_config_value client.pacman_config_path)"
+SIGNATURE_POLICY="$(pkgpool_config_value client.signature_policy)"
 readonly KEY_FINGERPRINT KEY_URL REPOSITORY_NAME RELEASE_SERVER
 readonly REPOSITORY_CONFIG PACMAN_CONFIG SIGNATURE_POLICY
 
