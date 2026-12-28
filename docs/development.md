@@ -57,7 +57,7 @@ bash scripts/validate-packages.sh
 
 For workflow edits, run `actionlint`. For shell edits, run ShellCheck. For PKGBUILD edits, run `makepkg --printsrcinfo` and `namcap` through package validation.
 
-Do not trigger the full Stable build, Publish workflow, or bootc compilation for documentation-only or static-CI changes. Production signing is not part of local validation.
+Do not trigger the full Stable build, Publish workflow, or bootc compilation for documentation-only or test-harness-only changes. The bootc package workflow runs automatically for changes under `packages/bootc/`; use its manual `workflow_dispatch` when a full bootc test is explicitly needed after changing only test infrastructure. Production signing is not part of local validation.
 
 ## 6. Review and open a pull request
 
