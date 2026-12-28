@@ -21,7 +21,9 @@ readonly ARCHITECTURE="${PKGPOOL_ARCHITECTURE:-x86_64}"
 command -v docker >/dev/null 2>&1 || die "Docker is required"
 
 mkdir -p "$PKGPOOL_STATE_DIR"
-bash "$ROOT_DIR/scripts/state/pull.sh"
+if [[ "${PKGPOOL_STATE_ALREADY_PULLED:-false}" != "true" ]]; then
+  bash "$ROOT_DIR/scripts/state/pull.sh"
+fi
 [[ ! -e "$PKGPOOL_STATE_MANIFEST" ]] || die "Ahriman state already exists; refusing to initialize over it"
 [[ ! -s "$PKGPOOL_STATE_DIR/ahriman.db" ]] || die "Ahriman database already exists; refusing to initialize over it"
 sudo chown -R 643:643 "$PKGPOOL_STATE_DIR"

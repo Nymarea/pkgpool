@@ -51,14 +51,21 @@ jobs:
           docker system prune --all --force
           df -h /
 
-      - name: Restore canonical Repository State
+      - name: Restore or safely initialize canonical Repository State
         env:
           PKGPOOL_STATE_IMAGE: ghcr.io/nymarea/pkgpool-state
           PKGPOOL_STATE_TAG: main
           PKGPOOL_STATE_DIR: ${{ runner.temp }}/ahriman-state
           PKGPOOL_STATE_MANIFEST: ${{ runner.temp }}/state-manifest.json
-          PKGPOOL_ALLOW_MISSING_STATE: "false"
-        run: bash scripts/state/pull.sh
+          PKGPOOL_CONFIG_FILE: ${{ github.workspace }}/config/ahriman/pkgpool-build.ini.example
+          PKGPOOL_AHRIMAN_IMAGE: ghcr.io/arcan1s/ahriman@sha256:2a0f935c3e4638097e63d19a156b2b19456f4fe1f21f6303648272f3fc38b7ba
+          PKGPOOL_AHRIMAN_IMAGE_DIGEST: "sha256:2a0f935c3e4638097e63d19a156b2b19456f4fe1f21f6303648272f3fc38b7ba"
+          PKGPOOL_AHRIMAN_VERSION: "2.24.0"
+          PKGPOOL_REPOSITORY: nymarea-stable
+          PKGPOOL_ARCHITECTURE: x86_64
+          PKGPOOL_RELEASE_TAG: nymarea-stable-x86_64
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash scripts/restore-or-initialize-state.sh
 
       - name: Verify restored Repository State
         env:

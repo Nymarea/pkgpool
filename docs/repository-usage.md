@@ -27,18 +27,20 @@ Do not add this section before the release exists and the signing key is trusted
 
 ## Trust the repository key
 
-Obtain the Nymarea repository **public** signing key through a trusted distribution channel. Do not trust a key merely because it was downloaded from the same unauthenticated repository it authenticates.
+The `nymarea-keyring` package distributes the public signing key and its owner-trust/revocation metadata under `/usr/share/pacman/keyrings/`. The first installation still requires an out-of-band fingerprint check: a keyring package cannot bootstrap trust in its own signing key.
 
-For the initial bootstrap, obtain the armored public key from a trusted Nymarea release channel and compare its full fingerprint with the fingerprint published independently by Nymarea. Then import and locally trust it:
+For the initial bootstrap, download the public binary keyring and compare its full fingerprint with the independently published Nymarea fingerprint before locally trusting it:
 
 ```sh
-sudo pacman-key --add nymarea-repository-key.asc
-pacman-key --finger <FULL_FINGERPRINT>
-sudo pacman-key --lsign-key <FULL_FINGERPRINT>
+curl -fLO https://raw.githubusercontent.com/Nymarea/pkgpool/main/packages/nymarea-keyring/nymarea.gpg
+sudo pacman-key --add nymarea.gpg
+sudo pacman-key --finger 4A27CE5E2C48FEDD643E7C3F5700D60C23B28F76
+sudo pacman-key --lsign-key 4A27CE5E2C48FEDD643E7C3F5700D60C23B28F76
 sudo pacman -Sy
+sudo pacman -S nymarea-keyring
 ```
 
-The planned `nymarea-keyring` package will distribute the public key and its trust/revocation metadata through `/usr/share/pacman/keyrings/`. The first installation still requires an out-of-band fingerprint check to establish trust; a keyring package cannot bootstrap its own signing key.
+The fingerprint must be verified through an independent trusted Nymarea channel; downloading a key and its fingerprint from the same untrusted source is not independent verification.
 
 ## Install
 
