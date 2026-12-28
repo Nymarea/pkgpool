@@ -1,0 +1,74 @@
+# Development workflow
+
+This guide describes the standard local workflow for humans and AI agents. Repository-wide rules are in [AGENTS.md](../AGENTS.md); contribution requirements are in [CONTRIBUTING.md](../CONTRIBUTING.md).
+
+## 1. Prepare a clean branch
+
+```sh
+git clone https://github.com/Nymarea/pkgpool.git
+cd pkgpool
+git switch main
+git pull --ff-only origin main
+git switch -c docs/describe-your-change
+```
+
+Use a task-specific prefix: `docs/`, `feat/`, `fix/`, `ci/`, `package/`, or `refactor/`. Never work directly on `main`.
+
+## 2. Understand the affected subsystem
+
+Read the relevant architecture and operational guide before editing:
+
+- package sources: [package maintenance](package-maintenance.md);
+- State and Cache: [Ahriman State](ahriman-state.md), [Build Cache](build-cache.md);
+- CI and trust boundaries: [GitHub Actions](github-actions.md), [CI trust boundaries](security/ci-trust-boundaries.md);
+- signing and client trust: [key management](key-management.md), [repository usage](repository-usage.md).
+
+Search existing scripts and tests before introducing a helper. Prefer extending a generic helper over adding package-specific logic to shared infrastructure.
+
+## 3. Keep implementation and docs together
+
+Update the relevant documentation in the same branch. Check that README claims, commands, workflow names, environment names, package versions, image digests, and security descriptions match implementation.
+
+Do not add package archives, Ahriman State, Cache data, build output, credentials, or private signing keys to Git.
+
+## 4. Run focused validation
+
+On Arch Linux, install validation dependencies:
+
+```sh
+sudo pacman -S --needed base-devel namcap shellcheck actionlint gnupg jq python
+```
+
+Run relevant checks:
+
+```sh
+find scripts -type f -name '*.sh' -print0 | xargs -0 -n1 bash -n
+bash scripts/test-repository-installer.sh
+bash scripts/test-ahriman-profiles.sh
+bash scripts/test-workflow-security.sh
+bash scripts/state/test-candidate-artifact.sh
+bash scripts/validate-packages.sh
+```
+
+For workflow edits, run `actionlint`. For shell edits, run ShellCheck. For PKGBUILD edits, run `makepkg --printsrcinfo` and `namcap` through package validation.
+
+Do not trigger the full Stable build, Publish workflow, or bootc compilation for documentation-only or static-CI changes. Production signing is not part of local validation.
+
+## 5. Review and open a pull request
+
+```sh
+git diff --check
+git status --short
+git diff --stat
+git diff
+git push -u origin HEAD
+gh pr create --base main
+```
+
+Before opening the PR, confirm the branch contains only intended changes, docs are synchronized, tests are listed honestly, no secrets/generated artifacts are present, and CI path filters include new tests or workflows.
+
+Wait for validation. Inspect failures and the final PR diff. Fix failures in the same branch and wait for CI again. Merge only after all required checks pass and blocking findings are resolved. Prefer squash merge.
+
+## 6. Protect main
+
+GitHub settings should block force pushes and deletion of `main`. Require the validation workflow for PRs once its check name is stable. Until those rules are enabled, branch-and-PR discipline is mandatory but not server-enforced.

@@ -10,6 +10,10 @@ on:
       - "docs/**"
       - "README.md"
       - "CONTRIBUTING.md"
+      - "AGENTS.md"
+      - ".editorconfig"
+      - ".github/agents/**"
+      - ".github/pull_request_template.md"
       - ".github/workflows/**"
   push:
     branches: [main]
@@ -21,6 +25,10 @@ on:
       - "docs/**"
       - "README.md"
       - "CONTRIBUTING.md"
+      - "AGENTS.md"
+      - ".editorconfig"
+      - ".github/agents/**"
+      - ".github/pull_request_template.md"
       - ".github/workflows/**"
   workflow_dispatch:
 
@@ -59,6 +67,9 @@ jobs:
 
       - name: Validate GitHub Actions workflows
         run: actionlint -color
+
+      - name: Test first-install repository bootstrap helper
+        run: bash scripts/test-repository-installer.sh
 
       - name: Test modular Ahriman profile trigger isolation
         run: bash scripts/test-ahriman-profiles.sh

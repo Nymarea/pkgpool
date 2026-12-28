@@ -13,32 +13,40 @@ GitHub Releases remain the public pacman distribution endpoint.
 
 See [signing keys and pacman keyring](key-management.md) for key generation, GitHub configuration, trust bootstrap, and rotation. If you are deploying a fork, follow the [forking guide](forking.md) before enabling workflows.
 
-## Required repository configuration
+## Required GitHub Environments
 
-### Actions variable
+Create both GitHub Environments under **Settings → Environments** and restrict deployments to the `main` branch only.
 
-Create this repository variable:
+| Environment | Used by | Required configuration |
+| --- | --- | --- |
+| `pkgpool-state` | Candidate State staging and manual State initialization | Deployment branch restriction: `main` |
+| `pkgpool-publish` | Signed Release publication | Deployment branch restriction: `main`; environment secret below |
 
-| Name | Value |
-| --- | --- |
-| `PKGPOOL_GPG_KEY` | Full fingerprint of the dedicated repository-signing key |
+Add this Environment secret to **`pkgpool-publish`**:
 
-### Actions secret
+| Type | Name | Value |
+| --- | --- | --- |
+| Environment secret | `PKGPOOL_RELEASE_SIGNING_KEY` | Complete ASCII-armored private key, including BEGIN/END lines |
 
-Create this repository secret:
+Keep the public fingerprint as a repository variable:
 
-| Name | Value |
-| --- | --- |
-| `PKGPOOL_GPG_PRIVATE_KEY` | Complete unencrypted ASCII-armored private key, including BEGIN/END lines |
+| Type | Name | Value |
+| --- | --- | --- |
+| Repository variable | `PKGPOOL_GPG_KEY` | Full 40-character primary-key fingerprint |
 
-Ahriman 2.24.0 does not support passphrase-protected signing keys. Use a dedicated repository key, not a personal key. The private key is imported into a temporary GnuPG home only in the Publish job. The publish script removes this temporary key home on exit.
+After confirming the Environment secret is present, remove the legacy repository secret `PKGPOOL_GPG_PRIVATE_KEY`. Never duplicate private key material in a repository-level secret. Do not paste it into issues, PRs, chat, logs, or repository files.
+
+The private key is consumed only by the protected Publish job. Ahriman 2.24.0 requires an unencrypted exported key for non-interactive signing; use a dedicated repository key and keep an encrypted offline backup.
 
 The workflows use the automatically provided `GITHUB_TOKEN`; no personal access token is required. Job permissions are scoped:
 
 - validation: `contents: read`;
-- build candidate: `contents: read`, `packages: write`;
+- build candidate: `contents: read`, `packages: read`;
+- candidate staging: `actions: read`, `contents: read`, `packages: write`;
 - publish: `contents: write`, `packages: write`;
 - initialization: `contents: read`, `packages: write`.
+
+The Build job never receives signing material or GHCR write access. The separate trusted publisher checks out `main`, validates the completed Build run's artifact metadata, and does not execute PKGBUILD build functions.
 
 ## GHCR package access
 
@@ -60,19 +68,18 @@ Do not make either package public. State contains Ahriman's database and package
 
 ## First State initialization
 
-Configure `PKGPOOL_GPG_KEY` and `PKGPOOL_GPG_PRIVATE_KEY` as described above.
+Configure the `pkgpool-state` Environment before initialization. The signing key is not needed to initialize an empty State. Configure `pkgpool-publish` before the first package publication; do not start a package-changing build until its signing secret is in place.
 
-The first trusted package push to `main` can initialize the State automatically. The build workflow:
-1. attempts to restore `ghcr.io/nymarea/pkgpool-state:main`;
-2. if and only if the State manifest is absent, verifies that the public Stable Release tag does not exist;
-3. initializes an empty Ahriman root with the build-only configuration and publishes an immutable initial snapshot plus `:main`;
-4. continues with package selection and build.
+Initialize the repository State exactly once before the first package-changing build:
 
-This automatic path is fail-closed. A missing State after the public Release exists is a recovery incident, not permission to reset repository history. An inaccessible or malformed State also causes the workflow to fail rather than initialize over it.
+1. Configure the `pkgpool-state` Environment with deployments restricted to `main`.
+2. Open **Actions → Initialize Ahriman state → Run workflow** and run it on `main`.
+3. Confirm that the workflow succeeds and creates the initial State snapshot and `:main` tag in the private GHCR State package.
+4. Only then enable package-changing builds.
 
-You may instead run **Actions → Initialize Ahriman state** manually before the first package push. It creates the same empty, unsigned State without requiring the signing key. The initialization script refuses to overwrite an existing State. It does not create the Build Cache package.
+Initialization does not require the signing key or create the Build Cache package. It does require the `pkgpool-state` Environment and GHCR package-write access.
 
-Do not rerun initialization to repair a failed build. Restore a known-good State snapshot or investigate the existing State first.
+The initialization workflow refuses to overwrite an existing State. Do not rerun it to repair a failed build. Restore a known-good State snapshot or investigate the existing State first. The normal Build workflow requires canonical State to exist and fails closed when it is missing or invalid.
 
 ## Build and publication
 
@@ -90,13 +97,13 @@ The build job:
 5. preserves legacy chroot/cache/pacman paths during the one-time schema-1 migration if no compatible split Cache is available;
 6. logs out of GHCR before executing PKGBUILD code;
 7. builds all selected package bases with one shared devtools chroot;
-8. logs in to GHCR only after the package build, then pushes a State candidate and an optional Cache candidate.
+8. packages the updated State into a short-lived candidate artifact with run metadata and uploads it to the Actions artifact store; it does not push to GHCR.
 
 For a manual run, `package_bases=all` advances the source watermark to the current commit. A manual run naming only selected package bases keeps the previous watermark, ensuring unselected package changes are picked up by a later push. This may rebuild the manually selected packages on that later run, which is an intentional simple and safe trade-off instead of maintaining per-package watermark metadata.
 
-The Build job has no signing key and no GitHub Release write permission. The Ahriman container receives neither the GHCR login token nor the GitHub Release token.
+The Build job has no signing key, GHCR write permission, or GitHub Release write permission. The Ahriman container receives neither the GHCR login token nor the GitHub Release token. After a successful Build run, the separate trusted publisher validates the artifact identity and contents, then the `pkgpool-state` staging job publishes the State candidate and optional Cache candidate. The `pkgpool-publish` job signs and publishes the repository.
 
-The separate Publish job restores the State candidate, imports the signing key, directly signs the canonical repository database and every package archive with GPG, cryptographically verifies all detached signatures, then runs only `repo-triggers ahriman.core.upload.UploadTrigger` with the publish profile. It verifies that every local repository asset exists in the expected GitHub Release and compares GitHub's server-reported SHA-256 digest for each asset with the local candidate before promotion. It intentionally does not run `repo-update`, because that command can initiate package builds. Only after Release verification does it publish an immutable State snapshot and advance State `:main`. Cache promotion is best-effort and happens afterward.
+The separate `workflow_run` Publish workflow (loaded from the default branch) restores the State candidate, imports the environment-scoped signing key, directly signs the canonical repository database and every package archive with GPG, cryptographically verifies all detached signatures, then runs only `repo-triggers ahriman.core.upload.UploadTrigger` with the publish profile. It verifies that every local repository asset exists in the expected GitHub Release and compares GitHub's server-reported SHA-256 digest for each asset with the local candidate before promotion. It intentionally does not run `repo-update`, because that command can initiate package builds. Only after Release verification does it publish an immutable State snapshot and advance State `:main`. Cache promotion is best-effort and happens afterward.
 
 Package deletions are rejected. A package retirement process must be designed and reviewed separately.
 

@@ -33,7 +33,7 @@ The build workflow has a main-ref guard as defense in depth. More importantly, p
 
 Review the repository's branch settings and ensure that `main` cannot be deleted or force-pushed. Require successful validation checks for changes to workflow, scripts, and package sources, and restrict who can change workflow files. Keep the project's chosen direct-to-main workflow in mind when configuring review requirements.
 
-Classic branch protection was not verifiable during the repository audit. No repository rulesets were visible at that time, so do not assume that `main` is protected until the settings are checked directly.
+The repository API reported that classic branch protection is currently disabled for `main` (checked 2026-12-28). No rulesets were visible during the audit. Until a ruleset is configured, branch-and-PR discipline is a maintainer/agent instruction rather than an enforced GitHub restriction. Configure a ruleset to block deletion and force pushes, and require validation checks before relying on server-side enforcement.
 
 ## Manual operations
 
