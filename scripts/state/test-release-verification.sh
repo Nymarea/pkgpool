@@ -34,7 +34,7 @@ SUDO
 cat > "$fake_bin/gh" <<'GH'
 #!/usr/bin/env bash
 set -Eeuo pipefail
-command_name="\${1:-}"
+command_name="${1:-}"
 shift || true
 case "$command_name" in
   api)
@@ -45,9 +45,9 @@ case "$command_name" in
     fi
     ;;
   release)
-    [[ "\${1:-}" == download ]] || exit 2
+    [[ "${1:-}" == download ]] || exit 2
     shift
-    tag="\${1:-}"
+    tag="${1:-}"
     [[ "$tag" == "$PKGPOOL_RELEASE_TAG" ]] || exit 3
     shift
     destination=""
