@@ -29,13 +29,19 @@ Search existing scripts and tests before introducing a helper. Prefer extending 
 
 `config/pkgpool.toml` is the source of truth for repository identity, the GitHub repository slug, the public key fingerprint and download URL, the Release server template, and client-side pacman paths and signature policy. Python tooling reads scalar values through `scripts/pkgpool-config.py`; host-side Bash entrypoints use `scripts/lib/pkgpool-config.sh` for the same values and their explicit environment overrides. Container-side signing and verification helpers receive repository identity through their caller environment. Do not duplicate repository identity, Release tag, or client trust values in scripts or tests. Ahriman-specific configuration remains under `config/ahriman/`, while GitHub permissions, environments, and secrets remain in workflow definitions and GitHub settings.
 
-## 4. Keep implementation and docs together
+## 4. CI trigger and runner-cost boundaries
+
+The Stable build workflow is deliberately limited to package sources, Ahriman configuration, OCI build context, and the two scripts that directly control package selection/build execution. It does not watch documentation or every script change. The ordinary validation workflow covers documentation and maintenance scripts. The separate bootc validation workflow compiles bootc automatically only when `packages/bootc/` changes; its manual dispatch is available when a full bootc test is explicitly needed for other work. Keep these filters narrow, and update `scripts/test-workflow-security.sh` whenever their intended scope changes.
+
+Do not trigger the full Stable build, Publish workflow, or bootc compilation for documentation-only or test-harness-only changes. Production signing is not part of local validation.
+
+## 5. Keep implementation and docs together
 
 Update the relevant documentation in the same branch. Check that README claims, commands, workflow names, environment names, package versions, image digests, and security descriptions match implementation.
 
 Do not add package archives, Ahriman State, Cache data, build output, credentials, or private signing keys to Git.
 
-## 5. Run focused validation
+## 6. Run focused validation
 
 On Arch Linux, install validation dependencies:
 
@@ -58,9 +64,7 @@ bash scripts/validate-packages.sh
 
 For workflow edits, run `actionlint`. For shell edits, run ShellCheck. For PKGBUILD edits, run `makepkg --printsrcinfo` and `namcap` through package validation.
 
-Do not trigger the full Stable build, Publish workflow, or bootc compilation for documentation-only or test-harness-only changes. The bootc package workflow runs automatically for changes under `packages/bootc/`; use its manual `workflow_dispatch` when a full bootc test is explicitly needed after changing only test infrastructure. Production signing is not part of local validation.
-
-## 6. Review and open a pull request
+## 7. Review and open a pull request
 
 ```sh
 git diff --check
@@ -75,6 +79,6 @@ Before opening the PR, confirm the branch contains only intended changes, docs a
 
 Wait for validation. Inspect failures and the final PR diff. Fix failures in the same branch and wait for CI again. Merge only after all required checks pass and blocking findings are resolved. Prefer squash merge.
 
-## 7. Protect main
+## 8. Protect main
 
 GitHub settings should block force pushes and deletion of `main`. Require the validation workflow for PRs once its check name is stable. Until those rules are enabled, branch-and-PR discipline is mandatory but not server-enforced.
