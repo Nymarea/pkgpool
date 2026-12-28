@@ -15,13 +15,13 @@ After the first successful publication and trusted public-key distribution, add 
 
 ```ini
 [nymarea-stable]
-SigLevel = Optional DatabaseRequired
+SigLevel = PackageRequired DatabaseRequired TrustedOnly
 Server = https://github.com/Nymarea/pkgpool/releases/download/$repo-$arch
 ```
 
 `$repo` expands to `nymarea-stable` and `$arch` expands to `x86_64`. Pacman then appends the requested database or package asset name.
 
-`SigLevel = Optional DatabaseRequired` allows unsigned package archives but requires a valid repository database signature. This matches the initial Ahriman configuration, which signs the repository database.
+`PackageRequired DatabaseRequired TrustedOnly` requires a valid signature for every package archive and the repository database. Pacman must already trust the Nymarea signing key.
 
 Do not add this section before the release exists and the signing key is trusted.
 
@@ -29,15 +29,16 @@ Do not add this section before the release exists and the signing key is trusted
 
 Obtain the Nymarea repository **public** signing key through a trusted distribution channel. Do not trust a key merely because it was downloaded from the same unauthenticated repository it authenticates.
 
-For a locally supplied armored public key:
+For the initial bootstrap, obtain the armored public key from a trusted Nymarea release channel and compare its full fingerprint with the fingerprint published independently by Nymarea. Then import and locally trust it:
 
 ```sh
 sudo pacman-key --add nymarea-repository-key.asc
+pacman-key --finger <FULL_FINGERPRINT>
 sudo pacman-key --lsign-key <FULL_FINGERPRINT>
 sudo pacman -Sy
 ```
 
-A future `nymarea-keyring` package may automate public-key distribution. It is not part of this bootstrap.
+The planned `nymarea-keyring` package will distribute the public key and its trust/revocation metadata through `/usr/share/pacman/keyrings/`. The first installation still requires an out-of-band fingerprint check to establish trust; a keyring package cannot bootstrap its own signing key.
 
 ## Install
 

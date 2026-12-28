@@ -29,7 +29,7 @@ Create this repository secret:
 | --- | --- |
 | `PKGPOOL_GPG_PRIVATE_KEY` | Complete unencrypted ASCII-armored private key, including BEGIN/END lines |
 
-Ahriman 2.24.0 does not support passphrase-protected signing keys. Use a dedicated repository key, not a personal key. The private key is imported into a temporary GnuPG home only in the Publish job.
+Ahriman 2.24.0 does not support passphrase-protected signing keys. Use a dedicated repository key, not a personal key. The private key is imported into a temporary GnuPG home only in the Publish job. The publish script removes this temporary key home on exit.
 
 The workflows use the automatically provided `GITHUB_TOKEN`; no personal access token is required. Job permissions are scoped:
 
@@ -87,7 +87,7 @@ The build job:
 
 The Build job has no signing key and no GitHub Release write permission. The Ahriman container receives neither the GHCR login token nor the GitHub Release token.
 
-The separate Publish job restores the State candidate, imports the signing key, runs `repo-sign` and then only `repo-triggers ahriman.core.upload.UploadTrigger` with the publish profile, and verifies that the local repository database, signature, and all repository assets exist in the expected GitHub Release. It intentionally does not run `repo-update`, because that command can initiate package builds. Only after Release verification does it publish an immutable State snapshot and advance State `:main`. Cache promotion is best-effort and happens afterward.
+The separate Publish job restores the State candidate, imports the signing key, runs `repo-sign` with both package and repository signing targets, cryptographically verifies the detached signatures for every package archive and the repository database, then runs only `repo-triggers ahriman.core.upload.UploadTrigger` with the publish profile. It verifies that every signed local repository asset exists in the expected GitHub Release. It intentionally does not run `repo-update`, because that command can initiate package builds. Only after Release verification does it publish an immutable State snapshot and advance State `:main`. Cache promotion is best-effort and happens afterward.
 
 Package deletions are rejected. A package retirement process must be designed and reviewed separately.
 
