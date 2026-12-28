@@ -91,6 +91,9 @@ jobs:
       - name: Test State pull destination safety
         run: bash scripts/state/test-pull-safety.sh
 
+      - name: Test Build Cache promotion provenance
+        run: bash scripts/state/test-cache-promotion.sh
+
       - name: Validate package sources and public keyring
         run: bash scripts/validate-packages.sh
 
