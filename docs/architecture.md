@@ -222,7 +222,7 @@ A workflow-level concurrency group serializes State writers. Package diffs are d
 GitHub Releases and GHCR tag promotion are not one atomic transaction. The workflow therefore:
 
 1. creates a unique candidate;
-2. signs the canonical database and all package archives, uploads the assets, and verifies both asset names and SHA-256 contents against the local candidate;
+2. signs the canonical database and all package archives, uploads the assets, and verifies asset names and GitHub-reported SHA-256 digests against the local candidate;
 3. pushes an immutable post-publication State snapshot;
 4. advances State `:main`;
 5. promotes Cache only after State promotion.

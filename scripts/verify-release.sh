@@ -37,15 +37,21 @@ release_json="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$PKGPOOL_RELEASE_
 release_id="$(jq -r '.id // empty' <<<"$release_json")"
 [[ "$release_id" =~ ^[0-9]+$ ]] || die "GitHub Release was not found: $PKGPOOL_RELEASE_TAG"
 
-remote_assets="$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases/$release_id/assets" --jq '.[].name')"
+remote_assets="$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases/$release_id/assets" --jq '.[] | [.name, (.digest // "")] | @tsv')"
 [[ -n "$remote_assets" ]] || die "GitHub Release has no assets: $PKGPOOL_RELEASE_TAG"
 
 mapfile -t expected_assets < <(sudo find "$repository_dir" -maxdepth 1 \( -type f -o -type l \) -printf '%f\n' | sort -u)
 (("${#expected_assets[@]}" > 0)) || die "local repository directory contains no publishable assets"
 
+declare -A remote_digests=()
+while IFS=$'\t' read -r asset digest; do
+  [[ -n "$asset" ]] || continue
+  remote_digests["$asset"]="$digest"
+done <<<"$remote_assets"
+
 missing=()
 for asset in "${expected_assets[@]}"; do
-  if ! grep -Fxq -- "$asset" <<<"$remote_assets"; then
+  if [[ -z "${remote_digests[$asset]+present}" ]]; then
     missing+=("$asset")
   fi
 done
@@ -55,24 +61,14 @@ if (("${#missing[@]}" > 0)); then
   exit 1
 fi
 
-# Name-only verification is insufficient: an old or partially replaced asset
-# could have the right filename but the wrong bytes. Download the Release and
-# compare SHA-256 for every expected local asset before State promotion.
-download_dir="$(mktemp -d "${RUNNER_TEMP:-/tmp}/pkgpool-release-check.XXXXXX")"
-cleanup() { rm -rf -- "$download_dir"; }
-trap cleanup EXIT
-
-gh release download "$PKGPOOL_RELEASE_TAG" \
-  --repo "$GITHUB_REPOSITORY" \
-  --dir "$download_dir"
-
+# GitHub's Release Assets API exposes a server-computed SHA-256 digest.
+# Compare it with each local file before State promotion; this avoids
+# downloading large package archives back onto the ephemeral runner.
 for asset in "${expected_assets[@]}"; do
-  local_file="$repository_dir/$asset"
-  remote_file="$download_dir/$asset"
-  [[ -f "$remote_file" ]] || die "Release download is missing asset: $asset"
-  local_hash="$(sudo sha256sum -- "$local_file" | awk '{print $1}')"
-  remote_hash="$(sha256sum -- "$remote_file" | awk '{print $1}')"
-  [[ "$local_hash" == "$remote_hash" ]] || die "Release asset content differs from local State: $asset"
+  remote_digest="${remote_digests[$asset]}"
+  [[ "$remote_digest" =~ ^sha256:[a-f0-9]{64}$ ]] || die "Release asset has no valid SHA-256 digest: $asset"
+  local_hash="$(sudo sha256sum -- "$repository_dir/$asset" | awk '{print $1}')"
+  [[ "sha256:$local_hash" == "$remote_digest" ]] || die "Release asset content differs from local State: $asset"
 done
 
 printf 'Verified %d Release assets in %s by name and SHA-256 content.\n' \

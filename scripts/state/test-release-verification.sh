@@ -39,39 +39,23 @@ shift || true
 case "$command_name" in
   api)
     if [[ "$*" == *"/assets"* ]]; then
-      find "$PKGPOOL_TEST_REMOTE_ASSETS" -maxdepth 1 -type f -printf '%f\n' | sort
+      while IFS= read -r -d '' asset; do
+        digest="$(sha256sum -- "$asset" | awk '{print $1}')"
+        printf '%s\tsha256:%s\n' "$(basename -- "$asset")" "$digest"
+      done < <(find "$PKGPOOL_TEST_REMOTE_ASSETS" -maxdepth 1 -type f -print0 | sort -z)
     else
       printf '{"id":123}\n'
     fi
     ;;
-  release)
-    [[ "${1:-}" == download ]] || exit 2
-    shift
-    tag="${1:-}"
-    [[ "$tag" == "$PKGPOOL_RELEASE_TAG" ]] || exit 3
-    shift
-    destination=""
-    while (($#)); do
-      case "$1" in
-        --repo) shift 2 ;;
-        --dir) destination="$2"; shift 2 ;;
-        *) echo "unexpected gh release argument: $1" >&2; exit 4 ;;
-      esac
-    done
-    [[ -n "$destination" ]] || exit 5
-    mkdir -p "$destination"
-    cp -a "$PKGPOOL_TEST_REMOTE_ASSETS/." "$destination/"
-    ;;
   *)
     echo "unexpected gh command: $command_name" >&2
-    exit 6
+    exit 2
     ;;
 esac
 GH
 chmod 755 "$fake_bin/sudo" "$fake_bin/gh"
 
 export PATH="$fake_bin:$PATH"
-export RUNNER_TEMP="$tmp"
 export PKGPOOL_STATE_DIR="$local_state"
 export PKGPOOL_REPOSITORY=nymarea-stable
 export PKGPOOL_ARCHITECTURE=x86_64
@@ -83,7 +67,7 @@ bash "$ROOT_DIR/scripts/verify-release.sh"
 
 printf 'tampered package bytes\n' > "$remote_assets/example-1-1-any.pkg.tar.zst"
 if bash "$ROOT_DIR/scripts/verify-release.sh" >/dev/null 2>&1; then
-  die "Release verification accepted an asset whose bytes differ from local State"
+  die "Release verification accepted an asset whose digest differs from local State"
 fi
 
 printf 'Release verification test passed: matching assets succeed and tampered assets fail.\n'
