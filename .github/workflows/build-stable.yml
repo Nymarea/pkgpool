@@ -142,7 +142,7 @@ jobs:
         run: |
           set -Eeuo pipefail
           mkdir -p "${{ runner.temp }}/candidate-artifact"
-          jq -n \\
+          jq -n \
             --arg package_bases "$PACKAGE_BASES" \\
             --arg source_commit "$SOURCE_COMMIT" \\
             --arg run_id "$RUN_ID" \\
