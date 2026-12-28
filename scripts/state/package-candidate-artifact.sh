@@ -13,6 +13,9 @@ command -v realpath >/dev/null 2>&1 || die "realpath is required"
 command -v tar >/dev/null 2>&1 || die "GNU tar is required"
 
 state_root="$(realpath -e -- "$PKGPOOL_STATE_DIR")"
+[[ -d "$state_root/archive/packages" && -d "$state_root/archive/repos" && \\
+   -d "$state_root/repository" && -d "$state_root/.config/ahriman" ]] ||
+  die "candidate State is missing an authoritative Ahriman directory"
 while IFS= read -r -d '' link; do
   target="$(realpath -e -- "$link")" || die "dangling State symlink: $link"
   case "$target" in
