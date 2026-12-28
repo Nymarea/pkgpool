@@ -57,7 +57,7 @@ jobs:
         env:
           BUILD_RUN_ID: ${{ github.event.workflow_run.id }}
           BUILD_RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
-          BUILD_SOURCE_COMMIT: ${{ github.event.workflow_run.head_sha }}
+          BUILD_HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
           set -Eeuo pipefail
           metadata="${{ runner.temp }}/candidate-artifact/candidate.json"
@@ -65,10 +65,10 @@ jobs:
           jq -e \
             --arg run_id "$BUILD_RUN_ID" \
             --arg run_attempt "$BUILD_RUN_ATTEMPT" \
-            --arg source_commit "$BUILD_SOURCE_COMMIT" \
+            --arg head_sha "$BUILD_HEAD_SHA" \
             '.schema_version == 1 and .kind == "candidate" and
              .run_id == $run_id and .run_attempt == $run_attempt and
-             .source_commit == $source_commit and
+             .head_sha == $head_sha and (.source_commit | test("^[0-9a-f]{40}$")) and
              (.package_bases | type == "string")' "$metadata" >/dev/null
           printf 'package_bases=%s\n' "$(jq -r '.package_bases' "$metadata")" >> "$GITHUB_OUTPUT"
           printf 'source_commit=%s\n' "$(jq -r '.source_commit' "$metadata")" >> "$GITHUB_OUTPUT"
