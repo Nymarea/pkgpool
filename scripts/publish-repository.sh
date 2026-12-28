@@ -91,28 +91,16 @@ docker run --rm --init --user 643:643 \
   --mount "type=bind,src=$ROOT_DIR/scripts/sign-package-archives.sh,dst=/tmp/sign-package-archives.sh,readonly" \
   "$IMAGE" /tmp/sign-package-archives.sh
 
-printf 'Verifying package and database signatures before upload...\n'
+printf 'Verifying repository database and package signatures before upload...\n'
 docker run --rm --init --user 643:643 \
   --entrypoint bash \
+  --env "PKGPOOL_REPOSITORY=$REPOSITORY" \
+  --env "PKGPOOL_ARCHITECTURE=$ARCHITECTURE" \
   --env GNUPGHOME=/var/lib/ahriman/.gnupg \
   --mount "type=bind,src=$PKGPOOL_STATE_DIR,dst=/var/lib/ahriman,readonly" \
   --mount "type=bind,src=$GNUPGHOME_DIR,dst=/var/lib/ahriman/.gnupg" \
-  "$IMAGE" -euo pipefail -c '
-    repo_dir="/var/lib/ahriman/repository/$1/$2"
-    database="$repo_dir/$1.db"
-    [[ -s "$database" && -s "$database.sig" ]]
-    gpg --batch --verify "$database.sig" "$database"
-    shopt -s nullglob
-    packages=("$repo_dir"/*.pkg.tar.*)
-    package_count=0
-    for package in "${packages[@]}"; do
-      [[ "$package" == *.sig ]] && continue
-      [[ -s "$package.sig" ]] || { echo "missing package signature: $package.sig" >&2; exit 1; }
-      gpg --batch --verify "$package.sig" "$package"
-      ((package_count += 1))
-    done
-    (( package_count > 0 )) || { echo "no package archives found in repository" >&2; exit 1; }
-  ' bash "$REPOSITORY" "$ARCHITECTURE"
+  --mount "type=bind,src=$ROOT_DIR/scripts/verify-repository-signatures.sh,dst=/tmp/verify-repository-signatures.sh,readonly" \
+  "$IMAGE" /tmp/verify-repository-signatures.sh
 
 printf 'Uploading the already-built repository assets to GitHub Releases...\n'
 docker run --rm --init \
