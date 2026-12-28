@@ -11,7 +11,7 @@ Two private GHCR packages are used:
 
 GitHub Releases remain the public pacman distribution endpoint.
 
-See [signing keys and pacman keyring](key-management.md) for key generation, GitHub configuration, trust bootstrap, and rotation.
+See [signing keys and pacman keyring](key-management.md) for key generation, GitHub configuration, trust bootstrap, and rotation. If you are deploying a fork, follow the [forking guide](forking.md) before enabling workflows.
 
 ## Required repository configuration
 
@@ -93,7 +93,7 @@ The build job:
 
 The Build job has no signing key and no GitHub Release write permission. The Ahriman container receives neither the GHCR login token nor the GitHub Release token.
 
-The separate Publish job restores the State candidate, imports the signing key, runs `repo-sign` with both package and repository signing targets, cryptographically verifies the detached signatures for every package archive and the repository database, then runs only `repo-triggers ahriman.core.upload.UploadTrigger` with the publish profile. It verifies that every signed local repository asset exists in the expected GitHub Release. It intentionally does not run `repo-update`, because that command can initiate package builds. Only after Release verification does it publish an immutable State snapshot and advance State `:main`. Cache promotion is best-effort and happens afterward.
+The separate Publish job restores the State candidate, imports the signing key, directly signs the canonical repository database and every package archive with GPG, cryptographically verifies all detached signatures, then runs only `repo-triggers ahriman.core.upload.UploadTrigger` with the publish profile. It verifies that every local repository asset exists in the expected GitHub Release and compares GitHub's server-reported SHA-256 digest for each asset with the local candidate before promotion. It intentionally does not run `repo-update`, because that command can initiate package builds. Only after Release verification does it publish an immutable State snapshot and advance State `:main`. Cache promotion is best-effort and happens afterward.
 
 Package deletions are rejected. A package retirement process must be designed and reviewed separately.
 

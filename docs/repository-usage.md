@@ -36,8 +36,7 @@ curl -fLO https://raw.githubusercontent.com/Nymarea/pkgpool/main/packages/nymare
 sudo pacman-key --add nymarea.gpg
 sudo pacman-key --finger 4A27CE5E2C48FEDD643E7C3F5700D60C23B28F76
 sudo pacman-key --lsign-key 4A27CE5E2C48FEDD643E7C3F5700D60C23B28F76
-sudo pacman -Sy
-sudo pacman -S nymarea-keyring
+sudo pacman -Syu nymarea-keyring
 ```
 
 The fingerprint must be verified through an independent trusted Nymarea channel; downloading a key and its fingerprint from the same untrusted source is not independent verification.

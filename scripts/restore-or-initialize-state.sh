@@ -18,6 +18,7 @@ die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 readonly REPOSITORY="${PKGPOOL_REPOSITORY:-nymarea-stable}"
 readonly ARCHITECTURE="${PKGPOOL_ARCHITECTURE:-x86_64}"
 readonly RELEASE_TAG="${PKGPOOL_RELEASE_TAG:-nymarea-stable-x86_64}"
+readonly GITHUB_REPOSITORY="${PKGPOOL_GITHUB_REPOSITORY:-${GITHUB_REPOSITORY:-Nymarea/pkgpool}}"
 
 [[ "$REPOSITORY" == nymarea-stable && "$ARCHITECTURE" == x86_64 ]] || die "unsupported repository/architecture"
 [[ "$RELEASE_TAG" == nymarea-stable-x86_64 ]] || die "unsupported initial Release tag"
@@ -49,7 +50,7 @@ http_status="$(curl --silent --show-error --output "$response_file" --write-out 
   --header "Authorization: Bearer $GITHUB_TOKEN" \
   --header 'Accept: application/vnd.github+json' \
   --header 'X-GitHub-Api-Version: 2022-11-28' \
-  "https://api.github.com/repos/Nymarea/pkgpool/releases/tags/$RELEASE_TAG")" \
+  "https://api.github.com/repos/$GITHUB_REPOSITORY/releases/tags/$RELEASE_TAG")" \
   || die "could not query the public repository Release; refusing automatic initialization"
 
 case "$http_status" in

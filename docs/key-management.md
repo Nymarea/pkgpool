@@ -107,8 +107,7 @@ Server = https://github.com/Nymarea/pkgpool/releases/download/$repo-$arch
 5. Synchronize and install the keyring package:
 
 ```sh
-sudo pacman -Sy
-sudo pacman -S nymarea-keyring
+sudo pacman -Syu nymarea-keyring
 ```
 
 After bootstrap, the keyring package keeps the system keyring synchronized. Do not use `TrustAll`, `SigLevel = Optional`, or disable signature verification to work around trust errors.

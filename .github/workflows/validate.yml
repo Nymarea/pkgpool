@@ -75,6 +75,9 @@ jobs:
       - name: Test repository and package signature verification
         run: bash scripts/state/test-signature-verification.sh
 
+      - name: Test GitHub Release asset verification
+        run: bash scripts/state/test-release-verification.sh
+
       - name: Build and inspect the keyring package
         run: bash scripts/test-keyring-package.sh
 
