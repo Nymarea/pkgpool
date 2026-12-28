@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Verify that every local repository asset reached the expected GitHub Release
-# and that the downloaded bytes match the files in the candidate State.
+# and that GitHub's server-reported asset digests match the candidate State.
 set -Eeuo pipefail
 
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
@@ -62,8 +62,8 @@ if (("${#missing[@]}" > 0)); then
 fi
 
 # GitHub's Release Assets API exposes a server-computed SHA-256 digest.
-# Compare it with each local file before State promotion; this avoids
-# downloading large package archives back onto the ephemeral runner.
+# Compare it with each local file before State promotion without downloading
+# large package archives back onto the ephemeral runner.
 for asset in "${expected_assets[@]}"; do
   remote_digest="${remote_digests[$asset]}"
   [[ "$remote_digest" =~ ^sha256:[a-f0-9]{64}$ ]] || die "Release asset has no valid SHA-256 digest: $asset"
