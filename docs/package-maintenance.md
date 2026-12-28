@@ -8,7 +8,8 @@ Every PKGBUILD package base has exactly one directory:
 packages/<pkgbase>/
 ├── PKGBUILD
 ├── files/       # optional local sources
-└── patches/     # optional patches
+├── patches/     # optional patches
+└── keyrings/    # optional package-specific keyring data
 ```
 
 The directory name must match `pkgbase` emitted by:
@@ -68,13 +69,13 @@ Use the SPDX identifier corresponding to upstream software and install required 
 On Arch Linux:
 
 ```sh
-sudo pacman -S --needed base-devel namcap
+sudo pacman -S --needed base-devel gnupg namcap
 bash scripts/validate-packages.sh
 ```
 
-The validation script checks Bash syntax, parses source metadata using makepkg, verifies the package-base directory name, detects duplicate binary package names, checks a committed `.SRCINFO` for drift if present, and runs namcap.
+The validation script checks Bash syntax, parses source metadata using makepkg, verifies the package-base directory name, detects duplicate binary package names, checks a committed `.SRCINFO` for drift if present, runs namcap, and validates the Nymarea public keyring against its owner-trust metadata. It does not expose or require the repository's private signing key.
 
-Validation does not build a package, download every source, or prove that the package installs correctly. A successful build and installation test are required before production release.
+Validation does not build every package, download every source, or prove that packages install correctly. A successful build and installation test are required before production release.
 
 ## Add, update, and retire
 

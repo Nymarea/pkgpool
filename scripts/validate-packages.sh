@@ -13,12 +13,15 @@ die() {
 
 command -v makepkg >/dev/null 2>&1 || die "makepkg is required (run on Arch Linux or an Arch Linux container)"
 command -v namcap >/dev/null 2>&1 || die "namcap is required (install the namcap package)"
+command -v gpg >/dev/null 2>&1 || die "gpg is required (install gnupg)"
 
 if (( EUID == 0 )); then
   command -v runuser >/dev/null 2>&1 || die "runuser is required when validating as root"
 fi
 
 [[ -d "$PACKAGES_DIR" ]] || die "package source directory is missing: $PACKAGES_DIR"
+
+bash "$ROOT_DIR/scripts/validate-keyring.sh"
 
 mapfile -d '' -t pkgbuilds < <(
   find "$PACKAGES_DIR" -mindepth 2 -maxdepth 2 -type f -name PKGBUILD -print0 | sort -z

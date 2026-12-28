@@ -1,0 +1,32 @@
+# Maintainer: Nymarea <packages@nymarea.org>
+
+pkgname=nymarea-keyring
+pkgver=2026.12.28
+pkgrel=1
+pkgdesc='Public OpenPGP keyring for Nymarea package repositories'
+arch=('any')
+url='https://github.com/Nymarea/pkgpool'
+license=('GPL-3.0-only')
+depends=('pacman')
+install="$pkgname.install"
+source=(
+  "nymarea.gpg::keyrings/nymarea.gpg"
+  "nymarea-trusted::keyrings/nymarea-trusted"
+  "nymarea-revoked::keyrings/nymarea-revoked"
+  "$pkgname.install"
+)
+sha256sums=(
+  '802239682810959fd73a1acce40a4780f7e6b1260354d1662b61eaf79fc4dd07'
+  '16ba94df0de9c6ee0dacf5ac63248f6be973f9892bbed2bfb43d7665e3c09f96'
+  'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'
+  'SKIP'
+)
+
+package() {
+  install -Dm644 "$srcdir/nymarea.gpg" \
+    "$pkgdir/usr/share/pacman/keyrings/nymarea.gpg"
+  install -Dm644 "$srcdir/nymarea-trusted" \
+    "$pkgdir/usr/share/pacman/keyrings/nymarea-trusted"
+  install -Dm644 "$srcdir/nymarea-revoked" \
+    "$pkgdir/usr/share/pacman/keyrings/nymarea-revoked"
+}
