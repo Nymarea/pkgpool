@@ -91,10 +91,10 @@ jobs:
           GITHUB_SHA: ${{ github.sha }}
           GITHUB_RUN_ID: ${{ github.run_id }}
           GITHUB_RUN_ATTEMPT: ${{ github.run_attempt }}
-          GITHUB_OUTPUT: ${{ github.output }}
         run: bash scripts/select-package-bases.sh
 
       - name: Restore optional Build Cache
+        if: steps.selection.outputs.package_bases != ''
         env:
           PKGPOOL_CACHE_IMAGE: ghcr.io/nymarea/pkgpool-build-cache
           PKGPOOL_CACHE_TAG: main

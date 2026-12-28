@@ -68,7 +68,10 @@ jobs:
 
       - name: Test writable State restoration for Ahriman
         run: bash scripts/state/test-state-permissions.sh
-\n      - name: Test package selection and source watermark\n        run: bash scripts/test-package-selection.sh\n
+
+      - name: Test package selection and source watermark
+        run: bash scripts/test-package-selection.sh
+
       - name: Test package archive signing
         run: bash scripts/state/test-package-signing.sh
 
