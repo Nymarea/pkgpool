@@ -37,6 +37,7 @@ jobs:
       package_bases: ${{ steps.selection.outputs.package_bases }}
       candidate_tag: ${{ steps.selection.outputs.candidate_tag }}
       cache_candidate_tag: ${{ steps.cache.outputs.cache_candidate_tag }}
+      source_commit: ${{ steps.selection.outputs.source_commit }}
 
     steps:
       - name: Check out source
@@ -81,6 +82,18 @@ jobs:
           PKGPOOL_ARCHITECTURE: x86_64
         run: bash scripts/state/verify.sh
 
+      - name: Select package bases
+        id: selection
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REQUESTED_BASES: ${{ inputs.package_bases }}
+          PKGPOOL_STATE_MANIFEST: ${{ runner.temp }}/state-manifest.json
+          GITHUB_SHA: ${{ github.sha }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+          GITHUB_RUN_ATTEMPT: ${{ github.run_attempt }}
+          GITHUB_OUTPUT: ${{ github.output }}
+        run: bash scripts/select-package-bases.sh
+
       - name: Restore optional Build Cache
         env:
           PKGPOOL_CACHE_IMAGE: ghcr.io/nymarea/pkgpool-build-cache
@@ -93,55 +106,6 @@ jobs:
           PKGPOOL_REPOSITORY: nymarea-stable
           PKGPOOL_ARCHITECTURE: x86_64
         run: bash scripts/state/pull-cache.sh
-
-      - name: Select package bases
-        id: selection
-        env:
-          EVENT_NAME: ${{ github.event_name }}
-          REQUESTED_BASES: ${{ inputs.package_bases }}
-          PKGPOOL_STATE_MANIFEST: ${{ runner.temp }}/state-manifest.json
-        shell: bash
-        run: |
-          set -Eeuo pipefail
-          candidate_tag="candidate-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
-          printf 'candidate_tag=%s\n' "$candidate_tag" >> "$GITHUB_OUTPUT"
-
-          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
-            [[ -n "$REQUESTED_BASES" ]] || {
-              echo "No package bases were specified." >&2
-              exit 1
-            }
-            printf 'package_bases=%s\n' "$REQUESTED_BASES" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-
-          last_commit="$(jq -r '.source_commit // empty' "$PKGPOOL_STATE_MANIFEST")"
-          if [[ ! "$last_commit" =~ ^[0-9a-f]{40}$ ]] || ! git cat-file -e "${last_commit}^{commit}" 2>/dev/null; then
-            printf 'package_bases=all\n' >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-
-          declare -A selected=()
-          while IFS=$'\t' read -r status path; do
-            [[ -n "$status" && -n "$path" ]] || continue
-            [[ "$path" == packages/* ]] || continue
-            relative="${path#packages/}"
-            package_base="${relative%%/*}"
-            if [[ "$status" == D* && ! -f "packages/$package_base/PKGBUILD" ]]; then
-              echo "Package PKGBUILD deletion requires the explicit retirement procedure: $path" >&2
-              exit 1
-            fi
-            if [[ -f "packages/$package_base/PKGBUILD" ]]; then
-              selected["$package_base"]=1
-            fi
-          done < <(git diff --name-status --no-renames "$last_commit" "$GITHUB_SHA" -- packages/)
-
-          if (("${#selected[@]}" == 0)); then
-            printf 'package_bases=\n' >> "$GITHUB_OUTPUT"
-          else
-            package_list="$(printf '%s\n' "${!selected[@]}" | sort | paste -sd ' ' -)"
-            printf 'package_bases=%s\n' "$package_list" >> "$GITHUB_OUTPUT"
-          fi
 
       # Docker credentials must not remain available while PKGBUILD code runs.
       - name: Log out of GHCR before package execution
@@ -173,6 +137,7 @@ jobs:
       - name: Push optional Build Cache candidate
         id: cache
         if: steps.selection.outputs.package_bases != ''
+        continue-on-error: true
         env:
           PKGPOOL_CACHE_IMAGE: ghcr.io/nymarea/pkgpool-build-cache
           PKGPOOL_CACHE_TAG: candidate-${{ github.run_id }}-${{ github.run_attempt }}
@@ -191,7 +156,7 @@ jobs:
           PKGPOOL_STATE_TAG: candidate-${{ github.run_id }}-${{ github.run_attempt }}
           PKGPOOL_STATE_STAGE: candidate
           PKGPOOL_STATE_DIR: ${{ runner.temp }}/ahriman-state
-          PKGPOOL_SOURCE_COMMIT: ${{ github.sha }}
+          PKGPOOL_SOURCE_COMMIT: ${{ steps.selection.outputs.source_commit }}
           PKGPOOL_AHRIMAN_VERSION: "2.24.0"
           PKGPOOL_AHRIMAN_IMAGE_DIGEST: "sha256:2a0f935c3e4638097e63d19a156b2b19456f4fe1f21f6303648272f3fc38b7ba"
           PKGPOOL_REPOSITORY: nymarea-stable
@@ -246,6 +211,9 @@ jobs:
           PKGPOOL_ARCHITECTURE: x86_64
           PKGPOOL_AHRIMAN_IMAGE_DIGEST: "sha256:2a0f935c3e4638097e63d19a156b2b19456f4fe1f21f6303648272f3fc38b7ba"
           PKGPOOL_EXPECTED_STAGE: candidate
+          PKGPOOL_EXPECTED_SOURCE_COMMIT: ${{ needs.build-candidate.outputs.source_commit }}
+          PKGPOOL_EXPECTED_WORKFLOW_RUN_ID: ${{ github.run_id }}
+          PKGPOOL_EXPECTED_WORKFLOW_RUN_ATTEMPT: ${{ github.run_attempt }}
         run: bash scripts/state/verify.sh
 
       - name: Publish signed repository
@@ -275,7 +243,7 @@ jobs:
           PKGPOOL_STATE_TAG: snapshot-${{ github.run_id }}-${{ github.run_attempt }}
           PKGPOOL_STATE_STAGE: published
           PKGPOOL_STATE_DIR: ${{ runner.temp }}/ahriman-state
-          PKGPOOL_SOURCE_COMMIT: ${{ github.sha }}
+          PKGPOOL_SOURCE_COMMIT: ${{ needs.build-candidate.outputs.source_commit }}
           PKGPOOL_AHRIMAN_VERSION: "2.24.0"
           PKGPOOL_AHRIMAN_IMAGE_DIGEST: "sha256:2a0f935c3e4638097e63d19a156b2b19456f4fe1f21f6303648272f3fc38b7ba"
           PKGPOOL_REPOSITORY: nymarea-stable
