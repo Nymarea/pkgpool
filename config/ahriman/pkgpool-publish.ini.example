@@ -16,6 +16,3 @@ username = Nymarea
 password = $PKGPOOL_GITHUB_TOKEN
 use_full_release_name = yes
 
-[sign]
-target = repository
-key = $PKGPOOL_GPG_KEY

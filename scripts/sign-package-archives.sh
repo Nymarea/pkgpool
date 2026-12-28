@@ -15,6 +15,16 @@ readonly STATE_ROOT="${PKGPOOL_STATE_ROOT:-/var/lib/ahriman}"
 readonly REPOSITORY_DIR="$STATE_ROOT/repository/$PKGPOOL_REPOSITORY/$PKGPOOL_ARCHITECTURE"
 [[ -d "$REPOSITORY_DIR" ]] || die "repository directory is missing: $REPOSITORY_DIR"
 
+# Ahriman's repository database may be exposed as repo.db (the canonical
+# pacman path) and backed by repo.db.tar.*. Sign the canonical repo.db path so
+# pacman can discover repo.db.sig next to it.
+database="$REPOSITORY_DIR/$PKGPOOL_REPOSITORY.db"
+[[ -s "$database" ]] || die "repository database is missing: $database"
+printf 'Signing repository database %s\n' "$(basename -- "$database")"
+gpg --batch --yes --local-user "$PKGPOOL_GPG_KEY" \
+  --detach-sign --output "$database.sig" "$database"
+gpg --batch --verify "$database.sig" "$database"
+
 mapfile -d '' -t packages < <(
   find "$REPOSITORY_DIR" -maxdepth 1 \
     \( -type f -o -type l \) \

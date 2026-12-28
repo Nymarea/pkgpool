@@ -29,6 +29,8 @@ fingerprint="$(GNUPGHOME="$gnupg_home" gpg --batch --with-colons --list-keys |
 
 package="$archive_dir/nymarea-keyring-2026.12.28-1-any.pkg.tar.zst"
 printf 'synthetic package archive for signature test\n' > "$package"
+mkdir -p "$state_root/repository/nymarea-stable/x86_64"
+printf 'synthetic repository database\n' > "$state_root/repository/nymarea-stable/x86_64/nymarea-stable.db"
 package_name="$(basename -- "$package")"
 ln -s "../../../archive/packages/$package_name" "$repository_dir/$package_name"
 
@@ -38,6 +40,11 @@ PKGPOOL_ARCHITECTURE=x86_64 \
 PKGPOOL_GPG_KEY="$fingerprint" \
 PKGPOOL_STATE_ROOT="$state_root" \
   bash "$ROOT_DIR/scripts/sign-package-archives.sh"
+
+database_signature="$repository_dir/nymarea-stable.db.sig"
+[[ -s "$database_signature" ]] || die "repository database signature was not created"
+GNUPGHOME="$gnupg_home" gpg --batch --verify "$database_signature" "$repository_dir/nymarea-stable.db" >/dev/null 2>&1 \
+  || die "repository database signature verification failed"
 
 signature="$repository_dir/$(basename -- "$package").sig"
 [[ -s "$signature" ]] || die "package signature was not created"
