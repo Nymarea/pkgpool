@@ -39,8 +39,8 @@ if [[ ! "$available_kib" =~ ^[0-9]+$ ]] || (( available_kib < cache_kib + reserv
   exit 0
 fi
 
-# The Build job receives no GPG private key. GHCR credentials are logged out
-# before PKGBUILD execution and are not passed into the Ahriman container.
+# This runs in the trusted publisher after the package-execution job has
+# completed; it never executes PKGBUILDs or receives the signing private key.
 metadata_dir="$(mktemp -d "${RUNNER_TEMP:-/tmp}/pkgpool-cache-meta.XXXXXX")"
 tagged_image="$PKGPOOL_CACHE_IMAGE:$PKGPOOL_CACHE_TAG"
 cleanup() {
