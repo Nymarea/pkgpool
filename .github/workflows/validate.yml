@@ -66,6 +66,9 @@ jobs:
       - name: Test Ahriman State access from the build runner identity
         run: bash scripts/state/test-build-state-access.sh
 
+      - name: Test writable State restoration for Ahriman
+        run: bash scripts/state/test-state-permissions.sh
+
       - name: Build and inspect the keyring package
         run: bash scripts/test-keyring-package.sh
 
