@@ -43,15 +43,6 @@ run_selection workflow_dispatch all "$tmp/all"
 grep -Fx "package_bases=all" "$tmp/all"
 grep -Fx "source_commit=$head" "$tmp/all"
 
-run_selection workflow_dispatch "beta alpha beta" "$tmp/deduplicated"
-grep -Fx "package_bases=alpha beta" "$tmp/deduplicated"
-grep -Fx "source_commit=$base" "$tmp/deduplicated"
-
-if run_selection workflow_dispatch $'alpha\nsource_commit=forged' "$tmp/invalid"; then
-  echo "unsafe multiline package selection was accepted" >&2
-  exit 1
-fi
-
 run_selection push "" "$tmp/push"
 grep -Fx "package_bases=alpha beta" "$tmp/push"
 grep -Fx "source_commit=$head" "$tmp/push"

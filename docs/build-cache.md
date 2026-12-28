@@ -30,13 +30,13 @@ The chroot is a complete root filesystem and contains mixed ownership. Its numer
 2. Select package bases that need building.
 3. If the selection is empty, stop without downloading Cache.
 4. Attempt to restore the optional Cache `:main` only when at least one package base will be built.
-5. Validate its manifest against the pinned Ahriman version/image digest, repository, and architecture.
-6. If the State is the old schema-1 monolithic image and no compatible split Cache is available, preserve the legacy `chroot/`, `cache/`, and `pacman/` directories for this migration build.
-7. If a valid split Cache exists, replace any duplicate legacy cache paths with it.
-8. For schema-2 State, a missing or invalid Cache is discarded and recreated empty.
-9. Reuse the restored chroot for all selected package bases in the current workflow run.
-10. Never clean the chroot between packages.
-11. Publish a new Cache candidate after package processing; promote it only after successful Repository State publication.
+3. Validate its manifest against the pinned Ahriman version/image digest, repository, and architecture.
+4. If the State is the old schema-1 monolithic image and no compatible split Cache is available, preserve the legacy `chroot/`, `cache/`, and `pacman/` directories for this migration build.
+5. If a valid split Cache exists, replace any duplicate legacy cache paths with it.
+6. For schema-2 State, a missing or invalid Cache is discarded and recreated empty.
+7. Reuse the restored chroot for all selected package bases in the current workflow run.
+8. Never clean the chroot between packages.
+9. Publish a new Cache candidate after package processing; promote it only after successful Repository State publication.
 
 Cache pull, validation, build, and push failures are treated as cache misses or skipped optimizations. They must not corrupt State or block a valid repository publication.
 
