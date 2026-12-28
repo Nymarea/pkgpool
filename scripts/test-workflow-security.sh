@@ -57,7 +57,7 @@ require("if: github.ref == 'refs/heads/main'" in publisher and
         "name: pkgpool-publish" in publisher,
         "Release publishing must be main-only and use pkgpool-publish")
 require("PKGPOOL_RELEASE_SIGNING_KEY" in publisher and
-        "PKGPOOL_GPG_PRIVATE_KEY }}" not in publisher,
+        "${{ secrets.PKGPOOL_GPG_PRIVATE_KEY }}" not in publisher,
         "Release signing must use the protected environment secret")
 require("if: github.ref == 'refs/heads/main'" in initializer and
         "name: pkgpool-state" in initializer,
