@@ -38,8 +38,27 @@ docker cp -a "$container_id:/var/lib/ahriman/." "$PKGPOOL_STATE_DIR/"
 # The bind-mount root and SQLite database must be writable by Ahriman
 # (UID/GID 643). OCI layers preserve ownership, but the database mode may be
 # read-only; normalize only the mutable database and its parent, never archives.
-sudo chown 643:643 "$PKGPOOL_STATE_DIR" "$PKGPOOL_STATE_DIR/ahriman.db"
-sudo chmod u+rwx "$PKGPOOL_STATE_DIR"
+repository_dir="$PKGPOOL_STATE_DIR/repository"
+repository_name_dir="$repository_dir/$PKGPOOL_REPOSITORY"
+repository_arch_dir="$repository_name_dir/$PKGPOOL_ARCHITECTURE"
+archive_dir="$PKGPOOL_STATE_DIR/archive"
+archive_packages_dir="$archive_dir/packages"
+archive_repos_dir="$archive_dir/repos"
+
+for required_dir in "$repository_dir" "$repository_name_dir" "$repository_arch_dir" "$archive_dir" "$archive_packages_dir" "$archive_repos_dir"; do
+  [[ -d "$required_dir" ]] || die "State image is missing required writable directory: $required_dir"
+done
+
+# Ahriman signs repository databases and package links as UID 643. Restore
+# ownership/write access only on mutable directory roots, not recursively on
+# potentially large package archives.
+sudo chown 643:643 \
+  "$PKGPOOL_STATE_DIR" "$PKGPOOL_STATE_DIR/ahriman.db" \
+  "$repository_dir" "$repository_name_dir" "$repository_arch_dir" \
+  "$archive_dir" "$archive_packages_dir" "$archive_repos_dir"
+sudo chmod u+rwx \
+  "$PKGPOOL_STATE_DIR" "$repository_dir" "$repository_name_dir" "$repository_arch_dir" \
+  "$archive_dir" "$archive_packages_dir" "$archive_repos_dir"
 sudo chmod u+rw "$PKGPOOL_STATE_DIR/ahriman.db"
 docker cp -a "$container_id:/metadata/manifest.json" "$PKGPOOL_STATE_MANIFEST"
 [[ -s "$PKGPOOL_STATE_MANIFEST" ]] || die "state image has no manifest"
