@@ -20,11 +20,13 @@ source "$ROOT_DIR/scripts/lib/pkgpool-config.sh"
 [[ "$(GITHUB_REPOSITORY=workflow/repo pkgpool_github_repository)" == "workflow/repo" ]]
 [[ "$(PKGPOOL_GITHUB_REPOSITORY=override/repo GITHUB_REPOSITORY=workflow/repo pkgpool_github_repository)" == "override/repo" ]]
 
-printf 'Shared runtime configuration regression checks passed.\n'
-
 # Host-side entrypoints must consume shared defaults rather than duplicating them.
 for script in \
+  scripts/install-repository.sh \
   scripts/build-repository.sh \
+  scripts/publish-repository.sh \
+  scripts/restore-or-initialize-state.sh \
+  scripts/setup-ahriman.sh \
   scripts/state/pull.sh \
   scripts/state/publish.sh \
   scripts/state/verify.sh \
@@ -33,7 +35,9 @@ for script in \
   scripts/state/promote-cache.sh \
   scripts/verify-release.sh; do
   grep -Fq 'source "$ROOT_DIR/scripts/lib/pkgpool-config.sh"' "$ROOT_DIR/$script" || {
-    printf 'error: %s does not source the shared configuration library\\n' "$script" >&2
+    printf 'error: %s does not source the shared configuration library\n' "$script" >&2
     exit 1
   }
 done
+
+printf 'Shared runtime configuration regression checks passed.\n'
