@@ -154,6 +154,8 @@ jobs:
   stage-candidate:
     name: Stage candidate State without executing package code
     needs: build-candidate
+    outputs:
+      cache_candidate_tag: ${{ steps.cache.outputs.cache_candidate_tag }}
     if: github.ref == 'refs/heads/main' && needs.build-candidate.outputs.package_bases != ''
     runs-on: ubuntu-24.04
     timeout-minutes: 45
@@ -203,6 +205,21 @@ jobs:
           PKGPOOL_ARCHITECTURE: x86_64
           PKGPOOL_UPDATE_MAIN: "false"
         run: bash scripts/state/publish.sh
+
+      - name: Publish optional Build Cache candidate
+        id: cache
+        timeout-minutes: 15
+        continue-on-error: true
+        env:
+          PKGPOOL_CACHE_IMAGE: ghcr.io/nymarea/pkgpool-build-cache
+          PKGPOOL_CACHE_TAG: candidate-${{ github.run_id }}-${{ github.run_attempt }}
+          PKGPOOL_STATE_DIR: ${{ runner.temp }}/ahriman-state
+          PKGPOOL_SOURCE_COMMIT: ${{ needs.build-candidate.outputs.source_commit }}
+          PKGPOOL_AHRIMAN_VERSION: "2.24.0"
+          PKGPOOL_AHRIMAN_IMAGE_DIGEST: "sha256:2a0f935c3e4638097e63d19a156b2b19456f4fe1f21f6303648272f3fc38b7ba"
+          PKGPOOL_REPOSITORY: nymarea-stable
+          PKGPOOL_ARCHITECTURE: x86_64
+        run: bash scripts/state/publish-cache.sh
 
   publish:
     name: Sign and publish repository
@@ -287,4 +304,18 @@ jobs:
           PKGPOOL_ARCHITECTURE: x86_64
           PKGPOOL_UPDATE_MAIN: "true"
         run: bash scripts/state/publish.sh
+
+      - name: Promote Build Cache after State succeeds
+        if: needs.stage-candidate.outputs.cache_candidate_tag != ''
+        timeout-minutes: 10
+        continue-on-error: true
+        env:
+          PKGPOOL_CACHE_IMAGE: ghcr.io/nymarea/pkgpool-build-cache
+          PKGPOOL_CACHE_CANDIDATE_TAG: ${{ needs.stage-candidate.outputs.cache_candidate_tag }}
+          PKGPOOL_CACHE_SNAPSHOT_TAG: snapshot-${{ github.run_id }}-${{ github.run_attempt }}
+          PKGPOOL_AHRIMAN_VERSION: "2.24.0"
+          PKGPOOL_AHRIMAN_IMAGE_DIGEST: "sha256:2a0f935c3e4638097e63d19a156b2b19456f4fe1f21f6303648272f3fc38b7ba"
+          PKGPOOL_REPOSITORY: nymarea-stable
+          PKGPOOL_ARCHITECTURE: x86_64
+        run: bash scripts/state/promote-cache.sh
 
