@@ -28,7 +28,7 @@ while IFS= read -r -d '' asset; do
       sudo test -s "$asset.sig" || die "package signature is missing: $asset.sig"
       ;;
   esac
-done < <(sudo find "$repository_dir" -maxdepth 1 \\( -type f -o -type l \\) -print0)
+done < <(sudo find "$repository_dir" -maxdepth 1 \( -type f -o -type l \) -print0)
 
 export GH_TOKEN="$PKGPOOL_GITHUB_TOKEN"
 release_json="$(gh api "repos/Nymarea/pkgpool/releases/tags/$PKGPOOL_RELEASE_TAG")"

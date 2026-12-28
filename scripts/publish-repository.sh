@@ -47,6 +47,13 @@ key_listing="$(docker run --rm --init --user 643:643 \
   "$IMAGE" --batch --with-colons --list-secret-keys "$PKGPOOL_GPG_KEY")"
 awk -F: -v expected="$PKGPOOL_GPG_KEY" '$1 == "fpr" && $10 == expected { found = 1 } END { exit !found }' <<<"$key_listing" || die "the imported GPG secret key fingerprint does not match PKGPOOL_GPG_KEY"
 
+# Ahriman expects its signing key to be ultimately trusted in its GnuPG home.
+printf '%s:6:\\n' "$PKGPOOL_GPG_KEY" | docker run --rm --init -i --user 643:643 \\
+  --entrypoint gpg \\
+  --env GNUPGHOME=/run/ahriman/gnupg \\
+  --mount "type=bind,src=$GNUPGHOME_DIR,dst=/run/ahriman/gnupg" \\
+  "$IMAGE" --batch --import-ownertrust
+
 docker run --rm --init \
   --entrypoint ahriman \
   --env "AHRIMAN_REPOSITORY=$REPOSITORY" \
