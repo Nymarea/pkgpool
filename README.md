@@ -1,100 +1,106 @@
 # pkgpool
 
-**pkgpool** is Nymarea's source, build, and publication system for pacman-compatible package repositories. Package sources live in one Git tree. Ahriman manages package builds and repository metadata; GitHub Actions provides disposable build workers; GHCR stores authoritative Repository State and optional Build Cache; GitHub Releases distributes the pacman repository.
+**pkgpool** is Nymarea's automated source, build, signing, and publication system for pacman-compatible repositories. It uses [Ahriman](https://github.com/archlinux/ahriman), GitHub Actions, and GitHub Container Registry (GHCR) to build packages and publish signed repository assets through GitHub Releases.
 
-## Initial scope
+> **Current target:** `nymarea-stable` · `x86_64` · Ahriman 2.24.0
 
-| Dimension | Enabled now | Reserved |
-| --- | --- | --- |
-| Channel | `stable` | `testing` |
-| Architecture | `x86_64` | `aarch64` |
+## What it provides
 
-The Ahriman repository is `nymarea-stable`. Its GitHub Release tag is `nymarea-stable-x86_64`. The GitHub repository remains `Nymarea/pkgpool`.
+- One Git source tree for PKGBUILDs and package-base files.
+- Disposable GitHub-hosted runners; no personal VM or self-hosted runner.
+- Authoritative Ahriman Repository State in a private GHCR image.
+- A separate, optional GHCR Build Cache that can be discarded and rebuilt.
+- A credential-separated build and publish pipeline.
+- OpenPGP signatures for package archives and the pacman repository database.
+- A pacman keyring package, `nymarea-keyring`, for distributing public trust material.
+- GitHub Releases as the pacman repository endpoint.
 
-There are intentionally **no product PKGBUILDs** in the initial source tree.
+The initial source tree intentionally contains no product packages; `nymarea-keyring` is the repository bootstrap package.
 
-## Layout
+## Repository layout
 
 ```text
 .github/workflows/       Validation, initialization, build and publication
 config/ahriman/          Build-only and publish-time Ahriman profiles
-oci/pkgpool-state/       Authoritative Repository State image
-oci/pkgpool-build-cache/ Optional devtools/source/pacman Cache image
+oci/                     Repository State image definition and Cache notes
 packages/                One directory per PKGBUILD package base
-scripts/                 Build, signing, restore, snapshot, cache and validation
-docs/                    Architecture, operations, state, cache and package guides
+scripts/                 Build, signing, State, Cache and validation helpers
+docs/                    Architecture, operations, client and fork guides
 ```
 
-Package sources are not duplicated by channel or architecture. Split packages stay together in their package-base directory.
+Package sources are not duplicated by channel or architecture. Split outputs stay together in their package-base directory. See [package maintenance](docs/package-maintenance.md).
 
-## Data lifecycle
+## Build and publication model
 
-pkgpool separates three lifecycles:
+1. Pull requests run validation without signing secrets or publication permissions.
+2. A trusted push to `main` restores Repository State and attempts to restore the optional Cache.
+3. PKGBUILDs execute in the isolated build job, after GHCR credentials have been logged out.
+4. The build job publishes a candidate State; it never receives the signing key or Release write permission.
+5. A separate publish job signs the repository database and package archives, verifies signatures, and uploads the assets.
+6. Release assets are checked against the local files before the State snapshot is promoted.
 
-- **Repository State** — authoritative Ahriman database, package archive, repository metadata and generated service configuration. Stored in `ghcr.io/nymarea/pkgpool-state`.
-- **Build Cache** — devtools chroot, local PKGBUILD/VCS cache and pacman database cache. Stored separately in `ghcr.io/nymarea/pkgpool-build-cache`; it is optional and disposable.
-- **Transient data** — Ahriman's in-progress package queue and runner temporary files. Never included in either persistent image.
+Repository State is authoritative. Build Cache is optional and disposable. GitHub Actions Cache is not used as persistent storage.
 
-The Ahriman root remains `/var/lib/ahriman`. State and Cache are separated only at the OCI-image boundary; Ahriman's internal paths are unchanged. The chroot is shared by all package builds in one Ahriman repository and is reused throughout a workflow run. It is not cleaned after each package.
+## Use the published repository
 
-The first build after this change can migrate the existing schema-1 monolithic State: if no compatible split Cache exists, the legacy chroot/cache/pacman directories are preserved for that build and emitted as a separate Cache candidate.
+The repository is not ready to trust until you have independently verified the Nymarea signing-key fingerprint. Do not skip the bootstrap check.
 
-## Build and publication
+1. Download the public keyring from the reviewed source:
 
-1. Pull requests run source validation in a disposable Arch Linux container without secrets or publication permissions.
-2. A trusted push to `main` starts on a GitHub-hosted ephemeral `ubuntu-24.04` runner.
-3. The build job restores canonical Repository State and attempts to restore the optional Cache. A missing, invalid, or incompatible Cache is discarded; Repository State remains usable.
-4. Ahriman builds selected package bases with one shared devtools chroot. GHCR credentials are logged out before PKGBUILD execution.
-5. The build job publishes a unique State candidate and, when it fits the safety limits, an optional Cache candidate. It receives no GPG private key and no GitHub Release write permission.
-6. A separate publish job restores the State candidate, signs and uploads the repository, and verifies the Release assets.
-7. Only after successful publication is an immutable State snapshot created and promoted to `:main`. Cache promotion is best-effort and happens afterward.
+   ```sh
+   curl -fLO https://raw.githubusercontent.com/Nymarea/pkgpool/main/packages/nymarea-keyring/nymarea.gpg
+   ```
 
-No personal VM, self-hosted runner, or GitHub Actions Cache is required. GHCR is the durable state store; workflow artifacts and Actions Cache are not used as persistent storage.
+2. Import it, inspect the full fingerprint, compare it with the independently published fingerprint, and only then locally trust it:
 
-## pacman client configuration
+   ```sh
+   sudo pacman-key --add nymarea.gpg
+   sudo pacman-key --finger 4A27CE5E2C48FEDD643E7C3F5700D60C23B28F76
+   sudo pacman-key --lsign-key 4A27CE5E2C48FEDD643E7C3F5700D60C23B28F76
+   ```
 
-After the first successful publication and trusted public-key distribution, add this to `/etc/pacman.conf`:
+3. Add the repository to `/etc/pacman.conf`:
 
-```ini
-[nymarea-stable]
-SigLevel = PackageRequired DatabaseRequired TrustedOnly
-Server = https://github.com/Nymarea/pkgpool/releases/download/$repo-$arch
-```
+   ```ini
+   [nymarea-stable]
+   SigLevel = PackageRequired DatabaseRequired TrustedOnly
+   Server = https://github.com/Nymarea/pkgpool/releases/download/$repo-$arch
+   ```
 
-See [repository usage](docs/repository-usage.md) before enabling it.
+4. Synchronize, update the system, and install the keyring package:
 
-## First-time setup
+   ```sh
+   sudo pacman -Syu nymarea-keyring
+   ```
 
-1. Configure the repository variable `PKGPOOL_GPG_KEY` with the full fingerprint of the dedicated signing key.
-2. Configure the repository secret `PKGPOOL_GPG_PRIVATE_KEY` with the unencrypted ASCII-armored private key before the first publication. Ahriman 2.24.0 does not support passphrase-protected signing keys.
-3. Merge the first reviewed package change to `main`. If no State image or Stable Release exists yet, the build workflow safely initializes the empty Ahriman State, builds the package, signs the repository, and publishes the first Release in the same run.
-4. Verify that `pkgpool-state` and `pkgpool-build-cache` are private and grant this repository's Actions workflow read/write access. The State package is created during initialization; the optional Cache package is created after a successful build.
-5. Verify the Release assets and database signature from a clean Arch Linux installation before relying on the repository.
+5. Install packages normally:
 
-You may also run **Actions → Initialize Ahriman state** manually to pre-create the empty State before the first package change. Automatic initialization is fail-closed: it refuses to recreate State if the public Stable Release already exists.
+   ```sh
+   sudo pacman -S <package-name>
+   ```
 
-Do not rerun initialization to repair a failed build. Restore a known-good State snapshot or investigate the existing State first.
+The keyring package keeps public keys and trust/revocation metadata up to date. The first trust decision must happen out of band: a package cannot bootstrap trust in the key that signs itself.
 
-## Contributing
+See [repository usage](docs/repository-usage.md) and [key management](docs/key-management.md) for the full procedure and troubleshooting.
 
-1. Read [package maintenance](docs/package-maintenance.md).
-2. Add or update a package under `packages/`.
-3. Run `bash scripts/validate-packages.sh` in an Arch Linux environment.
-4. Open a pull request. Validation runs without secrets or publication access.
-5. Merge trusted changes to `main`; the build and publish workflow handles Stable x86_64.
+## Run your own copy / fork
 
-Package deletion is deliberately not automatic. See [CONTRIBUTING.md](CONTRIBUTING.md).
+You can fork pkgpool and operate an independent pacman repository. A fork needs its own signing key, GHCR State and Cache packages, GitHub Release endpoint, and pacman repository identity. Never reuse Nymarea's private key or publish under Nymarea's repository names.
+
+Start with **[Forking and deploying pkgpool](docs/forking.md)**. It lists the repository-specific values and GitHub settings that must be changed before enabling the workflows.
 
 ## Documentation
 
-- [Architecture](docs/architecture.md)
+- [Architecture and data lifecycle](docs/architecture.md)
+- [Forking and deploying your own repository](docs/forking.md)
+- [GitHub Actions setup and recovery](docs/github-actions.md)
+- [Signing keys and keyring maintenance](docs/key-management.md)
+- [Adding and maintaining packages](docs/package-maintenance.md)
+- [Installing and using the pacman repository](docs/repository-usage.md)
 - [Ahriman Repository State](docs/ahriman-state.md)
-- [Build Cache](docs/build-cache.md)
-- [GitHub Actions operations and setup](docs/github-actions.md)
-- [Signing keys and pacman keyring](docs/key-management.md)
-- [Package maintenance](docs/package-maintenance.md)
-- [Repository usage](docs/repository-usage.md)
+- [Optional Build Cache](docs/build-cache.md)
+- [Contributing to pkgpool](CONTRIBUTING.md)
 
 ## License
 
-The original project files are licensed under **GNU General Public License version 3 only (GPL-3.0-only)**; see [LICENSE](LICENSE). This does not relicense upstream software packaged here. Each package retains its own upstream license as declared in its PKGBUILD.
+Original pkgpool project files are licensed under **GNU General Public License v3 only (GPL-3.0-only)**; see [LICENSE](LICENSE). This does not relicense upstream software packaged here. Each package retains its own upstream license as declared in its PKGBUILD.

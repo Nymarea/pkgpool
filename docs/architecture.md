@@ -2,7 +2,7 @@
 
 ## Purpose and invariants
 
-pkgpool is the source-of-truth Git repository and automation entry point for Nymarea's pacman-compatible binary repositories. Ahriman 2.24.0 manages package builds, repository databases, signing, and GitHub Releases publication.
+pkgpool is the source-of-truth Git repository and automation entry point for Nymarea's pacman-compatible binary repositories. Ahriman 2.24.0 manages package builds, repository databases, and the GitHub Release upload trigger. pkgpool performs detached signing and signature verification explicitly before invoking that upload trigger.
 
 The architecture separates package sources, authoritative Repository State, disposable Build Cache, and ephemeral compute.
 
@@ -204,8 +204,8 @@ Trusted push to main / workflow_dispatch
       Publish job on a fresh ubuntu-24.04 runner
       ├─ Restore and verify State candidate
       ├─ Import temporary GPG key
-      ├─ Run repo-sign for package + database signatures
-      ├─ Verify signatures locally
+      ├─ Sign canonical database and every package archive
+      ├─ Verify every detached signature locally
       ├─ Run UploadTrigger
       ├─ Verify Release assets
       ├─ Push immutable State snapshot
@@ -213,7 +213,7 @@ Trusted push to main / workflow_dispatch
       └─ Best-effort Cache snapshot and :main promotion
 ```
 
-The build profile omits signing and UploadTrigger. The publish profile enables package and repository-database signing and GitHub UploadTrigger. The publish job runs `repo-sign` (with both `package` and `repository` signing targets) followed by `repo-triggers ahriman.core.upload.UploadTrigger`; it deliberately does not run `repo-update`, because `repo-update` can check for updates and start package builds.
+The build profile omits signing and UploadTrigger. The publish profile configures the GitHub UploadTrigger only. The publish job deliberately does **not** call `repo-sign`: in this Ahriman configuration that command can execute configured build triggers, including UploadTrigger, before pkgpool has verified all signatures. Instead, `scripts/sign-package-archives.sh` signs the canonical `nymarea-stable.db` path and every package archive, `scripts/verify-repository-signatures.sh` verifies the database and package signatures, and only then does the job invoke `repo-triggers ahriman.core.upload.UploadTrigger` exactly once. It also avoids `repo-update`, which can initiate package builds.
 
 ## Promotion, consistency, and recovery
 
@@ -222,7 +222,7 @@ A workflow-level concurrency group serializes State writers. Package diffs are d
 GitHub Releases and GHCR tag promotion are not one atomic transaction. The workflow therefore:
 
 1. creates a unique candidate;
-2. signs, uploads, and verifies the Release;
+2. signs the canonical database and all package archives, uploads the assets, and verifies both asset names and SHA-256 contents against the local candidate;
 3. pushes an immutable post-publication State snapshot;
 4. advances State `:main`;
 5. promotes Cache only after State promotion.
@@ -254,6 +254,6 @@ The bootstrap does not enable Testing publication/promotion, aarch64 builds, `an
 
 ## Upstream references
 
-- [Ahriman documentation](https://ahriman.readthedocs.io/en/stable/) — filesystem layout and trigger configuration; [Ahriman 2.24.0 command reference](https://ahriman.readthedocs.io/en/stable/command-line.html) documents `repo-sign`, `repo-triggers`, and `repo-update`. The publish job uses the first two and deliberately avoids the build-capable `repo-update`. The runtime is pinned to Ahriman 2.24.0 by image digest.
+- [Ahriman documentation](https://ahriman.readthedocs.io/en/stable/) — filesystem layout and trigger configuration; [Ahriman 2.24.0 command reference](https://ahriman.readthedocs.io/en/stable/command-line.html) documents `repo-sign`, `repo-triggers`, and `repo-update`. The publish job uses `repo-triggers` only after explicit signing and verification; it deliberately avoids both `repo-sign` (which can trigger upload before verification in this configuration) and the build-capable `repo-update`. The runtime is pinned to Ahriman 2.24.0 by image digest.
 - [Docker `image import`](https://docs.docker.com/reference/cli/docker/image/import/) — accepts a filesystem tar stream on standard input and documents the need to preserve ownership when creating the archive.
 - [Docker `container export`](https://docs.docker.com/reference/cli/docker/container/export/) — exports a container filesystem as a tar archive for selective restoration.
