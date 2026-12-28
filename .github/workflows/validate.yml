@@ -60,6 +60,9 @@ jobs:
       - name: Validate GitHub Actions workflows
         run: actionlint -color
 
+      - name: Test modular Ahriman profile trigger isolation
+        run: bash scripts/test-ahriman-profiles.sh
+
       - name: Validate package sources and public keyring
         run: bash scripts/validate-packages.sh
 
