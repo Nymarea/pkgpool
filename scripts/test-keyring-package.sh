@@ -16,6 +16,7 @@ for command_name in makepkg runuser namcap bsdtar; do
 done
 
 tmp_root="$(mktemp -d)"
+chmod 755 "$tmp_root"
 cleanup() {
   rm -rf -- "$tmp_root"
 }
