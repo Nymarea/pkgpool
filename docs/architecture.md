@@ -27,7 +27,7 @@ The architecture separates package sources, authoritative Repository State, disp
 | State image | `ghcr.io/nymarea/pkgpool-state` |
 | Cache image | `ghcr.io/nymarea/pkgpool-build-cache` |
 | Runner | Ephemeral GitHub-hosted `ubuntu-24.04` |
-| Signing | Repository database signature |
+| Signing | Package archives and repository database signatures |
 | Package sources | Empty at bootstrap |
 
 The Ahriman image is pinned by digest. Upgrade it deliberately after reviewing release notes and testing State/Cache compatibility.
@@ -204,14 +204,16 @@ Trusted push to main / workflow_dispatch
       Publish job on a fresh ubuntu-24.04 runner
       ├─ Restore and verify State candidate
       ├─ Import temporary GPG key
-      ├─ Run repo-update with signing and UploadTrigger
+      ├─ Run repo-sign for package + database signatures
+      ├─ Verify signatures locally
+      ├─ Run UploadTrigger
       ├─ Verify Release assets
       ├─ Push immutable State snapshot
       ├─ Advance State :main
       └─ Best-effort Cache snapshot and :main promotion
 ```
 
-The build profile omits signing and UploadTrigger. The publish profile enables repository signing and GitHub UploadTrigger. The publish job runs `repo-sign` followed by `repo-triggers ahriman.core.upload.UploadTrigger`; it deliberately does not run `repo-update`, because `repo-update` can check for updates and start package builds.
+The build profile omits signing and UploadTrigger. The publish profile enables package and repository-database signing and GitHub UploadTrigger. The publish job runs `repo-sign` (with both `package` and `repository` signing targets) followed by `repo-triggers ahriman.core.upload.UploadTrigger`; it deliberately does not run `repo-update`, because `repo-update` can check for updates and start package builds.
 
 ## Promotion, consistency, and recovery
 

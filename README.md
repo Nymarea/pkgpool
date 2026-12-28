@@ -57,7 +57,7 @@ After the first successful publication and trusted public-key distribution, add 
 
 ```ini
 [nymarea-stable]
-SigLevel = Optional DatabaseRequired
+SigLevel = PackageRequired DatabaseRequired TrustedOnly
 Server = https://github.com/Nymarea/pkgpool/releases/download/$repo-$arch
 ```
 

@@ -18,6 +18,9 @@ on:
       - "scripts/**"
       - "config/ahriman/**"
       - "oci/**"
+      - "docs/**"
+      - "README.md"
+      - "CONTRIBUTING.md"
       - ".github/workflows/**"
   workflow_dispatch:
 

@@ -19,6 +19,17 @@ signature="$database.sig"
 [[ -s "$database" ]] || die "local repository database is missing: $database"
 [[ -s "$signature" ]] || die "local repository database signature is missing: $signature"
 
+# Require detached signatures for every package archive before State promotion.
+while IFS= read -r -d '' asset; do
+  name="$(basename -- "$asset")"
+  case "$name" in
+    *.pkg.tar.*)
+      [[ "$name" == *.sig ]] && continue
+      sudo test -s "$asset.sig" || die "package signature is missing: $asset.sig"
+      ;;
+  esac
+done < <(sudo find "$repository_dir" -maxdepth 1 \( -type f -o -type l \) -print0)
+
 export GH_TOKEN="$PKGPOOL_GITHUB_TOKEN"
 release_json="$(gh api "repos/Nymarea/pkgpool/releases/tags/$PKGPOOL_RELEASE_TAG")"
 release_id="$(jq -r '.id // empty' <<<"$release_json")"
