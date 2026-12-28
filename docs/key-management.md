@@ -32,7 +32,7 @@ The script creates a dedicated GnuPG home and exports:
 | `keyring/nymarea-revoked` | Revoked key list, initially empty | Yes |
 | `fingerprint.txt` | Full 40-character fingerprint | Public metadata |
 
-The default output directory is `~/.local/share/nymarea/pkgpool-signing`. The script refuses to overwrite an existing directory. It creates an Ed25519 signing key with a two-year expiry and does not use a passphrase because of the Ahriman limitation.
+The default output directory is `~/.local/share/pkgpool-signing`. The script refuses to overwrite an existing directory. It creates an Ed25519 signing key with a two-year expiry and does not use a passphrase because of the Ahriman limitation.
 
 Do not upload the private GnuPG home or `private-key.asc` to GitHub. Keep the full fingerprint in a separate trusted record.
 
@@ -48,8 +48,8 @@ Create the following repository settings:
 With GitHub CLI:
 
 ```sh
-gh secret set PKGPOOL_GPG_PRIVATE_KEY --repo Nymarea/pkgpool < ~/.local/share/nymarea/pkgpool-signing/private-key.asc
-gh variable set PKGPOOL_GPG_KEY --repo Nymarea/pkgpool --body "$(cat ~/.local/share/nymarea/pkgpool-signing/fingerprint.txt)"
+gh secret set PKGPOOL_GPG_PRIVATE_KEY --repo Nymarea/pkgpool < ~/.local/share/pkgpool-signing/private-key.asc
+gh variable set PKGPOOL_GPG_KEY --repo Nymarea/pkgpool --body "$(cat ~/.local/share/pkgpool-signing/fingerprint.txt)"
 ```
 
 The secret is consumed only by the Publish job. The Build job must never receive it.
