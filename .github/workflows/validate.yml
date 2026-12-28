@@ -63,6 +63,9 @@ jobs:
       - name: Test modular Ahriman profile trigger isolation
         run: bash scripts/test-ahriman-profiles.sh
 
+      - name: Test safe candidate State artifact handling
+        run: bash scripts/state/test-candidate-artifact.sh
+
       - name: Validate package sources and public keyring
         run: bash scripts/validate-packages.sh
 
