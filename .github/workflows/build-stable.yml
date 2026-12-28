@@ -45,6 +45,13 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      - name: Load shared repository configuration
+        run: |
+          set -Eeuo pipefail
+          printf 'PKGPOOL_REPOSITORY=%s\n' "$(python scripts/pkgpool-config.py repository.name)" >> "$GITHUB_ENV"
+          printf 'PKGPOOL_ARCHITECTURE=%s\n' "$(python scripts/pkgpool-config.py repository.architecture)" >> "$GITHUB_ENV"
+          printf 'PKGPOOL_RELEASE_TAG=%s\n' "$(python scripts/pkgpool-config.py repository.release_tag)" >> "$GITHUB_ENV"
+
       - name: Prepare Docker and authenticate for restore
         env:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -66,9 +73,6 @@ jobs:
           PKGPOOL_AHRIMAN_IMAGE: ghcr.io/arcan1s/ahriman@sha256:2a0f935c3e4638097e63d19a156b2b19456f4fe1f21f6303648272f3fc38b7ba
           PKGPOOL_AHRIMAN_IMAGE_DIGEST: "sha256:2a0f935c3e4638097e63d19a156b2b19456f4fe1f21f6303648272f3fc38b7ba"
           PKGPOOL_AHRIMAN_VERSION: "2.24.0"
-          PKGPOOL_REPOSITORY: nymarea-stable
-          PKGPOOL_ARCHITECTURE: x86_64
-          PKGPOOL_RELEASE_TAG: nymarea-stable-x86_64
         run: bash scripts/state/pull.sh
 
       - name: Verify restored Repository State
@@ -77,8 +81,6 @@ jobs:
           PKGPOOL_STATE_MANIFEST: ${{ runner.temp }}/state-manifest.json
           PKGPOOL_AHRIMAN_VERSION: "2.24.0"
           PKGPOOL_AHRIMAN_IMAGE_DIGEST: "sha256:2a0f935c3e4638097e63d19a156b2b19456f4fe1f21f6303648272f3fc38b7ba"
-          PKGPOOL_REPOSITORY: nymarea-stable
-          PKGPOOL_ARCHITECTURE: x86_64
         run: bash scripts/state/verify.sh
 
       - name: Select package bases
@@ -102,8 +104,6 @@ jobs:
           PKGPOOL_STATE_DIR: ${{ runner.temp }}/ahriman-state
           PKGPOOL_AHRIMAN_VERSION: "2.24.0"
           PKGPOOL_AHRIMAN_IMAGE_DIGEST: "sha256:2a0f935c3e4638097e63d19a156b2b19456f4fe1f21f6303648272f3fc38b7ba"
-          PKGPOOL_REPOSITORY: nymarea-stable
-          PKGPOOL_ARCHITECTURE: x86_64
         run: bash scripts/state/pull-cache.sh
 
       # Docker credentials must not remain available while PKGBUILD code runs.
@@ -118,8 +118,6 @@ jobs:
           PKGPOOL_STATE_DIR: ${{ runner.temp }}/ahriman-state
           PKGPOOL_CONFIG_FILE: ${{ github.workspace }}/config/ahriman/pkgpool-build.ini.example
           PKGPOOL_AHRIMAN_IMAGE: ghcr.io/arcan1s/ahriman@sha256:2a0f935c3e4638097e63d19a156b2b19456f4fe1f21f6303648272f3fc38b7ba
-          PKGPOOL_REPOSITORY: nymarea-stable
-          PKGPOOL_ARCHITECTURE: x86_64
         shell: bash
         run: |
           set -Eeuo pipefail

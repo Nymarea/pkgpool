@@ -42,9 +42,16 @@ Update affected documentation in the same branch and PR whenever code, configura
 - Environments: `pkgpool-state` and `pkgpool-publish`, both restricted to `main`.
 - Private signing secret: `PKGPOOL_RELEASE_SIGNING_KEY`, scoped to `pkgpool-publish`.
 - Public fingerprint variable: `PKGPOOL_GPG_KEY`.
+- The trusted publisher consumes the environment-scoped private key through `PKGPOOL_RELEASE_SIGNING_KEY`; do not reintroduce the legacy `PKGPOOL_GPG_PRIVATE_KEY` runtime variable or repository secret.
 - Never reintroduce the legacy repository-level `PKGPOOL_GPG_PRIVATE_KEY`.
 - Never ask the user to paste a secret or private key into chat. Do not inspect or print secret values.
 - Documentation-only changes must not trigger package builds. Never dispatch a full build or bootc compilation unless explicitly requested.
+
+## Shared configuration
+
+- `config/pkgpool.toml` is the source of truth for repository name, architecture, Release tag, public signing-key fingerprint/URL, and pacman client trust settings.
+- Python scripts must read it through `scripts/pkgpool-config.py`; Bash scripts that resolve TOML values directly must use `scripts/lib/pkgpool-config.sh`. Workflows should load shared values once and pass them through environment variables to their steps.
+- GitHub workflow permissions, Environments, and secrets remain explicit workflow/account configuration, not TOML values.
 
 ## Coding standards
 
@@ -77,6 +84,8 @@ Common Arch checks:
 
 ```sh
 find scripts -type f -name '*.sh' -print0 | xargs -0 -n1 bash -n
+python scripts/test-pkgpool-config.py
+bash scripts/test-pkgpool-runtime-config.sh
 bash scripts/test-repository-installer.sh
 bash scripts/test-ahriman-profiles.sh
 bash scripts/test-workflow-security.sh

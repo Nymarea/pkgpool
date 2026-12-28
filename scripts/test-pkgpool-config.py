@@ -26,6 +26,7 @@ class PkgpoolConfigTests(unittest.TestCase):
     def test_repository_identity_and_security_policy(self) -> None:
         self.assertEqual(self.read("repository.name").stdout.strip(), "nymarea-stable")
         self.assertEqual(self.read("repository.architecture").stdout.strip(), "x86_64")
+        self.assertEqual(self.read("repository.release_tag").stdout.strip(), "nymarea-stable-x86_64")
         self.assertEqual(
             self.read("client.signature_policy").stdout.strip(),
             "PackageRequired DatabaseRequired TrustedOnly",

@@ -90,7 +90,7 @@ A keyring package cannot establish trust in the key that signs that same package
 
 ## First-install bootstrap
 
-The recommended path is the reviewed installer script in this repository. It downloads the public key over HTTPS, checks the exact primary fingerprint embedded in the script, imports and locally trusts the key, writes a strict pacman repository drop-in, and installs the keyring package:
+The recommended path is the reviewed installer script in this repository. It downloads the public key over HTTPS, checks the exact primary fingerprint from `config/pkgpool.toml`, imports and locally trusts the key, writes a strict pacman repository drop-in, and installs the keyring package:
 
 ```sh
 git clone --depth 1 https://github.com/Nymarea/pkgpool.git

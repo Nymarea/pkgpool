@@ -73,6 +73,9 @@ jobs:
       - name: Test central pkgpool configuration
         run: python scripts/test-pkgpool-config.py
 
+      - name: Test shared runtime configuration
+        run: bash scripts/test-pkgpool-runtime-config.sh
+
       - name: Test first-install repository bootstrap helper
         run: bash scripts/test-repository-installer.sh
 
@@ -150,7 +153,7 @@ jobs:
             --entrypoint ahriman \
             --mount "type=bind,src=$PKGPOOL_VALIDATION_STATE,dst=/var/lib/ahriman" \
             --mount "type=bind,src=$PWD/config/ahriman/pkgpool-build.ini.example,dst=/etc/ahriman.ini.d/10-pkgpool.ini,readonly" \
-            "$PKGPOOL_AHRIMAN_IMAGE" --log-handler console -a x86_64 -r nymarea-stable service-config-validate --exit-code
+            "$PKGPOOL_AHRIMAN_IMAGE" --log-handler console -a "$PKGPOOL_ARCHITECTURE" -r "$PKGPOOL_REPOSITORY" service-config-validate --exit-code
 
       - name: Test Repository State OCI build context
         run: bash scripts/state/test-state-context.sh
@@ -185,4 +188,4 @@ jobs:
             --mount "type=bind,src=$PKGPOOL_VALIDATION_GNUPGHOME,dst=/run/ahriman/gnupg" \
             --mount "type=bind,src=$PKGPOOL_VALIDATION_STATE,dst=/var/lib/ahriman" \
             --mount "type=bind,src=$PWD/config/ahriman/pkgpool-publish.ini.example,dst=/etc/ahriman.ini.d/10-pkgpool.ini,readonly" \
-            "$PKGPOOL_AHRIMAN_IMAGE" --log-handler console -a x86_64 -r nymarea-stable service-config-validate --exit-code
+            "$PKGPOOL_AHRIMAN_IMAGE" --log-handler console -a "$PKGPOOL_ARCHITECTURE" -r "$PKGPOOL_REPOSITORY" service-config-validate --exit-code

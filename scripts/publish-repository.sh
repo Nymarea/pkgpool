@@ -5,17 +5,21 @@ set -Eeuo pipefail
 ROOT_DIR="$(cd -- "$(dirname -- "$0")/.." && pwd -P)"
 readonly ROOT_DIR
 
+# shellcheck source=scripts/lib/pkgpool-config.sh
+source "$ROOT_DIR/scripts/lib/pkgpool-config.sh"
+
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 
 : "${PKGPOOL_STATE_DIR:?PKGPOOL_STATE_DIR is required}"
 : "${PKGPOOL_CONFIG_FILE:?PKGPOOL_CONFIG_FILE is required}"
 : "${PKGPOOL_GPG_KEY:?PKGPOOL_GPG_KEY must contain the signing fingerprint}"
-: "${PKGPOOL_GPG_PRIVATE_KEY:?PKGPOOL_GPG_PRIVATE_KEY is required}"
+: "${PKGPOOL_RELEASE_SIGNING_KEY:?PKGPOOL_RELEASE_SIGNING_KEY is required}"
 : "${PKGPOOL_GITHUB_TOKEN:?PKGPOOL_GITHUB_TOKEN is required}"
 
 readonly IMAGE="${PKGPOOL_AHRIMAN_IMAGE:?PKGPOOL_AHRIMAN_IMAGE is required}"
-readonly REPOSITORY="${PKGPOOL_REPOSITORY:-nymarea-stable}"
-readonly ARCHITECTURE="${PKGPOOL_ARCHITECTURE:-x86_64}"
+REPOSITORY="$(pkgpool_repository)"
+ARCHITECTURE="$(pkgpool_architecture)"
+readonly REPOSITORY ARCHITECTURE
 readonly GNUPGHOME_DIR="$PKGPOOL_STATE_DIR/.gnupg"
 
 [[ "$REPOSITORY" == nymarea-stable ]] || die "only nymarea-stable is supported"
@@ -33,7 +37,7 @@ cleanup() { sudo rm -rf -- "$GNUPGHOME_DIR"; }
 trap cleanup EXIT
 
 key_file="$GNUPGHOME_DIR/private-key.asc"
-printf '%s\n' "$PKGPOOL_GPG_PRIVATE_KEY" | sudo tee "$key_file" >/dev/null
+printf '%s\n' "$PKGPOOL_RELEASE_SIGNING_KEY" | sudo tee "$key_file" >/dev/null
 sudo chown 643:643 "$key_file"
 sudo chmod 0600 "$key_file"
 
