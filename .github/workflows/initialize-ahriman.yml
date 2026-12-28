@@ -16,6 +16,8 @@ jobs:
     name: Restore or safely initialize the shared Ahriman state
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    environment:
+      name: pkgpool-state
     permissions:
       contents: read
       packages: write
