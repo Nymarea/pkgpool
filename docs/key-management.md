@@ -54,7 +54,7 @@ gh variable set PKGPOOL_GPG_KEY --repo Nymarea/pkgpool --body "$(cat ~/.local/sh
 
 The secret is consumed only by the Publish job. The Build job must never receive it.
 
-## Pacman keyring package
+For a fork, replace OWNER/REPOSITORY with the fork target and follow [the fork setup guide](forking.md). The upstream keyring package name and fingerprint below are Nymarea-specific.\n\n## Pacman keyring package
 
 The repository provides the architecture-independent `nymarea-keyring` package. Its payload follows pacman's native keyring layout:
 
