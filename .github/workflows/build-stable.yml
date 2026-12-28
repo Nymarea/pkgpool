@@ -197,6 +197,7 @@ jobs:
           PKGPOOL_STATE_IMAGE: ghcr.io/nymarea/pkgpool-state
           PKGPOOL_STATE_TAG: candidate-${{ github.run_id }}-${{ github.run_attempt }}
           PKGPOOL_STATE_STAGE: candidate
+          PKGPOOL_AHRIMAN_IMAGE: ghcr.io/arcan1s/ahriman@sha256:2a0f935c3e4638097e63d19a156b2b19456f4fe1f21f6303648272f3fc38b7ba
           PKGPOOL_STATE_DIR: ${{ runner.temp }}/ahriman-state
           PKGPOOL_SOURCE_COMMIT: ${{ needs.build-candidate.outputs.source_commit }}
           PKGPOOL_AHRIMAN_VERSION: "2.24.0"
