@@ -20,6 +20,7 @@ printf 'database\n' > "$source/ahriman.db"
 printf 'package\n' > "$source/archive/packages/pkg.pkg.tar.zst"
 ln -s ../../../archive/packages/pkg.pkg.tar.zst \
   "$source/repository/nymarea-stable/x86_64/pkg.pkg.tar.zst"
+ln -s /usr/bin "$source/chroot/root/usr/bin"
 chown -R 643:643 "$source"
 archive="$tmp/candidate.tar"
 tar --numeric-owner --xattrs --acls --selinux -cpf "$archive" -C "$source" .
@@ -29,6 +30,8 @@ python3 "$ROOT_DIR/scripts/state/extract-candidate-artifact.py" "$archive" "$res
 [[ "$(stat -c '%u:%g' "$restored/ahriman.db")" == 643:643 ]] || die "numeric ownership was not preserved"
 [[ -L "$restored/repository/nymarea-stable/x86_64/pkg.pkg.tar.zst" ]] ||
   die "repository package symlink was not preserved"
+[[ "$(readlink "$restored/chroot/root/usr/bin")" == /usr/bin ]] ||
+  die "chroot absolute symlink was not preserved"
 [[ "$(realpath -e "$restored/repository/nymarea-stable/x86_64/pkg.pkg.tar.zst")" == \
    "$restored/archive/packages/pkg.pkg.tar.zst" ]] || die "repository symlink target changed"
 
