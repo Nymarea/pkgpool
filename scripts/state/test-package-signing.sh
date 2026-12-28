@@ -1,15 +1,14 @@
 #!/usr/bin/env bash
-# Exercise signing of repository symlinks and replacement of stale root-owned signatures.
+# Test the Ahriman archive/repository symlink layout and stale signature repair.
 set -Eeuo pipefail
 
 ROOT_DIR="$(cd -- "$(dirname -- "$0")/../.." && pwd -P)"
 readonly ROOT_DIR
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
-
-command -v gpg >/dev/null 2>&1 || die "gpg is required"
-command -v setpriv >/dev/null 2>&1 || die "setpriv is required"
-command -v chown >/dev/null 2>&1 || die "chown is required"
-(( EUID == 0 )) || die "this test must run as root to simulate root-owned stale signatures"
+for command_name in gpg setpriv chown realpath; do
+  command -v "$command_name" >/dev/null 2>&1 || die "$command_name is required"
+done
+(( EUID == 0 )) || die "this test must run as root to simulate root-owned signatures"
 
 tmp="$(mktemp -d /tmp/pkgpool-package-signing.XXXXXX)"
 cleanup() { rm -rf -- "$tmp"; }
@@ -20,6 +19,8 @@ gnupg_home="$tmp/gnupg"
 state_root="$tmp/state"
 repository_dir="$state_root/repository/nymarea-stable/x86_64"
 archive_dir="$state_root/archive/packages"
+signing_uid=643
+signing_gid=643
 mkdir -p "$gnupg_home" "$repository_dir" "$archive_dir"
 chmod 700 "$gnupg_home"
 
@@ -29,20 +30,30 @@ fingerprint="$(GNUPGHOME="$gnupg_home" gpg --batch --with-colons --list-keys |
   awk -F: '$1 == "fpr" { print $10; exit }')"
 [[ "$fingerprint" =~ ^[A-F0-9]{40}$ ]] || die "could not obtain temporary test-key fingerprint"
 
-package_name='nymarea-keyring-2026.12.28-1-any.pkg.tar.zst'
-package="$archive_dir/$package_name"
-printf 'synthetic package archive for signature test\n' > "$package"
+keyring='nymarea-keyring-2026.12.28-1-any.pkg.tar.zst'
+bootc='bootc-1.17.7-1-x86_64.pkg.tar.zst'
+legacy='legacy-1-1-x86_64.pkg.tar.zst'
+for name in "$keyring" "$bootc" "$legacy"; do
+  printf 'synthetic archive: %s\n' "$name" > "$archive_dir/$name"
+  ln -s "../../../archive/packages/$name" "$repository_dir/$name"
+done
 printf 'synthetic repository database\n' > "$repository_dir/nymarea-stable.db"
-ln -s "../../../archive/packages/$package_name" "$repository_dir/$package_name"
 
-# Prepare the tree as Ahriman UID 643 would own it, then leave stale signatures
-# owned by root and read-only. The signer must replace them without truncating.
-signing_uid="$(id -u nobody)"
-signing_gid="$(id -g nobody)"
+# A previous release left a root-owned signature in archive/packages/, with
+# Ahriman exposing it through a matching repository symlink.
 chown -R "$signing_uid:$signing_gid" "$state_root" "$gnupg_home"
+printf 'stale archive signature\n' > "$archive_dir/$keyring.sig"
+chmod 0444 "$archive_dir/$keyring.sig"
+ln -s "../../../archive/packages/$keyring.sig" "$repository_dir/$keyring.sig"
+
+# Simulate the broken intermediate signer: a regular .sig file was placed in
+# repository/ rather than preserving Ahriman's canonical archive symlink.
+printf 'legacy misplaced signature\n' > "$repository_dir/$legacy.sig"
+chmod 0444 "$repository_dir/$legacy.sig"
+
+# The database signature can also be stale and root-owned.
 printf 'stale database signature\n' > "$repository_dir/nymarea-stable.db.sig"
-printf 'stale package signature\n' > "$repository_dir/$package_name.sig"
-chmod 0444 "$repository_dir/nymarea-stable.db.sig" "$repository_dir/$package_name.sig"
+chmod 0444 "$repository_dir/nymarea-stable.db.sig"
 
 setpriv --reuid="$signing_uid" --regid="$signing_gid" --clear-groups \
   env GNUPGHOME="$gnupg_home" \
@@ -52,19 +63,32 @@ setpriv --reuid="$signing_uid" --regid="$signing_gid" --clear-groups \
     PKGPOOL_STATE_ROOT="$state_root" \
     bash "$ROOT_DIR/scripts/sign-package-archives.sh"
 
+for name in "$keyring" "$bootc" "$legacy"; do
+  signature="$archive_dir/$name.sig"
+  [[ -s "$signature" ]] || die "canonical archive signature is missing: $signature"
+  GNUPGHOME="$gnupg_home" gpg --batch --verify "$signature" "$archive_dir/$name" >/dev/null 2>&1 ||
+    die "canonical archive signature is invalid: $name"
+  [[ -L "$repository_dir/$name.sig" ]] || die "repository signature must remain a symlink: $name"
+  [[ "$(realpath -e -- "$repository_dir/$name.sig")" == "$signature" ]] ||
+    die "repository signature symlink has the wrong target: $name"
+  [[ "$(stat -c '%u' "$signature")" == "$signing_uid" ]] ||
+    die "signature was not atomically replaced by the Ahriman owner: $name"
+done
+
+setpriv --reuid="$signing_uid" --regid="$signing_gid" --clear-groups \
+  env GNUPGHOME="$gnupg_home" \
+    PKGPOOL_REPOSITORY=nymarea-stable \
+    PKGPOOL_ARCHITECTURE=x86_64 \
+    PKGPOOL_STATE_ROOT="$state_root" \
+    bash "$ROOT_DIR/scripts/verify-repository-signatures.sh"
+
 database_signature="$repository_dir/nymarea-stable.db.sig"
-[[ -s "$database_signature" ]] || die "repository database signature was not created"
-GNUPGHOME="$gnupg_home" gpg --batch --verify "$database_signature" "$repository_dir/nymarea-stable.db" >/dev/null 2>&1 \
-  || die "repository database signature verification failed"
-
-package_signature="$repository_dir/$package_name.sig"
-[[ -s "$package_signature" ]] || die "package signature was not created"
-GNUPGHOME="$gnupg_home" gpg --batch --verify "$package_signature" "$repository_dir/$package_name" >/dev/null 2>&1 \
-  || die "package signature verification failed"
-
+[[ -s "$database_signature" ]] || die "repository database signature is missing"
+GNUPGHOME="$gnupg_home" gpg --batch --verify "$database_signature" "$repository_dir/nymarea-stable.db" >/dev/null 2>&1 ||
+  die "repository database signature is invalid"
 [[ "$(stat -c '%u' "$database_signature")" == "$signing_uid" ]] ||
-  die "database signature was not replaced by the unprivileged signer"
-[[ "$(stat -c '%u' "$package_signature")" == "$signing_uid" ]] ||
-  die "package signature was not replaced by the unprivileged signer"
+  die "database signature was not atomically replaced by the Ahriman owner"
 
-printf 'Package signing test passed: symlinked archives and stale root-owned signatures are handled safely.\n'
+leftovers="$(find "$state_root" \( -name '.pkgpool-signature.*' -o -name '.pkgpool-link.*' \) -print -quit)"
+[[ -z "$leftovers" ]] || die "temporary signer artifact remains: $leftovers"
+printf 'Package signing test passed: canonical archive signatures, repository symlinks, legacy migration, and root-owned files verified.\n'

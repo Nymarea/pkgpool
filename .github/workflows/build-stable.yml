@@ -6,10 +6,13 @@ on:
     paths:
       - "packages/**"
       - "!packages/README.md"
-      - "scripts/**"
       - "config/ahriman/**"
       - "oci/**"
-      - ".github/workflows/build-stable.yml"
+      # Only changes that can affect package selection or the actual build
+      # start a package build. Signing, publishing, tests, and docs are validated
+      # separately and must not consume a full build runner.
+      - "scripts/build-repository.sh"
+      - "scripts/select-package-bases.sh"
   workflow_dispatch:
     inputs:
       package_bases:
@@ -53,7 +56,6 @@ jobs:
         run: |
           set -Eeuo pipefail
           echo "$GHCR_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
-          docker system prune --all --force
           df -h /
 
       - name: Restore or safely initialize canonical Repository State
@@ -192,7 +194,6 @@ jobs:
         run: |
           set -Eeuo pipefail
           echo "$GHCR_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
-          docker system prune --all --force
           df -h /
 
       - name: Restore candidate Repository State
