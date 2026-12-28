@@ -35,7 +35,7 @@ DOCKER
 chmod 755 "$fake_bin/docker"
 
 [[ "$(stat -c '%u:%g' "$state_dir")" == "643:643" ]] || die "test State directory ownership setup failed"
-if [[ -w "$state_dir" ]]; then
+if setpriv --reuid=1000 --regid=1000 --clear-groups test -w "$state_dir"; then
   die "test State directory unexpectedly writable by the runner identity"
 fi
 
