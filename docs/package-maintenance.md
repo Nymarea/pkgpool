@@ -7,9 +7,12 @@ Every PKGBUILD package base has exactly one directory:
 ```text
 packages/<pkgbase>/
 ├── PKGBUILD
-├── files/       # optional local sources
-└── patches/     # optional patches
+├── <pkgname>.install  # optional makepkg install script
+├── local source files # optional; keep beside PKGBUILD
+└── patches/           # optional patch organization
 ```
+
+makepkg expects local files referenced by `source` to reside in the same directory as the PKGBUILD. Keep source filenames unique within the package base; do not reference local source files from nested directories.
 
 The directory name must match `pkgbase` emitted by:
 
@@ -50,7 +53,7 @@ Maintainers must increment `pkgrel` when a packaging-only change affects the pro
 - Use fixed checksums such as `sha256sums` or stronger algorithms supported by makepkg.
 - Use `SKIP` only when a fixed checksum is not meaningful, with a clear reason.
 - Preserve upstream source-signature verification where available; use `validpgpkeys` for expected fingerprints.
-- Keep patches and local files inside the package base and reference them in `source`.
+- Keep local source files beside the PKGBUILD; patch organization may use a subdirectory, but local files listed in `source` must be at the package-base root.
 - Never put credentials or token-bearing URLs in PKGBUILDs.
 
 ## Dependencies and split packages
@@ -68,13 +71,13 @@ Use the SPDX identifier corresponding to upstream software and install required 
 On Arch Linux:
 
 ```sh
-sudo pacman -S --needed base-devel namcap
+sudo pacman -S --needed base-devel gnupg namcap
 bash scripts/validate-packages.sh
 ```
 
-The validation script checks Bash syntax, parses source metadata using makepkg, verifies the package-base directory name, detects duplicate binary package names, checks a committed `.SRCINFO` for drift if present, and runs namcap.
+The validation script checks Bash syntax, parses source metadata using makepkg, verifies the package-base directory name, detects duplicate binary package names, checks a committed `.SRCINFO` for drift if present, runs namcap, and validates the Nymarea public keyring against its owner-trust metadata. It does not expose or require the repository's private signing key.
 
-Validation does not build a package, download every source, or prove that the package installs correctly. A successful build and installation test are required before production release.
+Validation does not build every package, download every source, or prove that packages install correctly. A successful build and installation test are required before production release.
 
 ## Add, update, and retire
 

@@ -56,7 +56,7 @@ The secret is consumed only by the Publish job. The Build job must never receive
 
 ## Pacman keyring package
 
-The project will provide a small `nymarea-keyring` package. Its payload follows the native pacman keyring layout:
+The repository provides the architecture-independent `nymarea-keyring` package. Its payload follows pacman's native keyring layout:
 
 ```text
 /usr/share/pacman/keyrings/
@@ -65,28 +65,35 @@ The project will provide a small `nymarea-keyring` package. Its payload follows 
 └── nymarea-revoked
 ```
 
-The package install/upgrade hook runs:
+The package depends on `pacman` and runs `pacman-key --populate nymarea` after installation and upgrade. The hook imports the public key, applies owner-trust metadata, and processes revoked keys. The three public keyring assets are maintained beside the PKGBUILD at `packages/nymarea-keyring/` and validated in CI.
 
-```sh
-pacman-key --populate nymarea
+The current primary-key fingerprint is:
+
+```text
+4A27CE5E2C48FEDD643E7C3F5700D60C23B28F76
 ```
 
-This imports the public key, applies owner-trust metadata, and processes revoked keys. The public key and these three files may be committed; the private key and GnuPG home may not.
-
-The initial package source must not be built until the public key assets have been generated and reviewed. Do not add placeholder key material.
+A keyring package cannot establish trust in the key that signs that same package. The first trust decision must therefore be made out of band.
 
 ## First-install bootstrap
 
-A keyring package cannot establish trust in the key that signs that same package. The first trust decision must therefore be made out of band:
-
-1. Obtain the armored public key from the official Nymarea source.
-2. Compare its full fingerprint with a fingerprint published through an independently trusted Nymarea channel.
-3. Import and locally sign the key:
+1. Download the public binary keyring from the repository's reviewed source:
 
 ```sh
-sudo pacman-key --add nymarea-repository-key.asc
-sudo pacman-key --finger <FULL_FINGERPRINT>
-sudo pacman-key --lsign-key <FULL_FINGERPRINT>
+curl -fLO https://raw.githubusercontent.com/Nymarea/pkgpool/main/packages/nymarea-keyring/nymarea.gpg
+```
+
+2. Import it and inspect the full fingerprint:
+
+```sh
+sudo pacman-key --add nymarea.gpg
+sudo pacman-key --finger 4A27CE5E2C48FEDD643E7C3F5700D60C23B28F76
+```
+
+3. Compare the displayed fingerprint with the value above through an independently trusted Nymarea channel. Only after it matches, locally sign the key:
+
+```sh
+sudo pacman-key --lsign-key 4A27CE5E2C48FEDD643E7C3F5700D60C23B28F76
 ```
 
 4. Add the `nymarea-stable` repository with strict signature requirements:

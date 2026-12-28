@@ -67,10 +67,11 @@ See [repository usage](docs/repository-usage.md) before enabling it.
 
 1. Configure the repository variable `PKGPOOL_GPG_KEY` with the full fingerprint of the dedicated signing key.
 2. Configure the repository secret `PKGPOOL_GPG_PRIVATE_KEY` with the unencrypted ASCII-armored private key before the first publication. Ahriman 2.24.0 does not support passphrase-protected signing keys.
-3. Run **Actions → Initialize Ahriman state** once. It creates the initial unsigned Repository State image and immutable snapshot; no signing key is needed for initialization.
-4. Ensure `pkgpool-state` is private and grants this repository's Actions workflow read/write access.
-5. Add package sources and merge them to `main`. The first successful package build creates `pkgpool-build-cache`; ensure that package is also private and grants Actions read/write access.
-6. Verify the Release assets and database signature from a clean Arch Linux installation before relying on the repository.
+3. Merge the first reviewed package change to `main`. If no State image or Stable Release exists yet, the build workflow safely initializes the empty Ahriman State, builds the package, signs the repository, and publishes the first Release in the same run.
+4. Verify that `pkgpool-state` and `pkgpool-build-cache` are private and grant this repository's Actions workflow read/write access. The State package is created during initialization; the optional Cache package is created after a successful build.
+5. Verify the Release assets and database signature from a clean Arch Linux installation before relying on the repository.
+
+You may also run **Actions → Initialize Ahriman state** manually to pre-create the empty State before the first package change. Automatic initialization is fail-closed: it refuses to recreate State if the public Stable Release already exists.
 
 Do not rerun initialization to repair a failed build. Restore a known-good State snapshot or investigate the existing State first.
 

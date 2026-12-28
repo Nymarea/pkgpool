@@ -58,15 +58,19 @@ The State package is created by initialization. The Cache package is created by 
 
 Do not make either package public. State contains Ahriman's database and package archives; Cache contains cached sources and a devtools root filesystem. Neither image may contain credentials.
 
-## One-time initialization
+## First State initialization
 
-1. Configure `PKGPOOL_GPG_KEY` and `PKGPOOL_GPG_PRIVATE_KEY` as described above.
-2. Open **Actions → Initialize Ahriman state**.
-3. Run the workflow on `main`.
-4. Confirm it creates `ghcr.io/nymarea/pkgpool-state:main` and an immutable `snapshot-<run-id>-<attempt>` tag.
-5. Confirm the State package is private and grants this repository Actions access.
+Configure `PKGPOOL_GPG_KEY` and `PKGPOOL_GPG_PRIVATE_KEY` as described above.
 
-Initialization refuses to overwrite an existing State. It creates an empty Ahriman root with the build-only configuration and no signing key. It does not create the Build Cache package.
+The first trusted package push to `main` can initialize the State automatically. The build workflow:
+1. attempts to restore `ghcr.io/nymarea/pkgpool-state:main`;
+2. if and only if the State manifest is absent, verifies that the public Stable Release tag does not exist;
+3. initializes an empty Ahriman root with the build-only configuration and publishes an immutable initial snapshot plus `:main`;
+4. continues with package selection and build.
+
+This automatic path is fail-closed. A missing State after the public Release exists is a recovery incident, not permission to reset repository history. An inaccessible or malformed State also causes the workflow to fail rather than initialize over it.
+
+You may instead run **Actions → Initialize Ahriman state** manually before the first package push. It creates the same empty, unsigned State without requiring the signing key. The initialization script refuses to overwrite an existing State. It does not create the Build Cache package.
 
 Do not rerun initialization to repair a failed build. Restore a known-good State snapshot or investigate the existing State first.
 

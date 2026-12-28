@@ -13,12 +13,15 @@ die() {
 
 command -v makepkg >/dev/null 2>&1 || die "makepkg is required (run on Arch Linux or an Arch Linux container)"
 command -v namcap >/dev/null 2>&1 || die "namcap is required (install the namcap package)"
+command -v gpg >/dev/null 2>&1 || die "gpg is required (install gnupg)"
 
 if (( EUID == 0 )); then
   command -v runuser >/dev/null 2>&1 || die "runuser is required when validating as root"
 fi
 
 [[ -d "$PACKAGES_DIR" ]] || die "package source directory is missing: $PACKAGES_DIR"
+
+bash "$ROOT_DIR/scripts/validate-keyring.sh"
 
 mapfile -d '' -t pkgbuilds < <(
   find "$PACKAGES_DIR" -mindepth 2 -maxdepth 2 -type f -name PKGBUILD -print0 | sort -z
@@ -39,8 +42,26 @@ trap cleanup EXIT
 
 print_srcinfo() {
   local package_dir="$1"
+
   if (( EUID == 0 )); then
-    (cd -- "$package_dir" && runuser -u nobody -- env HOME=/tmp makepkg --printsrcinfo)
+    local tmp_package_dir
+    tmp_package_dir="$(mktemp -d)" || return 1
+
+    if ! cp -a "$package_dir/." "$tmp_package_dir/" ||
+      ! chown -R nobody:nobody "$tmp_package_dir"; then
+      rm -rf -- "$tmp_package_dir"
+      return 1
+    fi
+
+    if ! runuser -u nobody -- env HOME=/tmp bash -c '
+      cd -- "$1"
+      makepkg --printsrcinfo
+    ' _ "$tmp_package_dir"; then
+      rm -rf -- "$tmp_package_dir"
+      return 1
+    fi
+
+    rm -rf -- "$tmp_package_dir"
   else
     (cd -- "$package_dir" && makepkg --printsrcinfo)
   fi
@@ -60,7 +81,7 @@ for pkgbuild in "${pkgbuilds[@]}"; do
 
   pkgbase="$(awk -F ' = ' '$1 == "pkgbase" { print $2; exit }' "$tmp_srcinfo")"
   [[ -n "$pkgbase" ]] || die "makepkg did not emit pkgbase: $pkgbuild"
-  [[ "$pkgbase" == "$directory_base" ]] || die "directory '$directory_base' must match PKGBUILD pkgbase '$pkgbase'"
+  [[ "$pkgbase" == "$directory_base" ]] || die "directory '$directory_base' must match PKGBUILD pkgbase '$pkgbuild'"
 
   if [[ -f "$package_dir/.SRCINFO" ]] && ! diff -u "$package_dir/.SRCINFO" "$tmp_srcinfo"; then
     die "committed .SRCINFO is stale; regenerate it with makepkg --printsrcinfo > .SRCINFO in $package_dir"
