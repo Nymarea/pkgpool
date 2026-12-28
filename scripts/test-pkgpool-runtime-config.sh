@@ -11,7 +11,7 @@ source "$ROOT_DIR/scripts/lib/pkgpool-config.sh"
 [[ "$(pkgpool_repository)" == "nymarea-stable" ]]
 [[ "$(pkgpool_architecture)" == "x86_64" ]]
 [[ "$(pkgpool_release_tag)" == "nymarea-stable-x86_64" ]]
-[[ "$(pkgpool_github_repository)" == "Nymarea/pkgpool" ]]
+[[ "$(env -u PKGPOOL_GITHUB_REPOSITORY -u GITHUB_REPOSITORY bash -c 'source "$1"; pkgpool_github_repository' _ "$ROOT_DIR/scripts/lib/pkgpool-config.sh")" == "Nymarea/pkgpool" ]]
 
 [[ "$(PKGPOOL_REPOSITORY=custom-stable pkgpool_repository)" == "custom-stable" ]]
 [[ "$(PKGPOOL_ARCHITECTURE=aarch64 pkgpool_architecture)" == "aarch64" ]]
