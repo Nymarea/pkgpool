@@ -13,27 +13,26 @@ die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 readonly IMAGE="${PKGPOOL_AHRIMAN_IMAGE:?PKGPOOL_AHRIMAN_IMAGE is required}"
 readonly REPOSITORY="${PKGPOOL_REPOSITORY:-nymarea-stable}"
 readonly ARCHITECTURE="${PKGPOOL_ARCHITECTURE:-x86_64}"
-readonly GNUPGHOME_DIR="${RUNNER_TEMP:-/tmp}/pkgpool-gnupg"
+readonly GNUPGHOME_DIR="${RUNNER_TEMP:-/tmp}/pkgpool-gnupg-${GITHUB_RUN_ID:-local}-${GITHUB_RUN_ATTEMPT:-1}"
 
 [[ "$REPOSITORY" == nymarea-stable ]] || die "only nymarea-stable is supported"
 [[ "$ARCHITECTURE" == x86_64 ]] || die "only x86_64 is supported"
+[[ "$PKGPOOL_GPG_KEY" =~ ^[A-F0-9]{40}$ ]] || die "PKGPOOL_GPG_KEY must be a full uppercase 40-character fingerprint"
 [[ -s "$PKGPOOL_STATE_DIR/ahriman.db" ]] || die "candidate Ahriman database is missing"
 [[ -r "$PKGPOOL_CONFIG_FILE" ]] || die "publish configuration is missing"
 command -v docker >/dev/null 2>&1 || die "Docker is required"
 
 umask 077
-mkdir -p "$GNUPGHOME_DIR"
-chmod 0700 "$GNUPGHOME_DIR"
-sudo chown -R 643:643 "$GNUPGHOME_DIR"
-sudo chown -R 643:643 "$PKGPOOL_STATE_DIR"
+sudo install -d -o 643 -g 643 -m 0700 "$GNUPGHOME_DIR"
+sudo chown 643:643 "$PKGPOOL_STATE_DIR"
+
+cleanup() { sudo rm -rf -- "$GNUPGHOME_DIR"; }
+trap cleanup EXIT
 
 key_file="$GNUPGHOME_DIR/private-key.asc"
-printf '%s\n' "$PKGPOOL_GPG_PRIVATE_KEY" > "$key_file"
+printf '%s\n' "$PKGPOOL_GPG_PRIVATE_KEY" | sudo tee "$key_file" >/dev/null
 sudo chown 643:643 "$key_file"
-chmod 0600 "$key_file"
-
-cleanup() { rm -rf -- "$GNUPGHOME_DIR"; }
-trap cleanup EXIT
+sudo chmod 0600 "$key_file"
 
 docker run --rm --init --user 643:643 \
   --entrypoint gpg \
@@ -46,7 +45,7 @@ key_listing="$(docker run --rm --init --user 643:643 \
   --env GNUPGHOME=/run/ahriman/gnupg \
   --mount "type=bind,src=$GNUPGHOME_DIR,dst=/run/ahriman/gnupg" \
   "$IMAGE" --batch --with-colons --list-secret-keys "$PKGPOOL_GPG_KEY")"
-grep -q '^sec:' <<<"$key_listing" || die "the imported GPG key does not match PKGPOOL_GPG_KEY"
+awk -F: -v expected="$PKGPOOL_GPG_KEY" '$1 == "fpr" && $10 == expected { found = 1 } END { exit !found }' <<<"$key_listing" || die "the imported GPG secret key fingerprint does not match PKGPOOL_GPG_KEY"
 
 docker run --rm --init \
   --entrypoint ahriman \
@@ -72,6 +71,29 @@ docker run --rm --init \
   --mount "type=bind,src=$PKGPOOL_CONFIG_FILE,dst=/etc/ahriman.ini.d/10-pkgpool.ini,readonly" \
   --mount "type=bind,src=$GNUPGHOME_DIR,dst=/run/ahriman/gnupg" \
   "$IMAGE" --log-handler console -a "$ARCHITECTURE" -r "$REPOSITORY" repo-sign
+
+printf 'Verifying package and database signatures before upload...\n'
+docker run --rm --init --user 643:643 \
+  --entrypoint bash \
+  --env GNUPGHOME=/run/ahriman/gnupg \
+  --mount "type=bind,src=$PKGPOOL_STATE_DIR,dst=/var/lib/ahriman,readonly" \
+  --mount "type=bind,src=$GNUPGHOME_DIR,dst=/run/ahriman/gnupg" \
+  "$IMAGE" -euo pipefail -c '
+    repo_dir="/var/lib/ahriman/repository/$1/$2"
+    database="$repo_dir/$1.db"
+    [[ -s "$database" && -s "$database.sig" ]]
+    gpg --batch --verify "$database.sig" "$database"
+    shopt -s nullglob
+    packages=("$repo_dir"/*.pkg.tar.*)
+    package_count=0
+    for package in "${packages[@]}"; do
+      [[ "$package" == *.sig ]] && continue
+      [[ -s "$package.sig" ]] || { echo "missing package signature: $package.sig" >&2; exit 1; }
+      gpg --batch --verify "$package.sig" "$package"
+      ((package_count += 1))
+    done
+    (( package_count > 0 )) || { echo "no package archives found in repository" >&2; exit 1; }
+  ' bash "$REPOSITORY" "$ARCHITECTURE"
 
 printf 'Uploading the already-built repository assets to GitHub Releases...\n'
 docker run --rm --init \
