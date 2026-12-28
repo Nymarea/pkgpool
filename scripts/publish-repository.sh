@@ -73,6 +73,7 @@ docker run --rm --init \
   --mount "type=bind,src=$PKGPOOL_STATE_DIR,dst=/var/lib/ahriman" \
   --mount "type=bind,src=$PKGPOOL_CONFIG_FILE,dst=/etc/ahriman.ini.d/10-pkgpool.ini,readonly" \
   --mount "type=bind,src=$GNUPGHOME_DIR,dst=/var/lib/ahriman/.gnupg" \
+  --workdir "/var/lib/ahriman/repository/$REPOSITORY/$ARCHITECTURE" \
   "$IMAGE" --log-handler console -a "$ARCHITECTURE" -r "$REPOSITORY" repo-sign
 
 printf 'Verifying package and database signatures before upload...\n'
