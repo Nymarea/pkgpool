@@ -34,9 +34,14 @@ cleanup() {
 trap cleanup EXIT
 
 docker cp -a "$container_id:/var/lib/ahriman/." "$PKGPOOL_STATE_DIR/"
-# The bind-mount root itself was created by the runner. Ahriman runs as UID 643
-# and must be able to create root-level state directories during updates.
-sudo chown 643:643 "$PKGPOOL_STATE_DIR"
+# The bind-mount root and SQLite database must be writable by Ahriman
+# (UID/GID 643). OCI layers preserve ownership, but the database mode may be
+# read-only; normalize only the mutable database and its parent, never archives.
+sudo chown 643:643 "$PKGPOOL_STATE_DIR" "$PKGPOOL_STATE_DIR/ahriman.db"
+sudo chmod u+rwx "$PKGPOOL_STATE_DIR"
+sudo chmod u+rw "$PKGPOOL_STATE_DIR/ahriman.db"
 docker cp -a "$container_id:/metadata/manifest.json" "$PKGPOOL_STATE_MANIFEST"
 [[ -s "$PKGPOOL_STATE_MANIFEST" ]] || die "state image has no manifest"
 [[ -s "$PKGPOOL_STATE_DIR/ahriman.db" ]] || die "state image has no Ahriman database"
+sudo -u '#643' test -w "$PKGPOOL_STATE_DIR" || die "Ahriman UID 643 cannot write to the State root"
+sudo -u '#643' test -w "$PKGPOOL_STATE_DIR/ahriman.db" || die "Ahriman UID 643 cannot write to the SQLite database"
