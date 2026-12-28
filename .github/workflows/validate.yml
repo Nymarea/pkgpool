@@ -25,6 +25,10 @@ on:
       - "docs/**"
       - "README.md"
       - "CONTRIBUTING.md"
+      - "AGENTS.md"
+      - ".editorconfig"
+      - ".github/agents/**"
+      - ".github/pull_request_template.md"
       - ".github/workflows/**"
   workflow_dispatch:
 
