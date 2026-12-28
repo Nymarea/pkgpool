@@ -87,8 +87,8 @@ jq -n \
   --arg image_digest "$PKGPOOL_AHRIMAN_IMAGE_DIGEST" \
   --arg commit "$PKGPOOL_SOURCE_COMMIT" \
   --arg stage "$PKGPOOL_STATE_STAGE" \
-  --arg run_id "${GITHUB_RUN_ID:-local}" \
-  --arg run_attempt "${GITHUB_RUN_ATTEMPT:-1}" \
+  --arg run_id "${PKGPOOL_WORKFLOW_RUN_ID:-${GITHUB_RUN_ID:-local}}" \
+  --arg run_attempt "${PKGPOOL_WORKFLOW_RUN_ATTEMPT:-${GITHUB_RUN_ATTEMPT:-1}}" \
   --arg repository "$PKGPOOL_REPOSITORY" \
   --arg architecture "$PKGPOOL_ARCHITECTURE" \
   '{
