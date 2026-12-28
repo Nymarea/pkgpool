@@ -40,17 +40,22 @@ with tarfile.open(archive, "r:*") as bundle:
         if member.issym():
             target = PurePosixPath(member.linkname)
             if target.is_absolute():
-                raise SystemExit(f"absolute symlink target is not allowed: {raw!r}")
-            resolved = list(parts[:-1])
-            for component in target.parts:
-                if component in ("", "."):
-                    continue
-                if component == "..":
-                    if not resolved:
-                        raise SystemExit(f"symlink escapes artifact root: {raw!r}")
-                    resolved.pop()
-                else:
-                    resolved.append(component)
+                # Absolute links are normal inside a filesystem image/chroot:
+                # they are interpreted relative to that chroot's root at use
+                # time. Never allow them in the host-visible repository tree.
+                if not normalized.startswith("chroot/"):
+                    raise SystemExit(f"absolute symlink outside chroot is not allowed: {raw!r}")
+            else:
+                resolved = list(parts[:-1])
+                for component in target.parts:
+                    if component in ("", "."):
+                        continue
+                    if component == "..":
+                        if not resolved:
+                            raise SystemExit(f"symlink escapes artifact root: {raw!r}")
+                        resolved.pop()
+                    else:
+                        resolved.append(component)
             symlinks.add(normalized)
         members.append((member, normalized))
 
