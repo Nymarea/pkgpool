@@ -137,6 +137,7 @@ jobs:
         env:
           PACKAGE_BASES: ${{ steps.selection.outputs.package_bases }}
           SOURCE_COMMIT: ${{ steps.selection.outputs.source_commit }}
+          HEAD_SHA: ${{ github.sha }}
           RUN_ID: ${{ github.run_id }}
           RUN_ATTEMPT: ${{ github.run_attempt }}
         run: |
@@ -147,7 +148,7 @@ jobs:
             --arg source_commit "$SOURCE_COMMIT" \\
             --arg run_id "$RUN_ID" \\
             --arg run_attempt "$RUN_ATTEMPT" \\
-            '{schema_version: 1, kind: "candidate", package_bases: $package_bases, source_commit: $source_commit, run_id: $run_id, run_attempt: $run_attempt}' \\
+            '{schema_version: 1, kind: "candidate", package_bases: $package_bases, source_commit: $source_commit, head_sha: $head_sha, run_id: $run_id, run_attempt: $run_attempt}' \\
             > "${{ runner.temp }}/candidate-artifact/candidate.json"
 
       - name: Upload candidate State artifact
