@@ -71,6 +71,14 @@ export PKGPOOL_STATE_STAGE=initialized
 export PKGPOOL_UPDATE_MAIN=true
 bash "$ROOT_DIR/scripts/setup-ahriman.sh"
 
-[[ -s "$PKGPOOL_STATE_MANIFEST" ]] || die "initialization completed without a State manifest"
-[[ -s "$PKGPOOL_STATE_DIR/ahriman.db" ]] || die "initialization completed without an Ahriman database"
-printf 'First Repository State initialized and published; continuing with package build.\n'
+# setup-ahriman publishes the initial image but its working tree is not the
+# canonical State snapshot. Discard it and restore the exact image we pushed,
+# including /metadata/manifest.json, before package selection continues.
+sudo rm -rf -- "$PKGPOOL_STATE_DIR"
+rm -f -- "$PKGPOOL_STATE_MANIFEST"
+export PKGPOOL_ALLOW_MISSING_STATE=false
+bash "$ROOT_DIR/scripts/state/pull.sh"
+
+[[ -s "$PKGPOOL_STATE_MANIFEST" ]] || die "initialization published State but its manifest could not be restored"
+[[ -s "$PKGPOOL_STATE_DIR/ahriman.db" ]] || die "initialization published State but its Ahriman database could not be restored"
+printf 'First Repository State initialized, published, and restored; continuing with package build.\n'
