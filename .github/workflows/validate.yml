@@ -63,6 +63,9 @@ jobs:
       - name: Validate package sources and public keyring
         run: bash scripts/validate-packages.sh
 
+      - name: Test Ahriman State access from the build runner identity
+        run: bash scripts/state/test-build-state-access.sh
+
       - name: Build and inspect the keyring package
         run: bash scripts/test-keyring-package.sh
 
