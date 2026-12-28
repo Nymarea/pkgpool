@@ -153,7 +153,7 @@ jobs:
 
   stage-candidate:
     name: Stage candidate State without executing package code
-    needs: [build-candidate, stage-candidate]
+    needs: build-candidate
     if: github.ref == 'refs/heads/main' && needs.build-candidate.outputs.package_bases != ''
     runs-on: ubuntu-24.04
     timeout-minutes: 45
@@ -206,7 +206,7 @@ jobs:
 
   publish:
     name: Sign and publish repository
-    needs: build-candidate
+    needs: [build-candidate, stage-candidate]
     if: github.ref == 'refs/heads/main' && needs.build-candidate.outputs.package_bases != ''
     runs-on: ubuntu-24.04
     timeout-minutes: 90
