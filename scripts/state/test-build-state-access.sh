@@ -18,7 +18,8 @@ chmod 755 "$tmp"
 state_dir="$tmp/state"
 fake_bin="$tmp/bin"
 mkdir -p "$state_dir" "$fake_bin"
-chown 643:643 "$state_dir"
+printf 'synthetic-ahriman-db\\n' > "$state_dir/ahriman.db"
+chown 643:643 "$state_dir" "$state_dir/ahriman.db"
 chmod 755 "$state_dir"
 
 cat > "$fake_bin/docker" <<'DOCKER'
