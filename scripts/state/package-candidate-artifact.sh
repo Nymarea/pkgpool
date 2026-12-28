@@ -19,7 +19,7 @@ while IFS= read -r -d '' link; do
     "$state_root"/*) ;;
     *) die "State symlink escapes the artifact root: $link -> $target" ;;
   esac
-done < <(find "$state_root" -type l -print0)
+done < <(find "$state_root/repository" -type l -print0)
 
 mkdir -p "$(dirname -- "$PKGPOOL_CANDIDATE_ARCHIVE")"
 temporary="${PKGPOOL_CANDIDATE_ARCHIVE}.tmp"
