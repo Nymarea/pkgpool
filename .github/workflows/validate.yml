@@ -63,6 +63,9 @@ jobs:
       - name: Test modular Ahriman profile trigger isolation
         run: bash scripts/test-ahriman-profiles.sh
 
+      - name: Test CI trust-boundary invariants
+        run: bash scripts/test-workflow-security.sh
+
       - name: Test safe candidate State artifact handling
         run: bash scripts/state/test-candidate-artifact.sh
 
