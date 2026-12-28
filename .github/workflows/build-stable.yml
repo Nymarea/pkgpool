@@ -137,6 +137,8 @@ jobs:
       - name: Push optional Build Cache candidate
         id: cache
         if: steps.selection.outputs.package_bases != ''
+        # Cache is disposable: never let a stalled GHCR import/push block State publication.
+        timeout-minutes: 15
         continue-on-error: true
         env:
           PKGPOOL_CACHE_IMAGE: ghcr.io/nymarea/pkgpool-build-cache
@@ -253,6 +255,8 @@ jobs:
 
       - name: Promote Build Cache after State succeeds
         if: needs.build-candidate.outputs.cache_candidate_tag != ''
+        # Promotion is also best-effort and must not hold a successful publication open.
+        timeout-minutes: 10
         continue-on-error: true
         env:
           PKGPOOL_CACHE_IMAGE: ghcr.io/nymarea/pkgpool-build-cache
