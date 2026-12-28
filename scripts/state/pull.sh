@@ -13,6 +13,8 @@ command -v stat >/dev/null 2>&1 || die "stat is required"
 
 readonly PULL_TAG="${PKGPOOL_STATE_PULL_TAG:-$PKGPOOL_STATE_TAG}"
 readonly IMAGE="$PKGPOOL_STATE_IMAGE:$PULL_TAG"
+readonly REPOSITORY="${PKGPOOL_REPOSITORY:-nymarea-stable}"
+readonly ARCHITECTURE="${PKGPOOL_ARCHITECTURE:-x86_64}"
 mkdir -p "$PKGPOOL_STATE_DIR"
 rm -f -- "$PKGPOOL_STATE_MANIFEST"
 
@@ -39,8 +41,8 @@ docker cp -a "$container_id:/var/lib/ahriman/." "$PKGPOOL_STATE_DIR/"
 # (UID/GID 643). OCI layers preserve ownership, but the database mode may be
 # read-only; normalize only the mutable database and its parent, never archives.
 repository_dir="$PKGPOOL_STATE_DIR/repository"
-repository_name_dir="$repository_dir/$PKGPOOL_REPOSITORY"
-repository_arch_dir="$repository_name_dir/$PKGPOOL_ARCHITECTURE"
+repository_name_dir="$repository_dir/$REPOSITORY"
+repository_arch_dir="$repository_name_dir/$ARCHITECTURE"
 archive_dir="$PKGPOOL_STATE_DIR/archive"
 archive_packages_dir="$archive_dir/packages"
 archive_repos_dir="$archive_dir/repos"

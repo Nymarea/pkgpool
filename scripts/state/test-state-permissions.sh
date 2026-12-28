@@ -85,6 +85,8 @@ export PKGPOOL_STATE_IMAGE=ghcr.io/example/pkgpool-state
 export PKGPOOL_STATE_TAG=main
 export PKGPOOL_STATE_DIR="$restored_state"
 export PKGPOOL_STATE_MANIFEST="$manifest_out"
+export PKGPOOL_REPOSITORY=nymarea-stable
+export PKGPOOL_ARCHITECTURE=x86_64
 
 bash "$ROOT_DIR/scripts/state/pull.sh"
 
