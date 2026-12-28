@@ -7,10 +7,12 @@ Every PKGBUILD package base has exactly one directory:
 ```text
 packages/<pkgbase>/
 ├── PKGBUILD
-├── files/       # optional local sources
-├── patches/     # optional patches
-└── keyrings/    # optional package-specific keyring data
+├── <pkgname>.install  # optional makepkg install script
+├── local source files # optional; keep beside PKGBUILD
+└── patches/           # optional patch organization
 ```
+
+makepkg expects local files referenced by `source` to reside in the same directory as the PKGBUILD. Keep source filenames unique within the package base; do not reference local source files from nested directories.
 
 The directory name must match `pkgbase` emitted by:
 
@@ -51,7 +53,7 @@ Maintainers must increment `pkgrel` when a packaging-only change affects the pro
 - Use fixed checksums such as `sha256sums` or stronger algorithms supported by makepkg.
 - Use `SKIP` only when a fixed checksum is not meaningful, with a clear reason.
 - Preserve upstream source-signature verification where available; use `validpgpkeys` for expected fingerprints.
-- Keep patches and local files inside the package base and reference them in `source`.
+- Keep local source files beside the PKGBUILD; patch organization may use a subdirectory, but local files listed in `source` must be at the package-base root.
 - Never put credentials or token-bearing URLs in PKGBUILDs.
 
 ## Dependencies and split packages

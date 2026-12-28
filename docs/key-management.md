@@ -65,7 +65,7 @@ The repository provides the architecture-independent `nymarea-keyring` package. 
 └── nymarea-revoked
 ```
 
-The package depends on `pacman` and runs `pacman-key --populate nymarea` after installation and upgrade. The hook imports the public key, applies owner-trust metadata, and processes revoked keys. The three public keyring assets are maintained under `packages/nymarea-keyring/keyrings/` and validated in CI.
+The package depends on `pacman` and runs `pacman-key --populate nymarea` after installation and upgrade. The hook imports the public key, applies owner-trust metadata, and processes revoked keys. The three public keyring assets are maintained beside the PKGBUILD at `packages/nymarea-keyring/` and validated in CI.
 
 The current primary-key fingerprint is:
 
@@ -80,7 +80,7 @@ A keyring package cannot establish trust in the key that signs that same package
 1. Download the public binary keyring from the repository's reviewed source:
 
 ```sh
-curl -fLO https://raw.githubusercontent.com/Nymarea/pkgpool/main/packages/nymarea-keyring/keyrings/nymarea.gpg
+curl -fLO https://raw.githubusercontent.com/Nymarea/pkgpool/main/packages/nymarea-keyring/nymarea.gpg
 ```
 
 2. Import it and inspect the full fingerprint:

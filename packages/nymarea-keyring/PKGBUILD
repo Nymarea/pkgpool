@@ -10,9 +10,9 @@ license=('GPL-3.0-only')
 depends=('pacman')
 install="$pkgname.install"
 source=(
-  'keyrings/nymarea.gpg'
-  'keyrings/nymarea-trusted'
-  'keyrings/nymarea-revoked'
+  'nymarea.gpg'
+  'nymarea-trusted'
+  'nymarea-revoked'
 )
 sha256sums=(
   '802239682810959fd73a1acce40a4780f7e6b1260354d1662b61eaf79fc4dd07'
@@ -21,10 +21,10 @@ sha256sums=(
 )
 
 package() {
-  install -Dm644 "$srcdir/keyrings/nymarea.gpg" \
+  install -Dm644 "$srcdir/nymarea.gpg" \
     "$pkgdir/usr/share/pacman/keyrings/nymarea.gpg"
-  install -Dm644 "$srcdir/keyrings/nymarea-trusted" \
+  install -Dm644 "$srcdir/nymarea-trusted" \
     "$pkgdir/usr/share/pacman/keyrings/nymarea-trusted"
-  install -Dm644 "$srcdir/keyrings/nymarea-revoked" \
+  install -Dm644 "$srcdir/nymarea-revoked" \
     "$pkgdir/usr/share/pacman/keyrings/nymarea-revoked"
 }

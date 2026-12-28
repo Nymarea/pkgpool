@@ -4,7 +4,7 @@ set -Eeuo pipefail
 
 ROOT_DIR="$(cd -- "$(dirname -- "$0")/.." && pwd -P)"
 readonly ROOT_DIR
-readonly KEYRING_DIR="$ROOT_DIR/packages/nymarea-keyring/keyrings"
+readonly KEYRING_DIR="$ROOT_DIR/packages/nymarea-keyring"
 
 die() {
   printf 'error: %s\n' "$*" >&2
