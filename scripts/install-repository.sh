@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Bootstrap the Nymarea pacman repository after independently verifying its key.
+# Bootstrap Nymarea's pacman repository after independently verifying its key.
 set -Eeuo pipefail
 
 readonly KEY_FINGERPRINT="4A27CE5E2C48FEDD643E7C3F5700D60C23B28F76"
@@ -49,18 +49,28 @@ mapfile -t fingerprints < <(
 
 printf 'Verified Nymarea primary fingerprint: %s\n' "$KEY_FINGERPRINT"
 
-pacman-key --add "$key_file"
-pacman-key --lsign-key "$KEY_FINGERPRINT"
-
-install -d -m 755 "$(dirname "$REPOSITORY_CONFIG")"
 cat >"$tmp_dir/repository.conf" <<EOF
 [$REPOSITORY_NAME]
 SigLevel = PackageRequired DatabaseRequired TrustedOnly
 Server = https://github.com/Nymarea/pkgpool/releases/download/\$repo-\$arch
 EOF
-install -m 644 "$tmp_dir/repository.conf" "$REPOSITORY_CONFIG"
 
 include_line="Include = $REPOSITORY_CONFIG"
+if grep -Fqx "[$REPOSITORY_NAME]" "$PACMAN_CONFIG" &&
+  ! grep -Fqx "$include_line" "$PACMAN_CONFIG"; then
+  die "$PACMAN_CONFIG already contains a [$REPOSITORY_NAME] section; remove or migrate it before using this installer"
+fi
+if [[ -e "$REPOSITORY_CONFIG" ]] &&
+  ! diff -q "$tmp_dir/repository.conf" "$REPOSITORY_CONFIG" >/dev/null; then
+  die "$REPOSITORY_CONFIG already exists with different contents; review it manually"
+fi
+
+pacman-key --add "$key_file"
+pacman-key --lsign-key "$KEY_FINGERPRINT"
+
+install -d -m 755 "$(dirname "$REPOSITORY_CONFIG")"
+install -m 644 "$tmp_dir/repository.conf" "$REPOSITORY_CONFIG"
+
 if ! grep -Fqx "$include_line" "$PACMAN_CONFIG"; then
   {
     printf '\n'
