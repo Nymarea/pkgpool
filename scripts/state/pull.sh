@@ -16,13 +16,27 @@ die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 command -v docker >/dev/null 2>&1 || die "Docker is required"
 command -v sudo >/dev/null 2>&1 || die "sudo is required"
 command -v stat >/dev/null 2>&1 || die "stat is required"
+command -v find >/dev/null 2>&1 || die "find is required"
 
 readonly PULL_TAG="${PKGPOOL_STATE_PULL_TAG:-$PKGPOOL_STATE_TAG}"
 readonly IMAGE="$PKGPOOL_STATE_IMAGE:$PULL_TAG"
 REPOSITORY="$(pkgpool_repository)"
 ARCHITECTURE="$(pkgpool_architecture)"
 readonly REPOSITORY ARCHITECTURE
-mkdir -p "$PKGPOOL_STATE_DIR"
+
+# Never overlay a restored image onto an existing State tree. A partial or
+# stale destination could otherwise retain files that are absent from the
+# image and silently produce a mixed database/repository snapshot.
+if [[ -L "$PKGPOOL_STATE_DIR" ]]; then
+  die "State destination must not be a symbolic link: $PKGPOOL_STATE_DIR"
+fi
+if [[ -e "$PKGPOOL_STATE_DIR" ]]; then
+  [[ -d "$PKGPOOL_STATE_DIR" ]] || die "State destination exists but is not a directory: $PKGPOOL_STATE_DIR"
+  existing_entry="$(find "$PKGPOOL_STATE_DIR" -mindepth 1 -maxdepth 1 -print -quit)"
+  [[ -z "$existing_entry" ]] || die "State destination is not empty; refusing to merge restored State into existing data: $PKGPOOL_STATE_DIR"
+else
+  mkdir -p "$PKGPOOL_STATE_DIR"
+fi
 rm -f -- "$PKGPOOL_STATE_MANIFEST"
 
 if ! pull_output="$(docker pull "$IMAGE" 2>&1)"; then

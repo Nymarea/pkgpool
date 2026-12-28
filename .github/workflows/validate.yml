@@ -88,6 +88,9 @@ jobs:
       - name: Test safe candidate State artifact handling
         run: bash scripts/state/test-candidate-artifact.sh
 
+      - name: Test State pull destination safety
+        run: bash scripts/state/test-pull-safety.sh
+
       - name: Validate package sources and public keyring
         run: bash scripts/validate-packages.sh
 
