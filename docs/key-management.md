@@ -7,11 +7,11 @@ pkgpool uses one dedicated OpenPGP key to sign:
 - every package archive;
 - the pacman repository database.
 
-The Publish job imports the private key into a temporary GnuPG home, marks the key as ultimately trusted for Ahriman, signs the repository database with Ahriman, signs package archives with GPG using their absolute repository paths, verifies every detached signature, and removes the temporary key home when the job exits.
+The trusted Publish job imports the private key into a temporary GnuPG home, signs the canonical pacman repository database path and every package archive with GPG, verifies every detached signature, and only then invokes Ahriman's GitHub Release upload trigger once. The temporary GnuPG home is removed when the job exits. PKGBUILD execution never receives the signing key or Release credentials.
 
 The key is not a personal key. Never commit private-key material to Git, place it in a GHCR image, include it in a Release, or expose it to PKGBUILD execution.
 
-Ahriman 2.24.0 does not support passphrase-protected signing keys. The exported CI key is therefore unencrypted. Restrict access to the GitHub Actions secret, keep a protected offline backup, and rotate the key if exposure is suspected.
+The current CI integration expects an unencrypted exported signing key so it can import it non-interactively. Restrict access to the GitHub Actions secret, keep a protected offline backup, and rotate the key if exposure is suspected. Never place the key in the build cache, State image, repository tree, or Release.
 
 ## Generate the signing key
 
