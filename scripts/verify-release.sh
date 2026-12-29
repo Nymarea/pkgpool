@@ -48,7 +48,7 @@ release_id="$(jq -r '.id // empty' <<<"$release_json")"
 remote_assets="$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases/$release_id/assets" --jq '.[] | [.name, (.digest // "")] | @tsv')"
 [[ -n "$remote_assets" ]] || die "GitHub Release has no assets: $PKGPOOL_RELEASE_TAG"
 
-mapfile -t expected_assets < <(sudo find "$repository_dir" -maxdepth 1 \\( -type f -o -type l \\) -printf '%f\n' | sort -u)
+mapfile -t expected_assets < <(sudo find "$repository_dir" -maxdepth 1 \( -type f -o -type l \) -printf '%f\n' | sort -u)
 (("${#expected_assets[@]}" > 0)) || die "local repository directory contains no publishable assets"
 
 # Release inventory must match the candidate exactly. Stale assets can keep
