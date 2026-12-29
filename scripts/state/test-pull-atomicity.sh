@@ -30,6 +30,7 @@ chown -R 643:643 "$source_state"
 cat > "$fake_bin/sudo" <<'SUDO'
 #!/usr/bin/env bash
 set -Eeuo pipefail
+printf '%s\\n' "$*" >> "$PKGPOOL_TEST_SUDO_LOG"
 exec "$@"
 SUDO
 
@@ -79,6 +80,7 @@ chmod 755 "$fake_bin/sudo" "$fake_bin/docker"
 export PATH="$fake_bin:$PATH"
 export PKGPOOL_CONFIG_FILE="$ROOT_DIR/config/pkgpool.toml"
 export PKGPOOL_TEST_DOCKER_LOG="$tmp/docker.log"
+export PKGPOOL_TEST_SUDO_LOG="$tmp/sudo.log"
 export PKGPOOL_TEST_SOURCE_STATE="$source_state"
 export PKGPOOL_TEST_SOURCE_MANIFEST="$tmp/source-manifest.json"
 export PKGPOOL_STATE_IMAGE=ghcr.io/example/pkgpool-state
@@ -104,6 +106,7 @@ export PKGPOOL_TEST_FAIL_STATE_COPY=false
 bash "$ROOT_DIR/scripts/state/pull.sh"
 [[ -s "$state_dir/ahriman.db" ]] || die "retry did not restore the Ahriman database"
 [[ -s "$manifest" ]] || die "retry did not restore the State manifest"
+grep -Fq "mv -T --" "$PKGPOOL_TEST_SUDO_LOG" || die "State directory promotion did not use privileged rename"
 [[ "$(stat -c '%u:%g' "$state_dir")" == 643:643 ]] || die "restored State root has incorrect ownership"
 [[ "$(stat -c '%u:%g' "$state_dir/ahriman.db")" == 643:643 ]] || die "restored database has incorrect ownership"
 

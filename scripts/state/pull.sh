@@ -130,7 +130,7 @@ fi
 mv -fT -- "$manifest_tmp" "$PKGPOOL_STATE_MANIFEST"
 manifest_tmp=""
 manifest_published=true
-mv -T -- "$staging_dir" "$PKGPOOL_STATE_DIR"
+sudo mv -T -- "$staging_dir" "$PKGPOOL_STATE_DIR"
 staging_dir=""
 sudo rmdir -- "$staging_parent"
 staging_parent=""
