@@ -29,7 +29,7 @@ export PKGPOOL_ARCHITECTURE="x86_64"
 PKGPOOL_REMOVED_PACKAGE_BASES=retired \
   bash "$ROOT_DIR/scripts/build-repository.sh" bootc
 grep -Fq 'package-remove retired' "$PKGPOOL_DOCKER_LOG"
-grep -Fq 'package-add --source local --no-increment --refresh --now /workspace/packages/bootc' "$PKGPOOL_DOCKER_LOG"
+grep -Fq 'package-add --source local --no-changes --no-increment --refresh --now /workspace/packages/bootc' "$PKGPOOL_DOCKER_LOG"
 remove_line="$(grep -nF 'package-remove retired' "$PKGPOOL_DOCKER_LOG" | cut -d: -f1)"
 add_line="$(grep -nF 'package-add --source local' "$PKGPOOL_DOCKER_LOG" | cut -d: -f1)"
 (( remove_line < add_line ))

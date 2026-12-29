@@ -27,7 +27,7 @@ Update affected documentation in the same branch and PR whenever code, configura
 
 - Current target: `nymarea-stable`, `x86_64`; do not imply Testing or aarch64 is published.
 - Ahriman is pinned at 2.24.0 and its official container image is pinned by digest in workflows. Do not use a floating tag.
-- Package sources live under `packages/<pkgbase>/`; directory name must match PKGBUILD `pkgbase`. Split outputs share one directory.
+- Package sources live under `packages/<pkgbase>/`; directory name must match PKGBUILD `pkgbase`. Split outputs share one directory. Every selected package base is force-queued from the current local source tree; use Ahriman `package-add --no-changes` because the Git diff selector is authoritative.
 - Repository State is authoritative; Build Cache is optional and disposable.
 - Preserve the untrusted Build / trusted staging / signed Publish boundary. PKGBUILDs must never receive signing keys, Release-write permission, or GHCR write credentials.
 - Preserve candidate artifact validation, run/attempt binding, State concurrency serialization, Release inventory and digest verification, and State promotion ordering.
@@ -71,7 +71,7 @@ Update affected documentation in the same branch and PR whenever code, configura
 - Declare runtime, build, and check dependencies accurately.
 - Never add credentials or tokenized URLs.
 - Increment `pkgrel` for packaging-only changes; reset appropriately when `pkgver` changes.
-- Keep local files referenced by `source` beside the PKGBUILD.
+- Keep local files referenced by `source` inside the package-base directory and reference them with paths relative to the PKGBUILD; nested paths such as `patches/fix.patch` are allowed.
 
 ### Documentation
 - Use concise Markdown and copyable commands.
