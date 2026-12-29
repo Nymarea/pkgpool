@@ -5,10 +5,9 @@ set -Eeuo pipefail
 ROOT_DIR="$(cd -- "$(dirname -- "$0")/.." && pwd -P)"
 tmp="$(mktemp -d)"
 trap 'rm -rf -- "$tmp"' EXIT
-mkdir -p "$tmp/bin" "$tmp/state" "$tmp/packages/alpha" "$tmp/packages/retired"
+mkdir -p "$tmp/bin" "$tmp/state"
 printf 'database\n' > "$tmp/state/ahriman.db"
 printf '[build]\n' > "$tmp/ahriman.ini"
-printf 'pkgname=alpha\n' > "$tmp/packages/alpha/PKGBUILD"
 chown -R 643:643 "$tmp/state"
 
 cat > "$tmp/bin/docker" <<'MOCK'
@@ -28,9 +27,9 @@ export PKGPOOL_ARCHITECTURE="x86_64"
 
 # Remove and build in one State candidate; removal must precede package-add.
 PKGPOOL_REMOVED_PACKAGE_BASES=retired \
-  bash "$ROOT_DIR/scripts/build-repository.sh" alpha
+  bash "$ROOT_DIR/scripts/build-repository.sh" bootc
 grep -Fq 'package-remove retired' "$PKGPOOL_DOCKER_LOG"
-grep -Fq 'package-add --source local --no-increment --refresh --now /workspace/packages/alpha' "$PKGPOOL_DOCKER_LOG"
+grep -Fq 'package-add --source local --no-increment --refresh --now /workspace/packages/bootc' "$PKGPOOL_DOCKER_LOG"
 remove_line="$(grep -nF 'package-remove retired' "$PKGPOOL_DOCKER_LOG" | cut -d: -f1)"
 add_line="$(grep -nF 'package-add --source local' "$PKGPOOL_DOCKER_LOG" | cut -d: -f1)"
 (( remove_line < add_line ))
