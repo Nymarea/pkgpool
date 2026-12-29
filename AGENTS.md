@@ -51,7 +51,8 @@ Update affected documentation in the same branch and PR whenever code, configura
 ## Shared configuration
 
 - `config/pkgpool.toml` is the source of truth for repository name, architecture, Release tag, GitHub repository slug, public signing-key fingerprint/URL, and pacman client trust settings.
-- Python scripts must read it through `scripts/pkgpool-config.py`; host-side Bash entrypoints must use `scripts/lib/pkgpool-config.sh`. Workflows load shared values once and pass them through environment variables to their steps.
+- Python scripts must read it through `scripts/pkgpool-config.py`; host-side Bash entrypoints must use `scripts/lib/pkgpool-config.sh` for the same values and their explicit environment overrides. Workflows load shared values once and pass them through environment variables to their steps.
+- The public first-install helper, `scripts/install-repository.sh`, is intentionally standalone: it must work after downloading that one file, without a Git checkout or repository-relative configuration. Its public fingerprint, key URL, repository name, and signature policy are pinned constants and must be regression-tested against `config/pkgpool.toml`.
 - Container-side signing and verification helpers intentionally consume explicit environment values supplied by the trusted caller; do not make those helpers depend on repository checkout paths.
 - GitHub workflow permissions, Environments, and secrets remain explicit workflow/account configuration, not TOML values.
 
@@ -80,22 +81,15 @@ Update affected documentation in the same branch and PR whenever code, configura
 
 ## Validation and resource discipline
 
-Run the smallest useful checks first. Documentation-only changes must not start a package build.
-
-Common Arch checks:
+On a prepared Arch development host, run the shared local validation entry point:
 
 ```sh
-find scripts -type f -name '*.sh' -print0 | xargs -0 -n1 bash -n
-python scripts/test-pkgpool-config.py
-bash scripts/test-pkgpool-runtime-config.sh
-bash scripts/test-repository-installer.sh
-bash scripts/test-ahriman-profiles.sh
-bash scripts/test-workflow-security.sh
-bash scripts/state/test-candidate-artifact.sh
-bash scripts/validate-packages.sh
+bash scripts/check.sh
 ```
 
-The `validate.yml` workflow is the authoritative PR CI. Report exactly which checks ran. Never claim a package was built, installed, or published if only static validation ran.
+For a fresh Arch development host, `bash scripts/setup-dev.sh` installs the required validation toolchain and then invokes that same entry point. The Docker-dependent Cache OCI round-trip is skipped with an explicit message when the daemon is unavailable. Neither helper compiles bootc, runs the full package-build workflow, signs with the production key, nor publishes a Release.
+
+The `validate.yml` workflow uses `scripts/check.sh` as its ordinary validation entry point and separately validates Ahriman profiles/OCI behavior with the pinned container image. Report exactly which checks ran. Never claim a package was built, installed, or published if only static validation ran.
 
 ## Communication
 

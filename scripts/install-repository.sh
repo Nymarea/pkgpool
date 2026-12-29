@@ -1,22 +1,15 @@
 #!/usr/bin/env bash
-# Bootstrap Nymarea's pacman repository after independently verifying its key.
+# Standalone first-install bootstrap for the Nymarea pacman repository.
+# This file intentionally has no checkout or repository-relative dependencies.
 set -Eeuo pipefail
 
-ROOT_DIR="$(cd -- "$(dirname -- "$0")/.." && pwd -P)"
-readonly ROOT_DIR
-
-# shellcheck source=scripts/lib/pkgpool-config.sh
-source "$ROOT_DIR/scripts/lib/pkgpool-config.sh"
-
-KEY_FINGERPRINT="$(pkgpool_config_value signing.public_key_fingerprint)"
-KEY_URL="$(pkgpool_config_value signing.public_key_url)"
-REPOSITORY_NAME="$(pkgpool_repository)"
-RELEASE_SERVER="$(pkgpool_config_value repository.release_server)"
-REPOSITORY_CONFIG="$(pkgpool_config_value client.repository_config_path)"
-PACMAN_CONFIG="$(pkgpool_config_value client.pacman_config_path)"
-SIGNATURE_POLICY="$(pkgpool_config_value client.signature_policy)"
-readonly KEY_FINGERPRINT KEY_URL REPOSITORY_NAME RELEASE_SERVER
-readonly REPOSITORY_CONFIG PACMAN_CONFIG SIGNATURE_POLICY
+readonly KEY_FINGERPRINT="4A27CE5E2C48FEDD643E7C3F5700D60C23B28F76"
+readonly KEY_URL="https://raw.githubusercontent.com/Nymarea/pkgpool/main/packages/nymarea-keyring/nymarea.gpg"
+readonly REPOSITORY_NAME="nymarea-stable"
+readonly RELEASE_SERVER='https://github.com/Nymarea/pkgpool/releases/download/$repo-$arch'
+readonly REPOSITORY_CONFIG="/etc/pacman.d/nymarea-stable.conf"
+readonly PACMAN_CONFIG="/etc/pacman.conf"
+readonly SIGNATURE_POLICY="PackageRequired DatabaseRequired TrustedOnly"
 
 die() {
   printf 'error: %s\n' "$*" >&2
@@ -28,14 +21,29 @@ if (( EUID != 0 )); then
   exec sudo -- bash "$0" "$@"
 fi
 
-for command_name in curl gpg pacman-key pacman grep install mktemp diff python awk; do
-  command -v "$command_name" >/dev/null 2>&1 || die "required command not found: $command_name"
+command -v pacman >/dev/null 2>&1 || die "pacman is required; this installer supports Arch Linux and pacman-based systems"
+[[ -f "$PACMAN_CONFIG" && ! -L "$PACMAN_CONFIG" ]] || die "expected a regular, non-symlink pacman configuration at $PACMAN_CONFIG"
+
+missing=()
+for command_name in curl gpg awk grep diff install mktemp; do
+  command -v "$command_name" >/dev/null 2>&1 || missing+=("$command_name")
 done
 
-[[ -f "$PACMAN_CONFIG" ]] || die "pacman configuration not found: $PACMAN_CONFIG"
+if (( ${#missing[@]} > 0 )); then
+  printf 'Installing required bootstrap packages (curl and gnupg) with a normal system upgrade...\n'
+  pacman -Syu --needed curl gnupg
+fi
+
+for command_name in curl gpg awk grep diff install mktemp pacman-key; do
+  command -v "$command_name" >/dev/null 2>&1 || die "required command not found after dependency installation: $command_name"
+done
 
 tmp_dir="$(mktemp -d)"
+config_tmp=""
+pacman_tmp=""
 cleanup() {
+  [[ -z "$config_tmp" ]] || rm -f -- "$config_tmp"
+  [[ -z "$pacman_tmp" ]] || rm -f -- "$pacman_tmp"
   rm -rf -- "$tmp_dir"
 }
 trap cleanup EXIT
@@ -59,6 +67,10 @@ mapfile -t fingerprints < <(
 
 printf 'Verified Nymarea primary fingerprint: %s\n' "$KEY_FINGERPRINT"
 
+if [[ -L "$REPOSITORY_CONFIG" ]]; then
+  die "$REPOSITORY_CONFIG is a symlink; refusing to overwrite it"
+fi
+
 cat >"$tmp_dir/repository.conf" <<EOF
 [$REPOSITORY_NAME]
 SigLevel = $SIGNATURE_POLICY
@@ -75,18 +87,30 @@ if [[ -e "$REPOSITORY_CONFIG" ]] &&
   die "$REPOSITORY_CONFIG already exists with different contents; review it manually"
 fi
 
+# Import and locally trust only after the downloaded key matches the pinned
+# primary fingerprint. Never relax pacman's package/database signature policy.
 pacman-key --add "$key_file"
 pacman-key --lsign-key "$KEY_FINGERPRINT"
 
 install -d -m 755 "$(dirname -- "$REPOSITORY_CONFIG")"
-install -m 644 "$tmp_dir/repository.conf" "$REPOSITORY_CONFIG"
+if [[ ! -e "$REPOSITORY_CONFIG" ]]; then
+  config_tmp="$(mktemp "$(dirname -- "$REPOSITORY_CONFIG")/.nymarea-stable.conf.XXXXXX")"
+  install -m 644 "$tmp_dir/repository.conf" "$config_tmp"
+  mv -f -- "$config_tmp" "$REPOSITORY_CONFIG"
+  config_tmp=""
+fi
 
 if ! grep -Fqx "$include_line" "$PACMAN_CONFIG"; then
+  pacman_tmp="$(mktemp "$(dirname -- "$PACMAN_CONFIG")/.pacman.conf.XXXXXX")"
+  cat "$PACMAN_CONFIG" >"$pacman_tmp"
   {
-    printf '\n'
-    printf '# Nymarea Stable package repository\n'
+    printf '\n# Nymarea Stable package repository\n'
     printf '%s\n' "$include_line"
-  } >>"$PACMAN_CONFIG"
+  } >>"$pacman_tmp"
+  chmod --reference="$PACMAN_CONFIG" "$pacman_tmp"
+  chown --reference="$PACMAN_CONFIG" "$pacman_tmp"
+  mv -f -- "$pacman_tmp" "$PACMAN_CONFIG"
+  pacman_tmp=""
 fi
 
 printf 'Configured %s with mandatory package and database signatures.\n' "$REPOSITORY_NAME"

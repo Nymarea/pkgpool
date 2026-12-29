@@ -6,6 +6,16 @@ Thanks for helping maintain Nymarea's package repository.
 
 All changes must be developed on a dedicated branch and submitted through a pull request to `main`. Do not commit directly to `main`, even for documentation-only changes.
 
+For a fresh Arch development host, run the repository bootstrap and validation command:
+
+```sh
+git clone https://github.com/Nymarea/pkgpool.git
+cd pkgpool
+bash scripts/setup-dev.sh
+```
+
+For an already prepared environment, run `bash scripts/check.sh` directly. Docker-dependent OCI checks run when the daemon is available; start it explicitly with `sudo systemctl start docker` if needed.
+
 1. Start from an up-to-date `main`.
 2. Create a focused branch, for example `docs/update-install-guide`, `fix/state-validation`, `ci/harden-publisher`, or `package/update-bootc`.
 3. Make a small, reviewable set of changes.
@@ -29,21 +39,15 @@ AI coding agents must follow [AGENTS.md](AGENTS.md). Specialized profiles are un
 
 ## Validation
 
-On Arch Linux:
+The local validation suite mirrors the ordinary CI checks:
 
 ```sh
-sudo pacman -S --needed base-devel namcap shellcheck actionlint gnupg jq python
-find scripts -type f -name '*.sh' -print0 | xargs -0 -n1 bash -n
-bash scripts/test-repository-installer.sh
-bash scripts/test-ahriman-profiles.sh
-bash scripts/test-workflow-security.sh
-bash scripts/state/test-candidate-artifact.sh
-bash scripts/validate-packages.sh
+bash scripts/check.sh
 ```
 
-The PR workflow also runs actionlint, ShellCheck, package metadata checks, keyring validation, State/Cache tests, and Ahriman profile validation. It does not publish packages or require the production signing key.
+The PR workflow also validates Ahriman profiles and OCI contexts with the pinned Ahriman image. It does not publish packages or require the production signing key.
 
-Validation does not build and install every package. A successful build and installation test are still required before a package is treated as production-ready. Avoid manually dispatching the full package-build workflow for documentation or CI-only changes.
+Validation does not build and install every package. The keyring package receives a small package build/inspection test; bootc compilation is isolated to its dedicated workflow and must not be started for unrelated changes. Avoid manually dispatching full package-build workflows for documentation or CI-only changes.
 
 ## Security and credentials
 

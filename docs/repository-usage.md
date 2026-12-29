@@ -11,17 +11,20 @@ Testing and aarch64 endpoints are reserved and are not published.
 
 ## First-time installation
 
-The first trust decision must be made out of band. A keyring package cannot bootstrap trust in the key that signs itself.
+The first trust decision must be made out of band: a keyring package cannot bootstrap trust in the key that signs itself. Independently verify the full primary fingerprint before running the installer.
 
-The recommended installer downloads the public key over HTTPS, verifies its exact primary fingerprint, imports and locally trusts the key, writes a dedicated pacman repository configuration drop-in, and installs `nymarea-keyring`.
-
-Clone the repository, inspect the installer, then run it:
+Download only the standalone installer (no repository clone is required):
 
 ```sh
-git clone --depth 1 https://github.com/Nymarea/pkgpool.git
-cd pkgpool
-less scripts/install-repository.sh
-sudo bash scripts/install-repository.sh
+curl --fail --location --proto '=https' --tlsv1.2 \
+  --output nymarea-install.sh \
+  https://raw.githubusercontent.com/Nymarea/pkgpool/main/scripts/install-repository.sh
+```
+
+Review the downloaded script, verify the fingerprint through an independently trusted Nymarea channel, then execute it:
+
+```sh
+sudo bash nymarea-install.sh
 ```
 
 Expected primary fingerprint:
@@ -30,9 +33,9 @@ Expected primary fingerprint:
 4A27CE5E2C48FEDD643E7C3F5700D60C23B28F76
 ```
 
-Verify that value through an independently trusted Nymarea channel before running the installer. The script pins this fingerprint and fails if the downloaded key differs. It does not disable package or database signature verification.
+The installer is self-contained and does not require a Git checkout, Python, or any repository-relative files. It checks the downloaded key's exact primary fingerprint before importing or locally trusting it. If `curl` or `gnupg` is missing, it installs those bootstrap dependencies through a normal `pacman -Syu` transaction. It then writes the dedicated pacman repository drop-in, adds its Include line once, and installs `nymarea-keyring`.
 
-The installer creates `/etc/pacman.d/nymarea-stable.conf` and adds an `Include` line to `/etc/pacman.conf` if needed. The repository stanza is:
+The configured repository stanza is:
 
 ```ini
 [nymarea-stable]
@@ -47,7 +50,7 @@ The same stanza is available as [a standalone configuration file](../config/pacm
 If you prefer not to run the helper, download and inspect the key yourself:
 
 ```sh
-curl --fail --location --output nymarea.gpg \
+curl --fail --location --proto '=https' --tlsv1.2 --output nymarea.gpg \
   https://raw.githubusercontent.com/Nymarea/pkgpool/main/packages/nymarea-keyring/nymarea.gpg
 gpg --show-keys --with-fingerprint nymarea.gpg
 ```

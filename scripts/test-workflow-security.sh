@@ -9,6 +9,7 @@ python3 - "$ROOT_DIR/.github/workflows/build-stable.yml" \
   "$ROOT_DIR/.github/workflows/initialize-ahriman.yml" \
   "$ROOT_DIR/scripts/publish-repository.sh" \
   "$ROOT_DIR/.github/workflows/validate.yml" \
+  "$ROOT_DIR/scripts/check.sh" \
   "$ROOT_DIR/.github/workflows/validate-bootc.yml" \
   "$ROOT_DIR/scripts/state/publish.sh" \
   "$ROOT_DIR/scripts/verify-release.sh" <<'PY'
@@ -22,6 +23,7 @@ import sys
     init_path,
     publish_script_path,
     validation_path,
+    check_script_path,
     bootc_validation_path,
     state_publish_path,
     release_verify_path,
@@ -31,6 +33,7 @@ publisher_workflow = publisher_path.read_text(encoding="utf-8")
 initialize = init_path.read_text(encoding="utf-8")
 publish_script = publish_script_path.read_text(encoding="utf-8")
 validation = validation_path.read_text(encoding="utf-8")
+check_script = check_script_path.read_text(encoding="utf-8")
 bootc_validation = bootc_validation_path.read_text(encoding="utf-8")
 state_publish = state_publish_path.read_text(encoding="utf-8")
 release_verify = release_verify_path.read_text(encoding="utf-8")
@@ -110,8 +113,9 @@ require(re.search(r"^  queue: max$", build, re.MULTILINE) is not None and
         "cancel-in-progress: false" in build and
         "cancel-in-progress: false" in initialize,
         "State writer workflows must queue pending runs instead of replacing them")
-require('unexpected key "queue" for "concurrency" section' in validation,
-        "actionlint suppression must be limited to the documented concurrency.queue schema gap")
+require("scripts/check.sh" in validation and
+        'unexpected key "queue" for "concurrency" section' in check_script,
+        "the shared validation entry point must own the narrowly scoped actionlint concurrency.queue suppression")
 require("if: github.ref == 'refs/heads/main'" in stager and
         "github.run_id" in stager and "github.run_attempt" in stager and
         "github.event.workflow_run" not in publisher_workflow,

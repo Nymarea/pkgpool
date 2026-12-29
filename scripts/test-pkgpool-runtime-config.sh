@@ -21,8 +21,10 @@ source "$ROOT_DIR/scripts/lib/pkgpool-config.sh"
 [[ "$(PKGPOOL_GITHUB_REPOSITORY=override/repo GITHUB_REPOSITORY=workflow/repo pkgpool_github_repository)" == "override/repo" ]]
 
 # Host-side entrypoints must consume shared defaults rather than duplicating them.
+# The public first-install script is deliberately standalone for curl-only
+# distribution; its pinned values are checked against pkgpool.toml separately
+# by test-repository-installer.sh.
 for script in \
-  scripts/install-repository.sh \
   scripts/build-repository.sh \
   scripts/publish-repository.sh \
   scripts/restore-or-initialize-state.sh \

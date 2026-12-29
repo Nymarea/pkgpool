@@ -1,12 +1,41 @@
 # Development workflow
 
-This guide describes the standard local workflow for humans and AI agents. Repository-wide rules are in [AGENTS.md](../AGENTS.md); contribution requirements are in [CONTRIBUTING.md](../CONTRIBUTING.md).
+This guide is the operational entry point for human and AI contributors. Repository-wide rules are in [AGENTS.md](../AGENTS.md); contribution requirements are in [CONTRIBUTING.md](../CONTRIBUTING.md).
 
-## 1. Prepare a clean branch
+## 1. Bootstrap an Arch development host
+
+For a fresh Arch Linux or pacman-based development host, clone the source once and run the setup helper:
 
 ```sh
 git clone https://github.com/Nymarea/pkgpool.git
 cd pkgpool
+bash scripts/setup-dev.sh
+```
+
+The helper installs the same core validation dependencies used by CI: `base-devel`, `git`, `curl`, `namcap`, `shellcheck`, `actionlint`, `util-linux`, `gnupg`, `libarchive`, `jq`, `python`, `docker`, and `sudo`. It then invokes `scripts/check.sh`, which runs the local validation suite in a consistent order.
+
+To run checks again without installing packages:
+
+```sh
+bash scripts/check.sh
+```
+
+The setup performs a normal `pacman -Syu` dependency installation. It does not configure Git identity, create signing keys, modify GitHub settings, access production secrets, compile bootc, build the full package set, or publish anything.
+
+### Docker-dependent checks
+
+The State-context regression uses a mocked Docker CLI and always runs. The real Build-Cache OCI round-trip test runs only when the Docker daemon is available. Start it explicitly when desired:
+
+```sh
+sudo systemctl start docker
+bash scripts/check.sh
+```
+
+The helper does not enable Docker at boot or change group membership. If Docker is unavailable, the suite reports that the Cache OCI round-trip was skipped; all other checks still run. Ahriman profile validation in hosted CI uses the pinned Ahriman container image.
+
+## 2. Prepare a clean branch
+
+```sh
 git switch main
 git pull --ff-only origin main
 git switch -c docs/describe-your-change
@@ -14,7 +43,7 @@ git switch -c docs/describe-your-change
 
 Use a task-specific prefix: `docs/`, `feat/`, `fix/`, `ci/`, `package/`, or `refactor/`. Never work directly on `main`.
 
-## 2. Understand the affected subsystem
+## 3. Understand the affected subsystem
 
 Read the relevant architecture and operational guide before editing:
 
@@ -25,44 +54,36 @@ Read the relevant architecture and operational guide before editing:
 
 Search existing scripts and tests before introducing a helper. Prefer extending a generic helper over adding package-specific logic to shared infrastructure.
 
-## 3. Shared repository configuration
+## 4. Shared repository configuration
 
-`config/pkgpool.toml` is the source of truth for repository identity, the GitHub repository slug, the public key fingerprint and download URL, the Release server template, and client-side pacman paths and signature policy. Python tooling reads scalar values through `scripts/pkgpool-config.py`; host-side Bash entrypoints use `scripts/lib/pkgpool-config.sh` for the same values and their explicit environment overrides. Container-side signing and verification helpers receive repository identity through their caller environment. Do not duplicate repository identity, Release tag, or client trust values in scripts or tests. Ahriman-specific configuration remains under `config/ahriman/`, while GitHub permissions, environments, and secrets remain in workflow definitions and GitHub settings.
+`config/pkgpool.toml` is the source of truth for repository identity, the GitHub repository slug, the public key fingerprint and download URL, the Release server template, and client-side pacman paths and signature policy. Python tooling reads scalar values through `scripts/pkgpool-config.py`; host-side Bash entrypoints use `scripts/lib/pkgpool-config.sh` for the same values and their explicit environment overrides. Container-side signing and verification helpers receive repository identity through their caller environment. The standalone end-user installer is intentionally independent of the checkout and pins the public bootstrap values; `scripts/test-repository-installer.sh` verifies they remain synchronized with the TOML source of truth. Ahriman-specific configuration remains under `config/ahriman/`, while GitHub permissions, environments, and secrets remain in workflow definitions and GitHub settings.
 
-## 4. CI trigger and runner-cost boundaries
+## 5. CI trigger and runner-cost boundaries
 
 The Stable build workflow is deliberately limited to package sources, Ahriman configuration, OCI build context, and the two scripts that directly control package selection/build execution. It does not watch documentation or every script change. The ordinary validation workflow covers documentation and maintenance scripts. The separate bootc validation workflow compiles bootc automatically only when `packages/bootc/` changes; its manual dispatch is available when a full bootc test is explicitly needed for other work. Keep these filters narrow, and update `scripts/test-workflow-security.sh` whenever their intended scope changes.
 
 Do not trigger the full Stable build, Publish workflow, or bootc compilation for documentation-only or test-harness-only changes. Production signing is not part of local validation.
 
-## 5. Keep implementation and docs together
-
-Update the relevant documentation in the same branch. Check that README claims, commands, workflow names, environment names, package versions, image digests, and security descriptions match implementation.
-
-Do not add package archives, Ahriman State, Cache data, build output, credentials, or private signing keys to Git.
-
 ## 6. Run focused validation
 
-On Arch Linux, install validation dependencies:
+The full local suite is:
 
 ```sh
-sudo pacman -S --needed base-devel namcap shellcheck actionlint gnupg jq python
+bash scripts/check.sh
 ```
 
-Run relevant checks:
+It performs shell syntax and ShellCheck checks, actionlint, configuration and installer regression tests, State/Cache safety and recovery tests, package metadata validation, signing-isolation and Release verification tests, and a small keyring package build/inspection. The mocked State-context test always runs; the real Cache OCI round-trip runs only when the daemon is available.
+
+For an individual shell script, use:
 
 ```sh
-find scripts -type f -name '*.sh' -print0 | xargs -0 -n1 bash -n
-python scripts/test-pkgpool-config.py
-bash scripts/test-pkgpool-runtime-config.sh
-bash scripts/test-repository-installer.sh
-bash scripts/test-ahriman-profiles.sh
-bash scripts/test-workflow-security.sh
-bash scripts/state/test-candidate-artifact.sh
-bash scripts/validate-packages.sh
+bash -n scripts/path/to-script.sh
+shellcheck --severity=warning scripts/path/to-script.sh
 ```
 
-For workflow edits, run `actionlint`. For shell edits, run ShellCheck. For PKGBUILD edits, run `makepkg --printsrcinfo` and `namcap` through package validation.
+For workflow edits, run actionlint. For PKGBUILD edits, run `makepkg --printsrcinfo` and `namcap` through package validation.
+
+The local suite does not compile bootc or build every package. No production key is required and no Release is published.
 
 ## 7. Review and open a pull request
 
