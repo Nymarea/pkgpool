@@ -7,8 +7,8 @@ die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 : "${PKGPOOL_STATE_DIR:?PKGPOOL_STATE_DIR is required}"
 : "${PKGPOOL_CANDIDATE_ARCHIVE:?PKGPOOL_CANDIDATE_ARCHIVE is required}"
 [[ -s "$PKGPOOL_STATE_DIR/ahriman.db" ]] || die "Ahriman database is missing"
-[[ ! -e "$PKGPOOL_STATE_DIR/ahriman.db-wal" && ! -e "$PKGPOOL_STATE_DIR/ahriman.db-shm" ]] ||
-  die "SQLite WAL/SHM sidecars remain; close Ahriman before packaging"
+[[ ! -e "$PKGPOOL_STATE_DIR/ahriman.db-journal" && ! -e "$PKGPOOL_STATE_DIR/ahriman.db-wal" && ! -e "$PKGPOOL_STATE_DIR/ahriman.db-shm" ]] ||
+  die "SQLite journal/WAL/SHM sidecars remain; close Ahriman before packaging"
 command -v realpath >/dev/null 2>&1 || die "realpath is required"
 command -v tar >/dev/null 2>&1 || die "GNU tar is required"
 
