@@ -2,8 +2,11 @@
 # Smoke-test the ownership-preserving Build Cache OCI import/export path.
 set -Eeuo pipefail
 
+ROOT_DIR="$(cd -- "$(dirname -- "$0")/../.." && pwd -P)"
+readonly ROOT_DIR
+
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
-for command_name in docker jq sudo tar stat setpriv; do
+for command_name in docker jq sudo tar stat setpriv python3; do
   command -v "$command_name" >/dev/null 2>&1 || die "$command_name is required"
 done
 
@@ -13,6 +16,7 @@ source_root="$tmp/source"
 metadata_dir="$tmp/metadata"
 restore_root="$tmp/restore"
 manifest_out="$tmp/restored-manifest.json"
+member_list="$tmp/cache-members.list"
 image="pkgpool-cache-roundtrip:${GITHUB_RUN_ID:-local}-${GITHUB_RUN_ATTEMPT:-1}"
 container_id=""
 
@@ -60,14 +64,15 @@ sudo tar --numeric-owner --xattrs --xattrs-include='*' --acls --selinux \
 container_id="$(docker create "$image" /bin/true)"
 docker cp "$container_id:/metadata/manifest.json" "$manifest_out"
 
-# This is the same filtered extraction used by pull-cache.sh.
+# Validate the untrusted export before passing it to root-owned tar.
+docker export "$container_id" |
+  python3 "$ROOT_DIR/scripts/state/validate-cache-export.py" "$member_list"
+
+# This is the same exact-member extraction used by pull-cache.sh.
 docker export "$container_id" |
   sudo tar -xpf - --numeric-owner --same-owner --same-permissions \
     --xattrs --xattrs-include='*' --acls --selinux --strip-components=3 \
-    -C "$restore_root" --wildcards \
-    'var/lib/ahriman/chroot*' \
-    'var/lib/ahriman/cache*' \
-    'var/lib/ahriman/pacman*'
+    -C "$restore_root" --null --files-from="$member_list"
 
 root_file="$restore_root/chroot/nymarea-stable/root/etc/root-owned"
 ahriman_file="$restore_root/chroot/nymarea-stable/root/etc/ahriman-owned"
