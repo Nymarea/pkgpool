@@ -30,7 +30,8 @@ Update affected documentation in the same branch and PR whenever code, configura
 - Package sources live under `packages/<pkgbase>/`; directory name must match PKGBUILD `pkgbase`. Split outputs share one directory.
 - Repository State is authoritative; Build Cache is optional and disposable.
 - Preserve the untrusted Build / trusted staging / signed Publish boundary. PKGBUILDs must never receive signing keys, Release-write permission, or GHCR write credentials.
-- Preserve candidate artifact validation, run/attempt binding, State concurrency serialization, Release digest verification, and State promotion ordering.
+- Preserve candidate artifact validation, run/attempt binding, State concurrency serialization, Release inventory and digest verification, and State promotion ordering.
+- Build, trusted Publish, and initialization must share `pkgpool-ahriman-state` with `queue: max` and `cancel-in-progress: false`; do not revert to the default single-pending-run behavior.
 - Package deletion is not an ordinary source change. Do not remove a package without a reviewed retirement process.
 - The current bootc PKGBUILD disables default features and enables `install-to-disk`. SELinux is roadmap-only: do not add `libselinux`, `libsepol`, or enable SELinux features without an explicit architecture decision and system integration.
 - Public keyring files may contain public keys only. Private signing material must never enter Git, OCI images, Cache, artifacts, Releases, logs, or PRs.
@@ -38,7 +39,7 @@ Update affected documentation in the same branch and PR whenever code, configura
 ## GitHub Actions and secrets
 
 - Build: `.github/workflows/build-stable.yml`; keep it unprivileged with read-only GHCR access.
-- Trusted publisher: `.github/workflows/publish-stable.yml`; triggered by successful `workflow_run` events from `main`, checks out trusted `main`, and does not execute PKGBUILD build functions.
+- Trusted publisher: `.github/workflows/publish-stable.yml`; reusable via `workflow_call` only from the successful main-only Build workflow, checks out the exact caller commit, and does not execute PKGBUILD build functions.
 - Environments: `pkgpool-state` and `pkgpool-publish`, both restricted to `main`.
 - Private signing secret: `PKGPOOL_RELEASE_SIGNING_KEY`, scoped to `pkgpool-publish`.
 - Public fingerprint variable: `PKGPOOL_GPG_KEY`.

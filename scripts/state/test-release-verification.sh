@@ -65,9 +65,18 @@ export PKGPOOL_TEST_REMOTE_ASSETS="$remote_assets"
 
 bash "$ROOT_DIR/scripts/verify-release.sh"
 
+# A stale package left in the mutable GitHub Release must block promotion.
+printf 'retired package bytes\n' > "$remote_assets/retired-0.1-1-any.pkg.tar.zst"
+if output="$(bash "$ROOT_DIR/scripts/verify-release.sh" 2>&1)"; then
+  die "Release verification accepted an asset absent from candidate State"
+fi
+grep -Fq 'assets absent from the candidate State' <<<"$output" ||
+  die "stale Release asset was rejected for an unexpected reason: $output"
+rm "$remote_assets/retired-0.1-1-any.pkg.tar.zst"
+
 printf 'tampered package bytes\n' > "$remote_assets/example-1-1-any.pkg.tar.zst"
 if bash "$ROOT_DIR/scripts/verify-release.sh" >/dev/null 2>&1; then
   die "Release verification accepted an asset whose digest differs from local State"
 fi
 
-printf 'Release verification test passed: matching assets succeed and tampered assets fail.\n'
+printf 'Release verification test passed: exact inventory succeeds; stale and tampered assets fail.\n'

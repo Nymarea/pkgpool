@@ -10,7 +10,8 @@ python3 - "$ROOT_DIR/.github/workflows/build-stable.yml" \
   "$ROOT_DIR/scripts/publish-repository.sh" \
   "$ROOT_DIR/.github/workflows/validate.yml" \
   "$ROOT_DIR/.github/workflows/validate-bootc.yml" \
-  "$ROOT_DIR/scripts/state/publish.sh" <<'PY'
+  "$ROOT_DIR/scripts/state/publish.sh" \
+  "$ROOT_DIR/scripts/verify-release.sh" <<'PY'
 from pathlib import Path
 import re
 import sys
@@ -23,6 +24,7 @@ import sys
     validation_path,
     bootc_validation_path,
     state_publish_path,
+    release_verify_path,
 ) = map(Path, sys.argv[1:])
 build = build_path.read_text(encoding="utf-8")
 publisher_workflow = publisher_path.read_text(encoding="utf-8")
@@ -31,6 +33,7 @@ publish_script = publish_script_path.read_text(encoding="utf-8")
 validation = validation_path.read_text(encoding="utf-8")
 bootc_validation = bootc_validation_path.read_text(encoding="utf-8")
 state_publish = state_publish_path.read_text(encoding="utf-8")
+release_verify = release_verify_path.read_text(encoding="utf-8")
 
 
 def job_block(source: str, name: str) -> str:
@@ -56,6 +59,7 @@ def section(source: str, start: str, end: str) -> str:
 
 
 builder = job_block(build, "build-candidate")
+caller_publisher = job_block(build, "publish")
 stager = job_block(publisher_workflow, "stage-candidate")
 publisher = job_block(publisher_workflow, "publish")
 initializer = job_block(initialize, "initialize")
@@ -87,17 +91,34 @@ require("actions/upload-artifact@v4" in builder and
         "scripts/state/package-candidate-artifact.sh" in builder and
         "candidate.json" in builder,
         "package build must upload only a data artifact and run metadata")
-require("workflow_run:" in publisher_workflow and
-        "branches:\n      - main" in publisher_workflow and
-        "Build Stable x86_64 repository" in publisher_workflow,
-        "privileged publisher must be triggered only by main build runs")
+require("workflow_call:" in publisher_workflow and "workflow_run:" not in publisher_workflow,
+        "trusted publisher must be a reusable workflow, not an independently queued workflow_run")
+require("uses: ./.github/workflows/publish-stable.yml" in caller_publisher and
+        "needs: build-candidate" in caller_publisher and
+        "github.ref == 'refs/heads/main'" in caller_publisher,
+        "main Build workflow must call the trusted publisher only after its Build job")
+require(re.search(r"^      actions: read$", caller_publisher, re.MULTILINE) is not None and
+        re.search(r"^      contents: write$", caller_publisher, re.MULTILINE) is not None and
+        re.search(r"^      packages: write$", caller_publisher, re.MULTILINE) is not None,
+        "reusable publisher caller must grant only its required permissions")
 require("group: pkgpool-ahriman-state" in build and
-        "group: pkgpool-ahriman-state" in publisher_workflow and
-        "group: pkgpool-ahriman-state" in initialize,
-        "build, publish, and initialization must share one State concurrency lock")
-require("github.event.workflow_run.head_branch == 'main'" in stager and
-        "github.event.workflow_run.conclusion == 'success'" in stager,
-        "candidate staging must accept only successful main build runs")
+        "group: pkgpool-ahriman-state" in initialize and
+        "concurrency:" not in publisher_workflow,
+        "the caller Build run must hold the shared State lock through the reusable publisher")
+require(re.search(r"^  queue: max$", build, re.MULTILINE) is not None and
+        re.search(r"^  queue: max$", initialize, re.MULTILINE) is not None and
+        "cancel-in-progress: false" in build and
+        "cancel-in-progress: false" in initialize,
+        "State writer workflows must queue pending runs instead of replacing them")
+require('unexpected key "queue" for "concurrency" section' in validation,
+        "actionlint suppression must be limited to the documented concurrency.queue schema gap")
+require("if: github.ref == 'refs/heads/main'" in stager and
+        "github.run_id" in stager and "github.run_attempt" in stager and
+        "github.event.workflow_run" not in publisher_workflow,
+        "candidate staging must bind its artifact to the current main Build run")
+require("actions/download-artifact@v4" in stager and
+        "github-token:" not in stager and "run-id:" not in stager,
+        "reusable publisher must download the candidate from its own workflow run")
 require("name: pkgpool-state" in stager and
         re.search(r"^      packages: write$", stager, re.MULTILINE) is not None,
         "candidate staging must use the protected pkgpool-state environment")
@@ -113,14 +134,18 @@ require("name: pkgpool-publish" in publisher and
 require("PKGPOOL_RELEASE_SIGNING_KEY" in publish_script and
         "PKGPOOL_GPG_PRIVATE_KEY" not in publish_script,
         "publisher script must consume only the environment-scoped signing variable")
+require("unexpected=()" in release_verify and
+        "assets absent from the candidate State" in release_verify,
+        "Release verification must reject assets absent from the candidate State")
 require('readonly GNUPGHOME_DIR="$PKGPOOL_STATE_DIR/.gnupg"' not in publish_script and
         'mktemp -d "${RUNNER_TEMP:-/tmp}/pkgpool-gnupg.' in publish_script and
         '! -e "$PKGPOOL_STATE_DIR/.gnupg"' in publish_script,
         "temporary GnuPG home must be created outside State and State symlinks must be rejected")
 require('! -e "$PKGPOOL_STATE_DIR/.gnupg"' in state_publish,
         "State snapshot publisher must reject any GnuPG home inside authoritative State")
-require("ref: main" in publisher,
-        "privileged publisher must check out trusted main source")
+require("ref: ${{ github.sha }}" in stager and
+        "ref: ${{ github.sha }}" in publisher,
+        "publisher jobs must check out the exact trusted caller commit")
 require("if: github.ref == 'refs/heads/main'" in initializer and
         "name: pkgpool-state" in initializer,
         "State initialization must be main-only and use pkgpool-state")

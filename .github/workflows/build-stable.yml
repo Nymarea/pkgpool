@@ -26,6 +26,7 @@ permissions:
 
 concurrency:
   group: pkgpool-ahriman-state
+  queue: max
   cancel-in-progress: false
 
 jobs:
@@ -34,6 +35,8 @@ jobs:
     name: Build candidate without publication credentials
     runs-on: ubuntu-24.04
     timeout-minutes: 360
+    outputs:
+      package_bases: ${{ steps.selection.outputs.package_bases }}
     permissions:
       contents: read
       packages: read
@@ -165,3 +168,13 @@ jobs:
         if: steps.selection.outputs.package_bases == ''
         run: echo "No package-base changes were found; publication was skipped."
 
+
+  publish:
+    name: Sign, verify, and publish the candidate
+    needs: build-candidate
+    if: github.ref == 'refs/heads/main' && needs.build-candidate.outputs.package_bases != ''
+    permissions:
+      actions: read
+      contents: write
+      packages: write
+    uses: ./.github/workflows/publish-stable.yml

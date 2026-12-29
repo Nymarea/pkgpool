@@ -5,12 +5,12 @@ This repository separates package execution from publication credentials. The se
 ## Workflow trust model
 
 1. **Build candidate** runs PKGBUILDs on an ephemeral runner. It has read-only GHCR access, no signing key, and no GHCR write permission. It restores the canonical State, builds selected package bases, then uploads a short-lived State artifact and run metadata. A manual dispatch against a non-main ref is skipped.
-2. **Trusted publisher workflow** is triggered by `workflow_run` and is loaded from the default branch. It accepts only successful build runs whose source branch is `main`; it checks the artifact's run ID, attempt, and source commit before processing it.
-3. **Stage candidate** checks out trusted `main`, validates and safely extracts the artifact, and publishes the candidate State to GHCR. It does not execute PKGBUILDs.
-4. **Publish** restores and verifies that candidate, signs package archives and repository metadata, publishes the Release assets, verifies their server-reported digests, and only then advances the canonical State. Its temporary GnuPG home is created under the Runner's temporary directory, outside Repository State, and removed on exit. The publisher rejects any pre-existing `.gnupg` path in State so candidate-controlled symlinks cannot redirect the signing key into a snapshot layer.
+2. **Trusted reusable publisher** is called by the main-only Build workflow after the unprivileged Build job succeeds. It runs in the same workflow run but on separate ephemeral jobs/runners, checks out the exact caller commit, and validates the artifact's run ID, attempt, and source commit.
+3. **Stage candidate** safely extracts the untrusted artifact and publishes the candidate State to GHCR. It does not execute PKGBUILDs.
+4. **Publish** restores and verifies that candidate, signs package archives and repository metadata, publishes the Release assets, requires an exact match between Release and local asset inventories, verifies server-reported digests, and only then advances the canonical State. Its temporary GnuPG home is created under the Runner's temporary directory, outside Repository State, and removed on exit. The publisher rejects any pre-existing `.gnupg` path in State so candidate-controlled symlinks cannot redirect the signing key into a snapshot layer.
 5. **Build Cache** remains optional. Cache publication is best-effort and happens in the credentialed staging job, never in the package-execution job.
 
-The build, initialization, and trusted publisher workflows share the same State concurrency group so restore/build/publish cycles cannot overlap.
+The top-level Build workflow holds the State concurrency group from State restore through the reusable Publish job; initialization uses the same group. Both use `queue: max` and `cancel-in-progress: false`, retaining up to 100 pending workflow runs. Because Build and Publish are one workflow run, a subsequent Build cannot start between candidate creation and publication. GitHub orders queued runs by queue-entry time, not necessarily event dispatch time. A full queue rejects additional runs.
 
 The candidate artifact is untrusted input. Its extractor rejects absolute paths, traversal components, hard links, special files, symlink escapes, and writes through symlink parents. Numeric ownership and permissions are preserved for Ahriman's UID/GID 643. The transfer and extraction path also enforces an 8 GiB expanded-size limit and a 200,000-member ceiling.
 
@@ -27,13 +27,23 @@ After adding the environment secret, **delete the old repository-level `PKGPOOL_
 
 The public fingerprint variable `PKGPOOL_GPG_KEY` may remain a repository variable. It is not secret material.
 
-The build workflow has a main-ref guard as defense in depth. More importantly, privileged staging and publication live in a separate `workflow_run` workflow loaded from the default branch and filtered to successful `main` build runs. Environment deployment policies further restrict the environment-scoped signing secret and write jobs.
+The Build workflow runs only on `main`; its trusted reusable Publish workflow is called only after the Build job succeeds and checks out the exact caller commit. Separate jobs/runners and job-scoped permissions keep signing and write credentials out of PKGBUILD execution. Environment deployment policies further restrict the environment-scoped signing secret and write jobs.
 
 ## Main branch policy
 
-Review the repository's branch settings and ensure that `main` cannot be deleted or force-pushed. Require successful validation checks for changes to workflow, scripts, and package sources, and restrict who can change workflow files. Keep the project's chosen direct-to-main workflow in mind when configuring review requirements.
+The repository has a ruleset named **Protect main** targeting the default branch, but its enforcement is currently **disabled** (checked 2026-12-29). The ruleset already contains deletion and non-fast-forward protection, pull-request requirement, required conversation resolution, linear history, and the two validation status checks. It is not protecting `main` while disabled.
 
-The repository API reported that classic branch protection is currently disabled for `main` (checked 2026-12-28). No rulesets were visible during the audit. Until a ruleset is configured, branch-and-PR discipline is a maintainer/agent instruction rather than an enforced GitHub restriction. Configure a ruleset to block deletion and force pushes, and require validation checks before relying on server-side enforcement.
+Before treating the repository as protected, enable the ruleset and align its remaining settings with the project policy:
+
+- Enforcement: **Active**.
+- Bypass actors: none.
+- Required status checks: `Static validation` and `Validate Ahriman 2.24.0 profiles`.
+- Require branches to be up to date: **enabled** (the current ruleset has strict checks disabled).
+- Pull requests: required; approvals may remain **0** for this single-maintainer workflow; conversation resolution required.
+- Merge methods: **Squash only** (the current ruleset still allows merge and rebase).
+- Deletion, force-push prevention, and linear history: enabled.
+
+The connected GitHub integration can read rulesets but does not have an available mutation action for enabling or editing them. This is a maintainer-side GitHub Settings task; until completed, PR discipline is procedural rather than server-enforced.
 
 ## Manual operations
 

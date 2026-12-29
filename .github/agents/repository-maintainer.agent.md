@@ -13,8 +13,8 @@ Use this profile for cross-cutting changes to scripts, Ahriman configuration, OC
 
 1. Read the relevant architecture, State, Cache, GitHub Actions, and CI trust-boundary docs.
 2. Map the change across scripts, workflow callers, environment variables, tests, and operator documentation.
-3. Preserve the untrusted Build / trusted staging / signed Publish boundary. Treat PKGBUILDs and candidate artifacts as untrusted.
-4. Keep State authoritative, Cache optional, and State operations serialized.
+3. Preserve the untrusted Build / trusted staging / signed Publish boundary. Treat PKGBUILDs and candidate artifacts as untrusted. Keep Build and Publish in the same top-level workflow run so the State lock spans the entire transaction.
+4. Keep State authoritative, Cache optional, and State operations serialized through the shared `pkgpool-ahriman-state` queue (`queue: max`, `cancel-in-progress: false`).
 5. Add package-agnostic regression tests for shared infrastructure.
 6. Avoid full package builds for static or documentation changes. Never publish without explicit authorization and correctly configured Environments.
 7. Work on a dedicated branch, open a PR to `main`, wait for CI, inspect the final diff, and merge only under AGENTS policy.
