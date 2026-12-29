@@ -7,13 +7,13 @@ packages/
 └── <pkgbase>/
     ├── PKGBUILD
     ├── <pkgname>.install  # optional makepkg install script
-    ├── local source files # optional
+    ├── local source files # optional; keep inside this package-base directory
     └── patches/           # optional patch organization
 ```
 
 The directory name must match the `pkgbase` emitted by `makepkg --printsrcinfo`. A split PKGBUILD belongs in one directory and may produce multiple binary packages.
 
-Local files referenced by a PKGBUILD's `source` array must be stored beside that PKGBUILD, as required by makepkg. Keep source filenames unique within each package base.
+Local files referenced by a PKGBUILD's `source` array must remain inside that package-base directory and use paths relative to the PKGBUILD. Subdirectories such as `patches/` are valid when the source entry uses that relative path. Never reference files outside the package base; keep source filenames unique within each package base.
 
 Do not create separate source trees for Stable, Testing, x86_64, aarch64, or `any`. Those are build and publication concerns, not separate source copies.
 
