@@ -52,8 +52,8 @@ sudo pacman -S <package-name>
 2. A trusted push to `main` restores the authoritative Ahriman State and optional Build Cache.
 3. PKGBUILDs execute in the isolated Build job after GHCR credentials are removed.
 4. The Build job uploads a short-lived candidate artifact; it has read-only GHCR access and no signing key.
-5. A separate `workflow_run` publisher, loaded from trusted `main`, validates and stages the candidate.
-6. The protected Publish job signs and verifies repository assets, uploads the Release, requires an exact match between Release and local asset inventories, verifies server-side SHA-256 digests, and only then promotes State.
+5. A trusted reusable publisher runs after the Build job in the same main-only workflow run, on separate ephemeral jobs/runners, and validates and stages the candidate.
+6. The protected Publish job signs and verifies repository assets, uploads the Release, requires an exact match between Release and local asset inventories, verifies server-side SHA-256 digests, and only then promotes State. The shared concurrency lock remains held until this entire transaction finishes.
 
 Repository State is authoritative. Build Cache is optional and disposable. GitHub Actions Cache is not used as persistent storage.
 

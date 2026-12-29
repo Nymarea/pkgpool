@@ -93,12 +93,12 @@ The artifact is untrusted input even though the Build workflow runs from `main`.
 
 ### Trusted publisher and candidate staging
 
-`publish-stable.yml` is triggered by `workflow_run` after the Build workflow completes. GitHub loads this privileged workflow from the default branch. It accepts only successful Build runs whose source branch is `main`.
+`publish-stable.yml` is a trusted reusable workflow called by `build-stable.yml` only after the main-only Build job succeeds. It runs as a downstream job in the same workflow run, on separate ephemeral runners, and checks out the exact caller commit. The top-level Build workflow retains the shared State concurrency lock until reusable publication finishes.
 
 The `stage-candidate` job:
 
-- checks out trusted `main` with persisted credentials disabled;
-- downloads the artifact from the exact upstream run ID and attempt;
+- checks out the exact trusted caller commit with persisted credentials disabled;
+- downloads the candidate artifact from the same workflow run and binds its run ID, attempt, and head SHA;
 - validates run ID, attempt, head SHA, source commit format, and metadata schema;
 - safely extracts the State artifact, rejecting traversal, unsafe links, special files, and resource-limit violations;
 - runs in the `pkgpool-state` Environment, restricted to `main`;
@@ -132,7 +132,7 @@ The private key exists only as `PKGPOOL_RELEASE_SIGNING_KEY` in `pkgpool-publish
 
 ## Concurrency and promotion
 
-Build, initialization, and publisher workflows share the `pkgpool-ahriman-state` concurrency group with `queue: max` and `cancel-in-progress: false`. Up to 100 pending runs are retained rather than replacing an earlier pending run. GitHub processes them by queue-entry time, which is not guaranteed to match event dispatch order; a full queue rejects further runs. Validation uses a separate group.
+The top-level Build workflow holds the `pkgpool-ahriman-state` concurrency group through the reusable Publish job; initialization uses the same group. Both use `queue: max` and `cancel-in-progress: false`, retaining up to 100 pending workflow runs. The lock is not released between Build and Publish because both are part of one workflow run. GitHub orders queued runs by queue-entry time, not necessarily event dispatch time; a full queue rejects further runs. Validation uses a separate group.
 
 GitHub Releases and GHCR promotion are not one atomic transaction. The publisher therefore uses unique candidates and unique run-scoped snapshots, verifies the public Release before advancing State `:main`, and promotes Cache only after State succeeds. If Release upload succeeds but State promotion fails, the public Release may be newer than canonical State; reconcile State and Release assets before retrying.
 

@@ -1,29 +1,18 @@
 name: Publish Stable x86_64 repository
 
-# This workflow is loaded from the default branch and only accepts successful
-# build runs whose source branch is main. Package execution never occurs here.
+# Trusted reusable publisher. The caller is the main-only Build workflow; this
+# workflow runs in separate jobs/runners after PKGBUILD execution has finished.
 on:
-  workflow_run:
-    workflows:
-      - Build Stable x86_64 repository
-    types:
-      - completed
-    branches:
-      - main
+  workflow_call:
 
 permissions:
   contents: read
   actions: read
 
-concurrency:
-  group: pkgpool-ahriman-state
-  queue: max
-  cancel-in-progress: false
-
 jobs:
   stage-candidate:
     name: Validate and stage the untrusted build artifact
-    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main'
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     environment:
@@ -41,7 +30,7 @@ jobs:
       - name: Check out trusted default-branch source
         uses: actions/checkout@v4
         with:
-          ref: main
+          ref: ${{ github.sha }}
           persist-credentials: false
 
       - name: Load shared repository configuration
@@ -53,21 +42,18 @@ jobs:
             printf 'PKGPOOL_RELEASE_TAG=%s\n' "$(python scripts/pkgpool-config.py repository.release_tag)"
           } >> "$GITHUB_ENV"
 
-      - name: Download artifact from the completed build run
+      - name: Download candidate artifact from this workflow run
         uses: actions/download-artifact@v4
         with:
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          repository: ${{ github.repository }}
-          run-id: ${{ github.event.workflow_run.id }}
-          name: pkgpool-candidate-${{ github.event.workflow_run.id }}-${{ github.event.workflow_run.run_attempt }}
+          name: pkgpool-candidate-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/candidate-artifact
 
       - name: Validate candidate metadata from the build run
         id: metadata
         env:
-          BUILD_RUN_ID: ${{ github.event.workflow_run.id }}
-          BUILD_RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
-          BUILD_HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          BUILD_RUN_ID: ${{ github.run_id }}
+          BUILD_RUN_ATTEMPT: ${{ github.run_attempt }}
+          BUILD_HEAD_SHA: ${{ github.sha }}
         run: |
           set -Eeuo pipefail
           metadata="${{ runner.temp }}/candidate-artifact/candidate.json"
@@ -103,13 +89,13 @@ jobs:
         if: steps.metadata.outputs.package_bases != ''
         env:
           PKGPOOL_STATE_IMAGE: ghcr.io/nymarea/pkgpool-state
-          PKGPOOL_STATE_TAG: candidate-${{ github.event.workflow_run.id }}-${{ github.event.workflow_run.run_attempt }}
+          PKGPOOL_STATE_TAG: candidate-${{ github.run_id }}-${{ github.run_attempt }}
           PKGPOOL_STATE_STAGE: candidate
           PKGPOOL_AHRIMAN_IMAGE: ghcr.io/arcan1s/ahriman@sha256:2a0f935c3e4638097e63d19a156b2b19456f4fe1f21f6303648272f3fc38b7ba
           PKGPOOL_STATE_DIR: ${{ runner.temp }}/ahriman-state
           PKGPOOL_SOURCE_COMMIT: ${{ steps.metadata.outputs.source_commit }}
-          PKGPOOL_WORKFLOW_RUN_ID: ${{ github.event.workflow_run.id }}
-          PKGPOOL_WORKFLOW_RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          PKGPOOL_WORKFLOW_RUN_ID: ${{ github.run_id }}
+          PKGPOOL_WORKFLOW_RUN_ATTEMPT: ${{ github.run_attempt }}
           PKGPOOL_AHRIMAN_VERSION: "2.24.0"
           PKGPOOL_AHRIMAN_IMAGE_DIGEST: "sha256:2a0f935c3e4638097e63d19a156b2b19456f4fe1f21f6303648272f3fc38b7ba"
           PKGPOOL_UPDATE_MAIN: "false"
@@ -122,11 +108,11 @@ jobs:
         continue-on-error: true
         env:
           PKGPOOL_CACHE_IMAGE: ghcr.io/nymarea/pkgpool-build-cache
-          PKGPOOL_CACHE_TAG: candidate-${{ github.event.workflow_run.id }}-${{ github.event.workflow_run.run_attempt }}
+          PKGPOOL_CACHE_TAG: candidate-${{ github.run_id }}-${{ github.run_attempt }}
           PKGPOOL_STATE_DIR: ${{ runner.temp }}/ahriman-state
           PKGPOOL_SOURCE_COMMIT: ${{ steps.metadata.outputs.source_commit }}
-          PKGPOOL_WORKFLOW_RUN_ID: ${{ github.event.workflow_run.id }}
-          PKGPOOL_WORKFLOW_RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          PKGPOOL_WORKFLOW_RUN_ID: ${{ github.run_id }}
+          PKGPOOL_WORKFLOW_RUN_ATTEMPT: ${{ github.run_attempt }}
           PKGPOOL_AHRIMAN_VERSION: "2.24.0"
           PKGPOOL_AHRIMAN_IMAGE_DIGEST: "sha256:2a0f935c3e4638097e63d19a156b2b19456f4fe1f21f6303648272f3fc38b7ba"
         run: bash scripts/state/publish-cache.sh
@@ -134,7 +120,7 @@ jobs:
   publish:
     name: Sign, verify, and publish the repository
     needs: stage-candidate
-    if: github.event.workflow_run.conclusion == 'success' && needs.stage-candidate.outputs.package_bases != ''
+    if: needs.stage-candidate.outputs.package_bases != ''
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     environment:
@@ -147,7 +133,7 @@ jobs:
       - name: Check out trusted default-branch source
         uses: actions/checkout@v4
         with:
-          ref: main
+          ref: ${{ github.sha }}
           persist-credentials: false
 
       - name: Load shared repository configuration
@@ -171,7 +157,7 @@ jobs:
       - name: Restore candidate Repository State
         env:
           PKGPOOL_STATE_IMAGE: ghcr.io/nymarea/pkgpool-state
-          PKGPOOL_STATE_TAG: candidate-${{ github.event.workflow_run.id }}-${{ github.event.workflow_run.run_attempt }}
+          PKGPOOL_STATE_TAG: candidate-${{ github.run_id }}-${{ github.run_attempt }}
           PKGPOOL_STATE_DIR: ${{ runner.temp }}/ahriman-state
           PKGPOOL_STATE_MANIFEST: ${{ runner.temp }}/state-manifest.json
           PKGPOOL_ALLOW_MISSING_STATE: "false"
@@ -185,8 +171,8 @@ jobs:
           PKGPOOL_AHRIMAN_IMAGE_DIGEST: "sha256:2a0f935c3e4638097e63d19a156b2b19456f4fe1f21f6303648272f3fc38b7ba"
           PKGPOOL_EXPECTED_STAGE: candidate
           PKGPOOL_EXPECTED_SOURCE_COMMIT: ${{ needs.stage-candidate.outputs.source_commit }}
-          PKGPOOL_EXPECTED_WORKFLOW_RUN_ID: ${{ github.event.workflow_run.id }}
-          PKGPOOL_EXPECTED_WORKFLOW_RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          PKGPOOL_EXPECTED_WORKFLOW_RUN_ID: ${{ github.run_id }}
+          PKGPOOL_EXPECTED_WORKFLOW_RUN_ATTEMPT: ${{ github.run_attempt }}
         run: bash scripts/state/verify.sh
 
       - name: Publish signed repository
@@ -205,15 +191,15 @@ jobs:
           PKGPOOL_GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: bash scripts/verify-release.sh
 
-      - name: Publish immutable Repository State and advance main
+      - name: Publish run-scoped Repository State snapshot and advance main
         env:
           PKGPOOL_STATE_IMAGE: ghcr.io/nymarea/pkgpool-state
-          PKGPOOL_STATE_TAG: snapshot-${{ github.event.workflow_run.id }}-${{ github.event.workflow_run.run_attempt }}
+          PKGPOOL_STATE_TAG: snapshot-${{ github.run_id }}-${{ github.run_attempt }}
           PKGPOOL_STATE_STAGE: published
           PKGPOOL_STATE_DIR: ${{ runner.temp }}/ahriman-state
           PKGPOOL_SOURCE_COMMIT: ${{ needs.stage-candidate.outputs.source_commit }}
-          PKGPOOL_WORKFLOW_RUN_ID: ${{ github.event.workflow_run.id }}
-          PKGPOOL_WORKFLOW_RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          PKGPOOL_WORKFLOW_RUN_ID: ${{ github.run_id }}
+          PKGPOOL_WORKFLOW_RUN_ATTEMPT: ${{ github.run_attempt }}
           PKGPOOL_AHRIMAN_VERSION: "2.24.0"
           PKGPOOL_AHRIMAN_IMAGE_DIGEST: "sha256:2a0f935c3e4638097e63d19a156b2b19456f4fe1f21f6303648272f3fc38b7ba"
           PKGPOOL_UPDATE_MAIN: "true"
@@ -226,10 +212,10 @@ jobs:
         env:
           PKGPOOL_CACHE_IMAGE: ghcr.io/nymarea/pkgpool-build-cache
           PKGPOOL_CACHE_CANDIDATE_TAG: ${{ needs.stage-candidate.outputs.cache_candidate_tag }}
-          PKGPOOL_CACHE_SNAPSHOT_TAG: snapshot-${{ github.event.workflow_run.id }}-${{ github.event.workflow_run.run_attempt }}
+          PKGPOOL_CACHE_SNAPSHOT_TAG: snapshot-${{ github.run_id }}-${{ github.run_attempt }}
           PKGPOOL_AHRIMAN_VERSION: "2.24.0"
           PKGPOOL_AHRIMAN_IMAGE_DIGEST: "sha256:2a0f935c3e4638097e63d19a156b2b19456f4fe1f21f6303648272f3fc38b7ba"
           PKGPOOL_SOURCE_COMMIT: ${{ needs.stage-candidate.outputs.source_commit }}
-          PKGPOOL_WORKFLOW_RUN_ID: ${{ github.event.workflow_run.id }}
-          PKGPOOL_WORKFLOW_RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          PKGPOOL_WORKFLOW_RUN_ID: ${{ github.run_id }}
+          PKGPOOL_WORKFLOW_RUN_ATTEMPT: ${{ github.run_attempt }}
         run: bash scripts/state/promote-cache.sh

@@ -57,7 +57,7 @@ The archive and repository are copied into separate OCI layers but are always re
 
 ## Snapshot lifecycle
 
-The Build job restores State `:main`, updates it after package processing, and uploads it as a short-lived Actions artifact with run metadata. The trusted `workflow_run` publisher validates and safely extracts that artifact, then the `pkgpool-state` staging job publishes a unique GHCR candidate. The separate `pkgpool-publish` job updates and signs the repository, uploads the Release, requires an exact Release/local asset inventory match and verifies each server-reported digest, and only then creates a unique post-publication snapshot and advances `:main`.
+The Build job restores State `:main`, updates it after package processing, and uploads it as a short-lived Actions artifact with run metadata. The trusted reusable Publish workflow validates and safely extracts that artifact in a separate job, then the `pkgpool-state` staging job publishes a unique GHCR candidate. It is part of the same top-level Build workflow run, so the State concurrency lock remains held through final publication. The separate `pkgpool-publish` job updates and signs the repository, uploads the Release, requires an exact Release/local asset inventory match and verifies each server-reported digest, and only then creates a unique post-publication snapshot and advances `:main`.
 
 Tags:
 

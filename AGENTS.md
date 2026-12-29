@@ -39,7 +39,7 @@ Update affected documentation in the same branch and PR whenever code, configura
 ## GitHub Actions and secrets
 
 - Build: `.github/workflows/build-stable.yml`; keep it unprivileged with read-only GHCR access.
-- Trusted publisher: `.github/workflows/publish-stable.yml`; triggered by successful `workflow_run` events from `main`, checks out trusted `main`, and does not execute PKGBUILD build functions.
+- Trusted publisher: `.github/workflows/publish-stable.yml`; reusable via `workflow_call` only from the successful main-only Build workflow, checks out the exact caller commit, and does not execute PKGBUILD build functions.
 - Environments: `pkgpool-state` and `pkgpool-publish`, both restricted to `main`.
 - Private signing secret: `PKGPOOL_RELEASE_SIGNING_KEY`, scoped to `pkgpool-publish`.
 - Public fingerprint variable: `PKGPOOL_GPG_KEY`.
