@@ -67,6 +67,7 @@ if ! pull_output="$(docker pull "$IMAGE" 2>&1)"; then
   printf '%s\n' "$pull_output" >&2
   die "could not pull canonical Ahriman state image $IMAGE"
 fi
+image_pulled=true
 printf '%s\n' "$pull_output"
 
 container_id="$(docker create "$IMAGE" /bin/true)"
