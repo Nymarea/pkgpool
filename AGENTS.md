@@ -30,7 +30,8 @@ Update affected documentation in the same branch and PR whenever code, configura
 - Package sources live under `packages/<pkgbase>/`; directory name must match PKGBUILD `pkgbase`. Split outputs share one directory.
 - Repository State is authoritative; Build Cache is optional and disposable.
 - Preserve the untrusted Build / trusted staging / signed Publish boundary. PKGBUILDs must never receive signing keys, Release-write permission, or GHCR write credentials.
-- Preserve candidate artifact validation, run/attempt binding, State concurrency serialization, Release digest verification, and State promotion ordering.
+- Preserve candidate artifact validation, run/attempt binding, State concurrency serialization, Release inventory and digest verification, and State promotion ordering.
+- Build, trusted Publish, and initialization must share `pkgpool-ahriman-state` with `queue: max` and `cancel-in-progress: false`; do not revert to the default single-pending-run behavior.
 - Package deletion is not an ordinary source change. Do not remove a package without a reviewed retirement process.
 - The current bootc PKGBUILD disables default features and enables `install-to-disk`. SELinux is roadmap-only: do not add `libselinux`, `libsepol`, or enable SELinux features without an explicit architecture decision and system integration.
 - Public keyring files may contain public keys only. Private signing material must never enter Git, OCI images, Cache, artifacts, Releases, logs, or PRs.

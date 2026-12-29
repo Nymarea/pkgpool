@@ -53,7 +53,7 @@ sudo pacman -S <package-name>
 3. PKGBUILDs execute in the isolated Build job after GHCR credentials are removed.
 4. The Build job uploads a short-lived candidate artifact; it has read-only GHCR access and no signing key.
 5. A separate `workflow_run` publisher, loaded from trusted `main`, validates and stages the candidate.
-6. The protected Publish job signs and verifies repository assets, uploads the Release, verifies server-side digests, and only then promotes State.
+6. The protected Publish job signs and verifies repository assets, uploads the Release, requires an exact match between Release and local asset inventories, verifies server-side SHA-256 digests, and only then promotes State.
 
 Repository State is authoritative. Build Cache is optional and disposable. GitHub Actions Cache is not used as persistent storage.
 

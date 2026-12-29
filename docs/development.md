@@ -81,4 +81,4 @@ Wait for validation. Inspect failures and the final PR diff. Fix failures in the
 
 ## 8. Protect main
 
-GitHub settings should block force pushes and deletion of `main`. Require the validation workflow for PRs once its check name is stable. Until those rules are enabled, branch-and-PR discipline is mandatory but not server-enforced.
+The repository's `Protect main` ruleset currently exists but is disabled. Enable it, require up-to-date `Static validation` and `Validate Ahriman 2.24.0 profiles` checks, require PRs and conversation resolution (0 approvals is acceptable for this single-maintainer workflow), allow Squash only, and keep deletion/force-push prevention and linear history enabled. Until enforcement is Active, branch-and-PR discipline is mandatory but not server-enforced. See [CI trust boundaries](security/ci-trust-boundaries.md) for the audited settings.
