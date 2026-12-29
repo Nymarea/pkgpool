@@ -136,7 +136,7 @@ Each independently copied State data layer has an 8 GiB safety ceiling, below GH
 - **Release upload succeeds but State snapshot fails:** the public Release may be newer than canonical State. Reconcile the Ahriman database, package archive, and Release assets before retrying or advancing `:main`.
 - **State pull fails:** check package visibility, repository Actions access, and `packages: read` permission.
 - **GPG import or signature fails:** verify the secret contains complete private-key armor and `PKGPOOL_GPG_KEY` is the matching full fingerprint.
-- **Release verification fails:** inspect the Release assets and the local Ahriman repository directory. Do not promote State until all expected assets are present.
+- **Release verification fails:** compare the complete Release asset list with the local Ahriman repository directory. Resolve missing assets, stale extras, duplicate names, or digest mismatches before promotion. Do not delete assets blindly; first confirm whether they are referenced by the candidate repository database and preserve a known-good recovery path.
 - **State exceeds a size guard:** do not remove Ahriman directories arbitrarily. Inspect State composition and plan a deliberate storage redesign.
 
 ## Local validation

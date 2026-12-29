@@ -31,9 +31,19 @@ The build workflow has a main-ref guard as defense in depth. More importantly, p
 
 ## Main branch policy
 
-Review the repository's branch settings and ensure that `main` cannot be deleted or force-pushed. Require successful validation checks for changes to workflow, scripts, and package sources, and restrict who can change workflow files. Keep the project's chosen direct-to-main workflow in mind when configuring review requirements.
+The repository has a ruleset named **Protect main** targeting the default branch, but its enforcement is currently **disabled** (checked 2026-12-29). The ruleset already contains deletion and non-fast-forward protection, pull-request requirement, required conversation resolution, linear history, and the two validation status checks. It is not protecting `main` while disabled.
 
-The repository API reported that classic branch protection is currently disabled for `main` (checked 2026-12-28). No rulesets were visible during the audit. Until a ruleset is configured, branch-and-PR discipline is a maintainer/agent instruction rather than an enforced GitHub restriction. Configure a ruleset to block deletion and force pushes, and require validation checks before relying on server-side enforcement.
+Before treating the repository as protected, enable the ruleset and align its remaining settings with the project policy:
+
+- Enforcement: **Active**.
+- Bypass actors: none.
+- Required status checks: `Static validation` and `Validate Ahriman 2.24.0 profiles`.
+- Require branches to be up to date: **enabled** (the current ruleset has strict checks disabled).
+- Pull requests: required; approvals may remain **0** for this single-maintainer workflow; conversation resolution required.
+- Merge methods: **Squash only** (the current ruleset still allows merge and rebase).
+- Deletion, force-push prevention, and linear history: enabled.
+
+The connected GitHub integration can read rulesets but does not have an available mutation action for enabling or editing them. This is a maintainer-side GitHub Settings task; until completed, PR discipline is procedural rather than server-enforced.
 
 ## Manual operations
 
