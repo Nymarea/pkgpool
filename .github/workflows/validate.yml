@@ -91,6 +91,9 @@ jobs:
       - name: Test State pull destination safety
         run: bash scripts/state/test-pull-safety.sh
 
+      - name: Test State pull atomicity
+        run: bash scripts/state/test-pull-atomicity.sh
+
       - name: Test SQLite State snapshot safety
         run: bash scripts/state/test-state-snapshot-safety.sh
 
