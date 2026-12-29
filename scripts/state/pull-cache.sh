@@ -128,7 +128,7 @@ fi
 # must not erase the schema-1 legacy Cache already carried by Repository State.
 stage_dir="$(sudo mktemp -d "$state_parent/.pkgpool-cache-restore.XXXXXX")"
 if ! docker export "$container_id" |
-  sudo tar -xpf - --numeric-owner --same-owner --same-permissions \
+  sudo tar -xpf - --no-recursion --numeric-owner --same-owner --same-permissions \
     --xattrs --xattrs-include='*' --acls --selinux --strip-components=3 \
     -C "$stage_dir" --null --files-from="$member_list"; then
   printf 'warning: Build Cache data is incomplete; discarding cache.\n' >&2

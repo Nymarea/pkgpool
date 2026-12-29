@@ -70,7 +70,7 @@ docker export "$container_id" |
 
 # This is the same exact-member extraction used by pull-cache.sh.
 docker export "$container_id" |
-  sudo tar -xpf - --numeric-owner --same-owner --same-permissions \
+  sudo tar -xpf - --no-recursion --numeric-owner --same-owner --same-permissions \
     --xattrs --xattrs-include='*' --acls --selinux --strip-components=3 \
     -C "$restore_root" --null --files-from="$member_list"
 
