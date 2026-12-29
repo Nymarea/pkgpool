@@ -10,7 +10,7 @@ This repository separates package execution from publication credentials. The se
 4. **Publish** restores and verifies that candidate, signs package archives and repository metadata, publishes the Release assets, verifies their server-reported digests, and only then advances the canonical State. Its temporary GnuPG home is created under the Runner's temporary directory, outside Repository State, and removed on exit. The publisher rejects any pre-existing `.gnupg` path in State so candidate-controlled symlinks cannot redirect the signing key into a snapshot layer.
 5. **Build Cache** remains optional. Cache publication is best-effort and happens in the credentialed staging job, never in the package-execution job.
 
-The build, initialization, and trusted publisher workflows share the same State concurrency group so restore/build/publish cycles cannot overlap.
+The build, initialization, and trusted publisher workflows share the same State concurrency group with `queue: max` and `cancel-in-progress: false`. Up to 100 pending runs are retained rather than replacing an earlier pending run. GitHub orders queued runs by the time they enter the group, not necessarily by event dispatch time. A full queue rejects additional runs; maintainers must monitor and deliberately rerun any rejected operation.
 
 The candidate artifact is untrusted input. Its extractor rejects absolute paths, traversal components, hard links, special files, symlink escapes, and writes through symlink parents. Numeric ownership and permissions are preserved for Ahriman's UID/GID 643. The transfer and extraction path also enforces an 8 GiB expanded-size limit and a 200,000-member ceiling.
 

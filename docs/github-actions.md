@@ -48,6 +48,8 @@ The workflows use the automatically provided `GITHUB_TOKEN`; no personal access 
 
 The Build job never receives signing material or GHCR write access. The separate trusted publisher checks out `main`, validates the completed Build run's artifact metadata, and does not execute PKGBUILD build functions.
 
+Build, initialization, and trusted publication share the `pkgpool-ahriman-state` concurrency group with `queue: max` and `cancel-in-progress: false`. This retains up to 100 pending runs instead of silently replacing the previous pending run; queued operations then take turns against the shared State. GitHub orders runs by when they enter the queue, not necessarily by event dispatch time. If the queue reaches its limit, additional runs are rejected and must be investigated and deliberately rerun. Do not start overlapping manual initialization or package builds.
+
 ## GHCR package access
 
 The OCI image names are:
@@ -103,7 +105,7 @@ For a manual run, `package_bases=all` advances the source watermark to the curre
 
 The Build job has no signing key, GHCR write permission, or GitHub Release write permission. The Ahriman container receives neither the GHCR login token nor the GitHub Release token. After a successful Build run, the separate trusted publisher validates the artifact identity and contents, then the `pkgpool-state` staging job publishes the State candidate and optional Cache candidate. The `pkgpool-publish` job signs and publishes the repository.
 
-The separate `workflow_run` Publish workflow (loaded from the default branch) restores the State candidate, imports the environment-scoped signing key, directly signs the canonical repository database and every package archive with GPG, cryptographically verifies all detached signatures, then runs only `repo-triggers ahriman.core.upload.UploadTrigger` with the publish profile. It verifies that every local repository asset exists in the expected GitHub Release and compares GitHub's server-reported SHA-256 digest for each asset with the local candidate before promotion. It intentionally does not run `repo-update`, because that command can initiate package builds. Only after Release verification does it publish an immutable State snapshot and advance State `:main`. Cache promotion is best-effort and happens afterward.
+The separate `workflow_run` Publish workflow (loaded from the default branch) restores the State candidate, imports the environment-scoped signing key, directly signs the canonical repository database and every package archive with GPG, cryptographically verifies all detached signatures, then runs only `repo-triggers ahriman.core.upload.UploadTrigger` with the publish profile. It verifies that the Release asset inventory exactly matches the local repository directory (no missing or stale extra assets) and compares GitHub's server-reported SHA-256 digest for every asset with the local candidate before promotion. A stale extra asset blocks State promotion; reconcile it deliberately rather than silently accepting a Release that differs from the repository database. It intentionally does not run `repo-update`, because that command can initiate package builds. Only after Release verification does it publish an immutable State snapshot and advance State `:main`. Cache promotion is best-effort and happens afterward.
 
 Package deletions are rejected. A package retirement process must be designed and reviewed separately.
 

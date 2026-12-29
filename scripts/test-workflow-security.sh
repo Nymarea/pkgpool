@@ -95,6 +95,13 @@ require("group: pkgpool-ahriman-state" in build and
         "group: pkgpool-ahriman-state" in publisher_workflow and
         "group: pkgpool-ahriman-state" in initialize,
         "build, publish, and initialization must share one State concurrency lock")
+require(re.search(r"^  queue: max$", build, re.MULTILINE) is not None and
+        re.search(r"^  queue: max$", publisher_workflow, re.MULTILINE) is not None and
+        re.search(r"^  queue: max$", initialize, re.MULTILINE) is not None and
+        "cancel-in-progress: false" in build and
+        "cancel-in-progress: false" in publisher_workflow and
+        "cancel-in-progress: false" in initialize,
+        "State workflows must queue pending runs instead of replacing them")
 require("github.event.workflow_run.head_branch == 'main'" in stager and
         "github.event.workflow_run.conclusion == 'success'" in stager,
         "candidate staging must accept only successful main build runs")

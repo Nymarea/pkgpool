@@ -109,7 +109,7 @@ The `stage-candidate` job:
 
 The separate `publish` job runs in `pkgpool-publish`, restricted to `main`. It receives the Environment secret `PKGPOOL_RELEASE_SIGNING_KEY`, public fingerprint variable `PKGPOOL_GPG_KEY`, and the minimum permissions required to publish Release assets and promote State.
 
-It restores and verifies the candidate, imports the key into a temporary GnuPG home, signs the canonical repository database and every package archive, verifies detached signatures locally, and only then invokes Ahriman's `UploadTrigger`. It checks every expected Release asset and compares GitHub's reported SHA-256 digest with the local candidate. Only after successful Release verification does it publish an immutable State snapshot and advance State `:main`. Cache promotion is best-effort and occurs afterward.
+It restores and verifies the candidate, imports the key into a temporary GnuPG home, signs the canonical repository database and every package archive, verifies detached signatures locally, and only then invokes Ahriman's `UploadTrigger`. It requires the Release asset inventory to match the local repository directory exactly, rejects stale extra or missing assets, and compares GitHub's reported SHA-256 digest for every asset with the local candidate. Only after successful Release verification does it publish an immutable State snapshot and advance State `:main`. Cache promotion is best-effort and occurs afterward.
 
 The publisher never executes PKGBUILDs. Do not replace the explicit signing/verification sequence with an Ahriman command that could trigger publication before verification.
 
@@ -132,7 +132,7 @@ The private key exists only as `PKGPOOL_RELEASE_SIGNING_KEY` in `pkgpool-publish
 
 ## Concurrency and promotion
 
-Build, initialization, and publisher workflows share the `pkgpool-ahriman-state` concurrency group so State operations cannot overlap. Validation uses a separate group.
+Build, initialization, and publisher workflows share the `pkgpool-ahriman-state` concurrency group with `queue: max` and `cancel-in-progress: false`. Up to 100 pending runs are retained rather than replacing an earlier pending run. GitHub processes them by queue-entry time, which is not guaranteed to match event dispatch order; a full queue rejects further runs. Validation uses a separate group.
 
 GitHub Releases and GHCR promotion are not one atomic transaction. The publisher therefore uses unique candidates and immutable snapshots, verifies the public Release before advancing State `:main`, and promotes Cache only after State succeeds. If Release upload succeeds but State promotion fails, the public Release may be newer than canonical State; reconcile State and Release assets before retrying.
 
