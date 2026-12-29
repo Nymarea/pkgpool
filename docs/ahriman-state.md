@@ -63,9 +63,9 @@ Tags:
 
 - `:main`: last successfully published State.
 - `:candidate-<run-id>-<attempt>`: unsigned State awaiting publication.
-- `:snapshot-<run-id>-<attempt>`: immutable post-publication State.
+- `:snapshot-<run-id>-<attempt>`: unique post-publication State snapshot.
 
-Never overwrite immutable snapshots. Keep the current and previous known-good State snapshots.
+Do not reuse an existing run-scoped tag. Tags are unique by workflow run ID and attempt, but GHCR tag immutability is not enforced by these scripts; operators must not repoint them. Keep the current and previous known-good State snapshots.
 
 ## Recovery
 

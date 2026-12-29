@@ -70,7 +70,7 @@ It never contains the database, package archives, repository metadata, GPG home,
 
 The transient `packages/<repo>/<arch>` queue must be empty before a State candidate is created. Archive and repository trees are a consistency unit; preserve symlinks between them.
 
-State and Cache are separate private GHCR packages. State uses immutable snapshot tags plus the mutable `:main` promotion pointer. Cache uses equivalent candidate/snapshot/main tags but is always best-effort.
+State and Cache are separate private GHCR packages. State uses unique run-scoped snapshot tags plus the mutable `:main` promotion pointer. The scripts do not enforce registry-level tag immutability; operators must not repoint an existing snapshot tag. Cache uses equivalent candidate/snapshot/main tags but is always best-effort.
 
 ## Workflow trust boundaries
 
@@ -109,7 +109,7 @@ The `stage-candidate` job:
 
 The separate `publish` job runs in `pkgpool-publish`, restricted to `main`. It receives the Environment secret `PKGPOOL_RELEASE_SIGNING_KEY`, public fingerprint variable `PKGPOOL_GPG_KEY`, and the minimum permissions required to publish Release assets and promote State.
 
-It restores and verifies the candidate, imports the key into a temporary GnuPG home, signs the canonical repository database and every package archive, verifies detached signatures locally, and only then invokes Ahriman's `UploadTrigger`. It requires the Release asset inventory to match the local repository directory exactly, rejects stale extra or missing assets, and compares GitHub's reported SHA-256 digest for every asset with the local candidate. Only after successful Release verification does it publish an unique State snapshot and advance State `:main`. Cache promotion is best-effort and occurs afterward.
+It restores and verifies the candidate, imports the key into a temporary GnuPG home, signs the canonical repository database and every package archive, verifies detached signatures locally, and only then invokes Ahriman's `UploadTrigger`. It requires the Release asset inventory to match the local repository directory exactly, rejects stale extra or missing assets, and compares GitHub's reported SHA-256 digest for every asset with the local candidate. Only after successful Release verification does it publish a unique State snapshot and advance State `:main`. Cache promotion is best-effort and occurs afterward.
 
 The publisher never executes PKGBUILDs. Do not replace the explicit signing/verification sequence with an Ahriman command that could trigger publication before verification.
 
@@ -136,7 +136,7 @@ Build, initialization, and publisher workflows share the `pkgpool-ahriman-state`
 
 GitHub Releases and GHCR promotion are not one atomic transaction. The publisher therefore uses unique candidates and unique run-scoped snapshots, verifies the public Release before advancing State `:main`, and promotes Cache only after State succeeds. If Release upload succeeds but State promotion fails, the public Release may be newer than canonical State; reconcile State and Release assets before retrying.
 
-Retain at least the current and previous known-good State snapshots. Never overwrite immutable tags.
+Retain at least the current and previous known-good State snapshots. Do not reuse existing run-scoped snapshot tags; GHCR tag immutability is not enforced by the scripts.
 
 ## Package and platform policy
 
