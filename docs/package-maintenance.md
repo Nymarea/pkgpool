@@ -8,11 +8,11 @@ Every PKGBUILD package base has exactly one directory:
 packages/<pkgbase>/
 ├── PKGBUILD
 ├── <pkgname>.install  # optional makepkg install script
-├── local source files # optional; keep beside PKGBUILD
+├── local source files # optional; keep inside this package-base directory
 └── patches/           # optional patch organization
 ```
 
-makepkg expects local files referenced by `source` to reside in the same directory as the PKGBUILD. Keep source filenames unique within the package base; do not reference local source files from nested directories.
+Keep every local file referenced by `source` inside its package-base directory and reference it with a path relative to the PKGBUILD. A `patches/` subdirectory is valid when the source entry uses that relative path. Never reference files outside the package base, and keep source filenames unique within the package.
 
 The directory name must match `pkgbase` emitted by:
 

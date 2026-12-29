@@ -9,8 +9,10 @@ on:
       - "config/ahriman/**"
       - "config/pkgpool.toml"
       - "oci/**"
-      # Script, workflow, documentation, and test changes use the lightweight
-      # validation workflow. End-to-end package runs remain explicit/manual.
+      # State restore is a foundational integration boundary: changes to this
+      # script run a restore/selection smoke pass. Other script, workflow,
+      # documentation, and test changes use lightweight validation only.
+      - "scripts/state/pull.sh"
   workflow_dispatch:
     inputs:
       package_bases:

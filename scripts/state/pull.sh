@@ -76,7 +76,8 @@ staging_dir="$staging_parent/state"
 manifest_tmp="$(mktemp "$manifest_parent/.pkgpool-state-manifest.XXXXXX")"
 
 # Extract into a private sibling directory. The final destination remains
-# absent/empty until every filesystem and manifest check has succeeded.
+# absent/empty until every filesystem and manifest check has succeeded. Keep
+# the Docker copy target nonexistent: Docker creates it from the image directory.
 docker cp -a "$container_id:/var/lib/ahriman/." "$staging_dir"
 [[ -d "$staging_dir" && ! -L "$staging_dir" ]] || die "Docker did not restore State contents into the staging directory"
 
