@@ -28,7 +28,7 @@ grep -Fq 'signature_policy = "PackageRequired DatabaseRequired TrustedOnly"' "$C
 grep -Fq 'gpg --batch --show-keys --with-colons' "$INSTALLER"
 grep -Fq 'pacman-key --lsign-key "$KEY_FINGERPRINT"' "$INSTALLER"
 grep -Fq 'pacman -Syu --needed nymarea-keyring' "$INSTALLER"
-grep -Fq 'pacman -Syu --needed --noconfirm curl gnupg' "$INSTALLER"
+grep -Fq 'pacman -Syu --needed curl gnupg' "$INSTALLER"
 grep -Fq 'mv -f -- "$pacman_tmp" "$PACMAN_CONFIG"' "$INSTALLER"
 grep -Fq 'mv -f -- "$config_tmp" "$REPOSITORY_CONFIG"' "$INSTALLER"
 

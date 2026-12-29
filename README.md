@@ -60,7 +60,7 @@ cd pkgpool
 bash scripts/setup-dev.sh
 ```
 
-The setup installs the required packages and runs `scripts/check.sh`. Start Docker first with `sudo systemctl start docker` if you also want the OCI State-context and Build-Cache round-trip tests; otherwise only those Docker-dependent checks are skipped. The suite does not compile bootc, build the full package set, sign with the production key, or publish a Release.
+The setup installs the required packages and runs `scripts/check.sh`. The State-context regression uses a mocked Docker CLI and always runs. Start Docker with `sudo systemctl start docker` if you also want the real Build-Cache OCI round-trip test; otherwise only that Docker-dependent test is skipped. The suite does not compile bootc, build the full package set, sign with the production key, or publish a Release.
 
 For an already prepared environment, run just:
 

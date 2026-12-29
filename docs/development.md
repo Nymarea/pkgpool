@@ -24,14 +24,14 @@ The setup performs a normal `pacman -Syu` dependency installation. It does not c
 
 ### Docker-dependent checks
 
-The OCI State-context and Build-Cache round-trip tests run only when the Docker daemon is available. Start it explicitly when desired:
+The State-context regression uses a mocked Docker CLI and always runs. The real Build-Cache OCI round-trip test runs only when the Docker daemon is available. Start it explicitly when desired:
 
 ```sh
 sudo systemctl start docker
 bash scripts/check.sh
 ```
 
-The helper does not enable Docker at boot or change group membership. If Docker is unavailable, the suite reports the two skipped OCI checks; all other checks still run. Ahriman profile validation in hosted CI uses the pinned Ahriman container image.
+The helper does not enable Docker at boot or change group membership. If Docker is unavailable, the suite reports that the Cache OCI round-trip was skipped; all other checks still run. Ahriman profile validation in hosted CI uses the pinned Ahriman container image.
 
 ## 2. Prepare a clean branch
 

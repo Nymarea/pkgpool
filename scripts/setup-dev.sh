@@ -15,12 +15,12 @@ command -v pacman >/dev/null 2>&1 || {
   exit 1
 }
 
-pacman -Syu --needed --noconfirm \
+pacman -Syu --needed \
   base-devel git namcap shellcheck actionlint util-linux gnupg libarchive jq python docker sudo
 
 printf '\nDevelopment dependencies are installed.\n'
-printf 'For OCI round-trip checks, start Docker with: systemctl start docker\n'
-printf 'The validation runner will skip only Docker-dependent OCI tests if the daemon is unavailable.\n\n'
+printf 'For the real OCI Cache round-trip test, start Docker with: systemctl start docker\n'
+printf 'The validation runner will skip only that Docker-dependent test if the daemon is unavailable.\n\n'
 
 repo_root="$(cd -- "$(dirname -- "$0")/.." && pwd -P)"
 exec bash "$repo_root/scripts/check.sh"

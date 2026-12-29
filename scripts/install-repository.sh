@@ -21,7 +21,7 @@ if (( EUID != 0 )); then
   exec sudo -- bash "$0" "$@"
 fi
 
-[[ -x "$(command -v pacman || true)" ]] || die "pacman is required; this installer supports Arch Linux and pacman-based systems"
+command -v pacman >/dev/null 2>&1 || die "pacman is required; this installer supports Arch Linux and pacman-based systems"
 [[ -f "$PACMAN_CONFIG" && ! -L "$PACMAN_CONFIG" ]] || die "expected a regular, non-symlink pacman configuration at $PACMAN_CONFIG"
 
 missing=()
@@ -31,7 +31,7 @@ done
 
 if (( ${#missing[@]} > 0 )); then
   printf 'Installing required bootstrap packages (curl and gnupg) with a normal system upgrade...\n'
-  pacman -Syu --needed --noconfirm curl gnupg
+  pacman -Syu --needed curl gnupg
 fi
 
 for command_name in curl gpg awk grep diff install mktemp pacman-key; do
