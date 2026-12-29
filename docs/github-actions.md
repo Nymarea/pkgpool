@@ -87,8 +87,8 @@ The initialization workflow refuses to overwrite an existing State. Do not rerun
 
 A trusted push to `main` that changes `packages/**` starts the Stable x86_64 workflow. The workflow can also be started manually with:
 
-- `package_bases=all` to build every package base;
-- a space-separated list of package bases to build selected packages.
+- `package_bases=all` to build every current package base and apply any package retirements pending since the last successful State source watermark;
+- a space-separated list of package bases to build selected packages. Partial runs keep the previous source watermark.
 
 The build job:
 
@@ -101,13 +101,13 @@ The build job:
 7. builds all selected package bases with one shared devtools chroot;
 8. packages the updated State into a short-lived candidate artifact with run metadata and uploads it to the Actions artifact store; it does not push to GHCR.
 
-For a manual run, `package_bases=all` advances the source watermark to the current commit. A manual run naming only selected package bases keeps the previous watermark, ensuring unselected package changes are picked up by a later push. This may rebuild the manually selected packages on that later run, which is an intentional simple and safe trade-off instead of maintaining per-package watermark metadata.
+For a manual run, `package_bases=all` builds every current package base, applies all pending PKGBUILD retirements since the State watermark, and advances the watermark to the current commit. A manual run naming only selected package bases keeps the previous watermark, ensuring unselected package changes and retirements are picked up by a later push or full manual run. This may rebuild the manually selected packages on that later run, which is an intentional simple and safe trade-off instead of maintaining per-package watermark metadata.
 
 The Build job has no signing key, GHCR write permission, or GitHub Release write permission. The Ahriman container receives neither the GHCR login token nor the GitHub Release token. After a successful Build run, the separate trusted publisher validates the artifact identity and contents, then the `pkgpool-state` staging job publishes the State candidate and optional Cache candidate. The `pkgpool-publish` job signs and publishes the repository.
 
 The trusted reusable `Publish Stable x86_64 repository` workflow, called only after the Build job succeeds on `main`, restores the State candidate, imports the environment-scoped signing key, directly signs the canonical repository database and every package archive with GPG, cryptographically verifies all detached signatures, then runs only `repo-triggers ahriman.core.upload.UploadTrigger` with the publish profile. It verifies that the Release asset inventory exactly matches the local repository directory (no missing or stale extra assets) and compares GitHub's server-reported SHA-256 digest for every asset with the local candidate before promotion. A stale extra asset blocks State promotion; reconcile it deliberately rather than silently accepting a Release that differs from the repository database. It intentionally does not run `repo-update`, because that command can initiate package builds. Only after Release verification does it publish a unique State snapshot and advance State `:main`. Cache promotion is best-effort and happens afterward.
 
-Package deletions are rejected. A package retirement process must be designed and reviewed separately.
+A reviewed deletion of `packages/<pkgbase>/PKGBUILD` is the explicit retirement signal. The unprivileged Build job invokes Ahriman's `package-remove` against its isolated candidate State; the trusted publisher then signs and publishes the updated database. Removing only a local source file does not retire a package. A full manual rebuild also applies pending retirements; a partial manual build leaves the source watermark unchanged.
 
 ## Tags and retention
 

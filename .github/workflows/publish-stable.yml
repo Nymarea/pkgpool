@@ -23,6 +23,7 @@ jobs:
       packages: write
     outputs:
       package_bases: ${{ steps.metadata.outputs.package_bases }}
+      removed_package_bases: ${{ steps.metadata.outputs.removed_package_bases }}
       source_commit: ${{ steps.metadata.outputs.source_commit }}
       cache_candidate_tag: ${{ steps.cache.outputs.cache_candidate_tag }}
 
@@ -65,19 +66,23 @@ jobs:
             '.schema_version == 1 and .kind == "candidate" and
              .run_id == $run_id and .run_attempt == $run_attempt and
              .head_sha == $head_sha and (.source_commit | test("^[0-9a-f]{40}$")) and
-             (.package_bases | type == "string")' "$metadata" >/dev/null
-          printf 'package_bases=%s\n' "$(jq -r '.package_bases' "$metadata")" >> "$GITHUB_OUTPUT"
-          printf 'source_commit=%s\n' "$(jq -r '.source_commit' "$metadata")" >> "$GITHUB_OUTPUT"
+             (.package_bases | type == "string") and
+             (.removed_package_bases | type == "string")' "$metadata" >/dev/null
+          {
+            printf 'package_bases=%s\n' "$(jq -r '.package_bases' "$metadata")"
+            printf 'removed_package_bases=%s\n' "$(jq -r '.removed_package_bases' "$metadata")"
+            printf 'source_commit=%s\n' "$(jq -r '.source_commit' "$metadata")"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Safely extract candidate State
-        if: steps.metadata.outputs.package_bases != ''
+        if: steps.metadata.outputs.package_bases != '' || steps.metadata.outputs.removed_package_bases != ''
         env:
           PKGPOOL_CANDIDATE_ARCHIVE: ${{ runner.temp }}/candidate-artifact/pkgpool-candidate.tar
           PKGPOOL_STATE_DIR: ${{ runner.temp }}/ahriman-state
         run: bash scripts/state/extract-candidate-artifact.sh
 
       - name: Authenticate to GHCR for candidate State only
-        if: steps.metadata.outputs.package_bases != ''
+        if: steps.metadata.outputs.package_bases != '' || steps.metadata.outputs.removed_package_bases != ''
         env:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         shell: bash
@@ -86,7 +91,7 @@ jobs:
           echo "$GHCR_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
 
       - name: Publish candidate Repository State
-        if: steps.metadata.outputs.package_bases != ''
+        if: steps.metadata.outputs.package_bases != '' || steps.metadata.outputs.removed_package_bases != ''
         env:
           PKGPOOL_STATE_IMAGE: ghcr.io/nymarea/pkgpool-state
           PKGPOOL_STATE_TAG: candidate-${{ github.run_id }}-${{ github.run_attempt }}
@@ -120,7 +125,7 @@ jobs:
   publish:
     name: Sign, verify, and publish the repository
     needs: stage-candidate
-    if: needs.stage-candidate.outputs.package_bases != ''
+    if: needs.stage-candidate.outputs.package_bases != '' || needs.stage-candidate.outputs.removed_package_bases != ''
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     environment:

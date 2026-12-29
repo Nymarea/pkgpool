@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Regression tests for partial manual package builds and source watermarking.
+# Regression tests for package selection, retirements, and source watermarking.
 set -Eeuo pipefail
 
 ROOT_DIR="$(cd -- "$(dirname -- "$0")/.." && pwd -P)"
@@ -37,14 +37,44 @@ run_selection() {
 
 run_selection workflow_dispatch alpha "$tmp/partial"
 grep -Fx "package_bases=alpha" "$tmp/partial"
+grep -Fx "removed_package_bases=" "$tmp/partial"
 grep -Fx "source_commit=$base" "$tmp/partial"
 
 run_selection workflow_dispatch all "$tmp/all"
 grep -Fx "package_bases=all" "$tmp/all"
+grep -Fx "removed_package_bases=" "$tmp/all"
 grep -Fx "source_commit=$head" "$tmp/all"
 
 run_selection push "" "$tmp/push"
 grep -Fx "package_bases=alpha beta" "$tmp/push"
+grep -Fx "removed_package_bases=" "$tmp/push"
 grep -Fx "source_commit=$head" "$tmp/push"
 
-printf 'Package selection and source watermark tests passed.\n'
+# Deleting a PKGBUILD is an explicit retirement. Deleting only a source file
+# must not retire the package while its PKGBUILD remains.
+git -C "$repo" rm -q packages/beta/PKGBUILD
+git -C "$repo" commit -qm "retire beta"
+retired_head="$(git -C "$repo" rev-parse HEAD)"
+printf '{"source_commit":"%s"}\n' "$head" > "$tmp/state-retire.json"
+(
+  cd "$repo"
+  EVENT_NAME=push PKGPOOL_STATE_MANIFEST="$tmp/state-retire.json" \
+    GITHUB_SHA="$retired_head" GITHUB_RUN_ID=124 GITHUB_RUN_ATTEMPT=1 \
+    GITHUB_OUTPUT="$tmp/retire" bash "$ROOT_DIR/scripts/select-package-bases.sh"
+)
+grep -Fx "package_bases=" "$tmp/retire"
+grep -Fx "removed_package_bases=beta" "$tmp/retire"
+grep -Fx "source_commit=$retired_head" "$tmp/retire"
+
+# A full manual rebuild also applies pending retirements before advancing watermark.
+(
+  cd "$repo"
+  EVENT_NAME=workflow_dispatch REQUESTED_BASES=all PKGPOOL_STATE_MANIFEST="$tmp/state-retire.json" \
+    GITHUB_SHA="$retired_head" GITHUB_RUN_ID=125 GITHUB_RUN_ATTEMPT=1 \
+    GITHUB_OUTPUT="$tmp/manual-all-retire" bash "$ROOT_DIR/scripts/select-package-bases.sh"
+)
+grep -Fx "package_bases=all" "$tmp/manual-all-retire"
+grep -Fx "removed_package_bases=beta" "$tmp/manual-all-retire"
+grep -Fx "source_commit=$retired_head" "$tmp/manual-all-retire"
+
+printf 'Package selection, retirement, and source watermark tests passed.\n'

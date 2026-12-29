@@ -34,6 +34,7 @@ run bash scripts/validate-packages.sh
 run bash scripts/state/test-build-state-access.sh
 run bash scripts/state/test-state-permissions.sh
 run bash scripts/test-package-selection.sh
+run bash scripts/test-package-lifecycle.sh
 run bash scripts/state/test-package-signing.sh
 run bash scripts/state/test-publish-key-isolation.sh
 run bash scripts/state/test-signature-verification.sh

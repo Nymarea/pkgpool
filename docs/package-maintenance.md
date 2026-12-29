@@ -89,9 +89,31 @@ The package uses the upstream `make bin` and `make install` targets. It installs
 
 ## Add, update, and retire
 
-Create or update a package-base directory and submit a pull request. After merge, the trusted Stable x86_64 workflow registers the changed local PKGBUILD with Ahriman.
+All package lifecycle operations are driven by changes under `packages/` and are serialized through the same State-writer workflow.
 
-Do not delete a package PKGBUILD as an ordinary source-only change. The automatic workflow rejects it. A future retirement procedure must remove the package from Ahriman, regenerate and sign the database, publish the updated Release, and remove the source directory in a reviewed change.
+### Add a package
+
+1. Create `packages/<pkgbase>/PKGBUILD` and place every local source referenced by `source` beside it.
+2. Ensure the directory name matches `pkgbase`; validate with `makepkg --printsrcinfo`.
+3. Run `bash scripts/check.sh` on an Arch development host.
+4. Open a PR. CI validates metadata and package policy without publishing anything.
+5. After merge to `main`, the Stable workflow selects the new package base, builds it, stages a candidate State, signs it in the trusted publisher, verifies the Release, and promotes State.
+
+### Update a package
+
+Edit its PKGBUILD or any local source/patch file under its package-base directory. Increment `pkgrel` for packaging-only changes. A push to `main` selects the affected package base and rebuilds it. Multiple changed files in one package base produce one build selection. Split outputs remain part of the same package base.
+
+For a deliberate manual rebuild, use **Actions → Build Stable x86_64 repository** and supply `all` or a space-separated list of package bases. A partial manual build deliberately keeps the previous source watermark so unrelated merged changes are not accidentally marked as processed.
+
+### Retire a package
+
+Deleting `packages/<pkgbase>/PKGBUILD` in a reviewed PR is the explicit retirement signal. The next main-branch build selects that package base for removal from Ahriman instead of trying to build a missing PKGBUILD. The removal is applied to the isolated candidate State; the trusted publisher then signs and publishes the updated database and verifies the Release before State promotion.
+
+Delete the whole `packages/<pkgbase>/` directory when retiring it, including local sources and patches. Removing only a source file does not retire the package. Do not remove a PKGBUILD and retain a replacement under the same base in the same candidate; represent a rename as retirement of the old base and addition of a new base.
+
+Retirement does not become public until the candidate completes the normal signing, Release verification, and State promotion sequence. If any stage fails, canonical State is not advanced. The public Release must also be reconciled so archives no longer referenced by the repository database are not left behind.
+
+Never delete package sources directly on `main`; use a PR so the retirement is reviewed and CI can validate it.
 
 ## References
 

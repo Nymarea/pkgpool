@@ -35,7 +35,7 @@ AI coding agents must follow [AGENTS.md](AGENTS.md). Specialized profiles are un
 - Keep split outputs in their one source directory.
 - Do not commit package archives, repository databases, build output, Ahriman State, credentials, or private signing keys.
 - Do not declare `arch=('any')` for packages containing architecture-dependent binaries or libraries.
-- Do not delete a published package as an ordinary source-only change; retirement requires a reviewed repository-state procedure.
+- Retire a published package by deleting its `packages/<pkgbase>/PKGBUILD` in a reviewed PR. The main-branch workflow applies the Ahriman removal to an isolated candidate State and publishes it through the trusted signer. Removing only local source files does not retire a package.
 
 ## Validation
 
