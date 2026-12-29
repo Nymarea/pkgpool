@@ -90,7 +90,7 @@ fi
 if (("${#package_dirs[@]}" > 0)); then
   printf 'Building package bases: %s\n' "${package_bases[*]}"
   # No UploadTrigger, signing key, or Release token is available in this job.
-  run_ahriman package-add --source local --no-increment --refresh --now "${package_dirs[@]}"
+  run_ahriman package-add --source local --no-changes --no-increment --refresh --now "${package_dirs[@]}"
 fi
 
 docker image rm "$IMAGE" >/dev/null 2>&1 || true

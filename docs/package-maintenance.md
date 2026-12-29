@@ -101,7 +101,7 @@ All package lifecycle operations are driven by changes under `packages/` and are
 
 ### Update a package
 
-Edit its PKGBUILD or any local source/patch file under its package-base directory. Increment `pkgrel` for packaging-only changes. A push to `main` selects the affected package base and rebuilds it. Multiple changed files in one package base produce one build selection. Split outputs remain part of the same package base.
+Edit its PKGBUILD or any local source/patch file under its package-base directory. Increment `pkgrel` for packaging-only changes. A push to `main` selects the affected package base and forces it into Ahriman's build queue with `--no-changes`; the Git diff selector is authoritative, so changes to local source files are not accidentally skipped by Ahriman's optional upstream-commit change detection. Multiple changed files in one package base produce one build selection. Split outputs remain part of the same package base.
 
 For a deliberate manual rebuild, use **Actions → Build Stable x86_64 repository** and supply `all` or a space-separated list of package bases. A partial manual build deliberately keeps the previous source watermark so unrelated merged changes are not accidentally marked as processed.
 
