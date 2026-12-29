@@ -103,6 +103,9 @@ jobs:
       - name: Test untrusted Build Cache export safety
         run: python scripts/state/test-cache-export-safety.py
 
+      - name: Test Build Cache fallback and legacy preservation
+        run: bash scripts/state/test-cache-restore-fallback.sh
+
       - name: Validate package sources and public keyring
         run: bash scripts/validate-packages.sh
 
