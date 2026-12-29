@@ -4,7 +4,7 @@ set -Eeuo pipefail
 
 ROOT_DIR="$(cd -- "$(dirname -- "$0")/../.." && pwd -P)"
 readonly ROOT_DIR
-die() { printf 'error: %s\\n' "$*" >&2; exit 1; }
+die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 
 for command_name in bash chown stat find grep; do
   command -v "$command_name" >/dev/null 2>&1 || die "$command_name is required"
@@ -23,8 +23,8 @@ mkdir -p \
   "$source_state/archive/repos" \
   "$source_state/repository/nymarea-stable/x86_64" \
   "$fake_bin"
-printf 'synthetic database\\n' > "$source_state/ahriman.db"
-printf 'synthetic manifest\\n' > "$tmp/source-manifest.json"
+printf 'synthetic database\n' > "$source_state/ahriman.db"
+printf 'synthetic manifest\n' > "$tmp/source-manifest.json"
 chown -R 643:643 "$source_state"
 
 cat > "$fake_bin/sudo" <<'SUDO'
@@ -36,13 +36,13 @@ SUDO
 cat > "$fake_bin/docker" <<'DOCKER'
 #!/usr/bin/env bash
 set -Eeuo pipefail
-printf '%s\\n' "$*" >> "$PKGPOOL_TEST_DOCKER_LOG"
+printf '%s\n' "$*" >> "$PKGPOOL_TEST_DOCKER_LOG"
 case "${1:-}" in
   pull)
-    printf 'synthetic State image pulled\\n'
+    printf 'synthetic State image pulled\n'
     ;;
   create)
-    printf 'state-test-container\\n'
+    printf 'state-test-container\n'
     ;;
   cp)
     shift
@@ -51,7 +51,7 @@ case "${1:-}" in
       [[ "$1" == state-test-container:/var/lib/ahriman/. ]] || exit 91
       cp -a "$PKGPOOL_TEST_SOURCE_STATE/." "$2"
       if [[ "${PKGPOOL_TEST_FAIL_STATE_COPY:-false}" == true ]]; then
-        printf 'simulated interrupted docker cp\\n' >&2
+        printf 'simulated interrupted docker cp\n' >&2
         exit 42
       fi
     else
@@ -62,7 +62,7 @@ case "${1:-}" in
   rm|image)
     ;;
   *)
-    printf 'unexpected Docker command: %s\\n' "$*" >&2
+    printf 'unexpected Docker command: %s\n' "$*" >&2
     exit 90
     ;;
 esac
@@ -100,4 +100,4 @@ bash "$ROOT_DIR/scripts/state/pull.sh"
 [[ "$(stat -c '%u:%g' "$state_dir")" == 643:643 ]] || die "restored State root has incorrect ownership"
 [[ "$(stat -c '%u:%g' "$state_dir/ahriman.db")" == 643:643 ]] || die "restored database has incorrect ownership"
 
-printf 'State pull atomicity test passed: partial extraction is discarded and the same destination can be retried.\\n'
+printf 'State pull atomicity test passed: partial extraction is discarded and the same destination can be retried.\n'
