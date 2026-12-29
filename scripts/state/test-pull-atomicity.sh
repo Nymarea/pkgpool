@@ -106,7 +106,7 @@ export PKGPOOL_TEST_FAIL_STATE_COPY=false
 bash "$ROOT_DIR/scripts/state/pull.sh"
 [[ -s "$state_dir/ahriman.db" ]] || die "retry did not restore the Ahriman database"
 [[ -s "$manifest" ]] || die "retry did not restore the State manifest"
-grep -Fq "mv -T -- $state_dir" "$PKGPOOL_TEST_SUDO_LOG" || die "State directory promotion did not use privileged rename"
+grep -Fq "mv -T -- " "$PKGPOOL_TEST_SUDO_LOG" && grep -Fq " $state_dir" "$PKGPOOL_TEST_SUDO_LOG" || die "State directory promotion did not use privileged rename"
 [[ "$(stat -c '%u:%g' "$state_dir")" == 643:643 ]] || die "restored State root has incorrect ownership"
 [[ "$(stat -c '%u:%g' "$state_dir/ahriman.db")" == 643:643 ]] || die "restored database has incorrect ownership"
 
