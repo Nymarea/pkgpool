@@ -22,6 +22,7 @@ readonly PKGPOOL_REPOSITORY PKGPOOL_ARCHITECTURE
 : "${PKGPOOL_STATE_STAGE:?PKGPOOL_STATE_STAGE is required}"
 
 [[ -s "$PKGPOOL_STATE_DIR/ahriman.db" ]] || die "Ahriman database is missing; refusing to snapshot"
+[[ ! -e "$PKGPOOL_STATE_DIR/.gnupg" && ! -L "$PKGPOOL_STATE_DIR/.gnupg" ]] || die "GnuPG home must not be stored in Repository State"
 [[ ! -e "$PKGPOOL_STATE_DIR/ahriman.db-journal" && ! -e "$PKGPOOL_STATE_DIR/ahriman.db-wal" && ! -e "$PKGPOOL_STATE_DIR/ahriman.db-shm" ]] || die "SQLite journal/WAL/SHM sidecars remain; close Ahriman cleanly before snapshotting"
 [[ "$PKGPOOL_SOURCE_COMMIT" =~ ^[0-9a-f]{40}$ ]] || die "source commit must be a full Git SHA"
 [[ "$PKGPOOL_STATE_STAGE" == candidate || "$PKGPOOL_STATE_STAGE" == published || "$PKGPOOL_STATE_STAGE" == initialized ]] || die "invalid state stage"

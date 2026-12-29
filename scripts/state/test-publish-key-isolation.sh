@@ -1,0 +1,126 @@
+#!/usr/bin/env bash
+# Prove that untrusted State cannot redirect the temporary signing key into its snapshot.
+set -Eeuo pipefail
+
+ROOT_DIR="$(cd -- "$(dirname -- "$0")/../.." && pwd -P)"
+readonly ROOT_DIR
+die() { printf 'error: %s\n' "$*" >&2; exit 1; }
+
+for command_name in bash realpath mktemp stat find grep awk; do
+  command -v "$command_name" >/dev/null 2>&1 || die "$command_name is required"
+done
+(( EUID == 0 )) || die "this test must run as root"
+
+tmp="$(mktemp -d /tmp/pkgpool-publish-key-isolation.XXXXXX)"
+cleanup() { rm -rf -- "$tmp"; }
+trap cleanup EXIT
+
+state="$tmp/state"
+runner_temp="$tmp/runner-temp"
+fake_bin="$tmp/bin"
+mkdir -p "$state/archive/packages" "$state/archive/repos" "$runner_temp" "$fake_bin"
+printf 'synthetic Ahriman database\n' > "$state/ahriman.db"
+
+cat > "$fake_bin/sudo" <<'SUDO'
+#!/usr/bin/env bash
+set -Eeuo pipefail
+exec "$@"
+SUDO
+
+cat > "$fake_bin/docker" <<'DOCKER'
+#!/usr/bin/env bash
+set -Eeuo pipefail
+printf '%s\n' "$*" >> "$PKGPOOL_TEST_DOCKER_LOG"
+case "${1:-}" in
+  run)
+    for argument in "$@"; do
+      case "$argument" in
+        type=bind,src=*,dst=/var/lib/ahriman/.gnupg)
+          source_path="${argument#type=bind,src=}"
+          source_path="${source_path%,dst=/var/lib/ahriman/.gnupg}"
+          state_real="$(realpath -e -- "$PKGPOOL_STATE_DIR")"
+          source_real="$(realpath -e -- "$source_path")"
+          case "$source_real" in
+            "$state_real"/*)
+              printf 'GnuPG home is inside Repository State: %s\n' "$source_real" >&2
+              exit 91
+              ;;
+          esac
+          [[ "$(stat -c '%u:%g' "$source_real")" == 643:643 ]] || exit 92
+          [[ "$(stat -c '%a' "$source_real")" == 700 ]] || exit 93
+          [[ -s "$source_real/private-key.asc" ]] || exit 94
+          [[ "$(stat -c '%a' "$source_real/private-key.asc")" == 600 ]] || exit 95
+          printf '%s\n' "$source_real" >> "$PKGPOOL_TEST_GNUPG_PATHS"
+          ;;
+      esac
+    done
+    if [[ " $* " == *" --list-secret-keys "* ]]; then
+      printf 'fpr:::::::::%s:\n' "$PKGPOOL_GPG_KEY"
+    fi
+    ;;
+  image)
+    ;;
+  *)
+    printf 'unexpected Docker command: %s\n' "$*" >&2
+    exit 90
+    ;;
+esac
+DOCKER
+chmod 755 "$fake_bin/sudo" "$fake_bin/docker"
+
+export PATH="$fake_bin:$PATH"
+export PKGPOOL_STATE_DIR="$state"
+export PKGPOOL_CONFIG_FILE="$ROOT_DIR/config/ahriman/pkgpool-publish.ini.example"
+export PKGPOOL_GPG_KEY=4A27CE5E2C48FEDD643E7C3F5700D60C23B28F76
+export PKGPOOL_RELEASE_SIGNING_KEY=synthetic-private-key-material
+export PKGPOOL_GITHUB_TOKEN=validation-token
+export PKGPOOL_AHRIMAN_IMAGE=ghcr.io/arcan1s/ahriman@sha256:2a0f935c3e4638097e63d19a156b2b19456f4fe1f21f6303648272f3fc38b7ba
+export PKGPOOL_TEST_DOCKER_LOG="$tmp/docker.log"
+export PKGPOOL_TEST_GNUPG_PATHS="$tmp/gnupg-paths"
+export RUNNER_TEMP="$runner_temp"
+
+# An attacker-controlled State symlink must be rejected before the signing
+# secret is written anywhere inside the State tree.
+ln -s "$state/archive/packages" "$state/.gnupg"
+if output="$(bash "$ROOT_DIR/scripts/publish-repository.sh" 2>&1)"; then
+  die "publisher accepted a State-controlled .gnupg symlink"
+fi
+grep -Fq 'unexpected GnuPG home exists inside Repository State' <<<"$output" ||
+  die "publisher rejected the symlink for an unexpected reason: $output"
+[[ ! -e "$state/archive/packages/private-key.asc" ]] ||
+  die "publisher wrote the signing key through the State-controlled symlink"
+
+export PKGPOOL_STATE_IMAGE=ghcr.io/example/pkgpool-state
+export PKGPOOL_STATE_TAG=candidate-test
+export PKGPOOL_SOURCE_COMMIT=0123456789abcdef0123456789abcdef01234567
+export PKGPOOL_AHRIMAN_VERSION=2.24.0
+export PKGPOOL_AHRIMAN_IMAGE_DIGEST=sha256:0123456789abcdef
+export PKGPOOL_STATE_STAGE=candidate
+if output="$(bash "$ROOT_DIR/scripts/state/publish.sh" 2>&1)"; then
+  die "State publisher accepted a State-controlled .gnupg symlink"
+fi
+grep -Fq 'GnuPG home must not be stored in Repository State' <<<"$output" ||
+  die "State publisher rejected the symlink for an unexpected reason: $output"
+
+rm "$state/.gnupg"
+: > "$PKGPOOL_TEST_DOCKER_LOG"
+: > "$PKGPOOL_TEST_GNUPG_PATHS"
+
+# The normal signing flow must use a fresh directory outside State and remove
+# it on exit, while all Docker consumers see only that external directory.
+bash "$ROOT_DIR/scripts/publish-repository.sh"
+[[ ! -e "$state/.gnupg" && ! -L "$state/.gnupg" ]] ||
+  die "publisher left a GnuPG home inside Repository State"
+[[ ! -e "$state/archive/packages/private-key.asc" ]] ||
+  die "signing key leaked into archive/packages"
+[[ -s "$PKGPOOL_TEST_GNUPG_PATHS" ]] || die "Docker never received the isolated GnuPG home"
+while IFS= read -r path; do
+  case "$path" in
+    "$state"/*) die "GnuPG home was mounted from inside State: $path" ;;
+  esac
+  [[ ! -e "$path" ]] || die "temporary GnuPG home was not cleaned up: $path"
+done < "$PKGPOOL_TEST_GNUPG_PATHS"
+leftover="$(find "$runner_temp" -maxdepth 1 -name 'pkgpool-gnupg.*' -print -quit)"
+[[ -z "$leftover" ]] || die "temporary GnuPG home remains after publication: $leftover"
+
+printf 'Publish key isolation test passed: State symlinks are rejected and signing material stays outside authoritative State.\n'
