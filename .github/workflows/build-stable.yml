@@ -7,12 +7,10 @@ on:
       - "packages/**"
       - "!packages/README.md"
       - "config/ahriman/**"
+      - "config/pkgpool.toml"
       - "oci/**"
-      # Only changes that can affect package selection or the actual build
-      # start a package build. Signing, publishing, tests, and docs are validated
-      # separately and must not consume a full build runner.
-      - "scripts/build-repository.sh"
-      - "scripts/select-package-bases.sh"
+      # Script, workflow, documentation, and test changes use the lightweight
+      # validation workflow. End-to-end package runs remain explicit/manual.
   workflow_dispatch:
     inputs:
       package_bases:
