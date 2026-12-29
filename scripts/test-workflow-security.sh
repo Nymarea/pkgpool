@@ -162,13 +162,15 @@ build_push = section(build, "push", "workflow_dispatch")
 require('"packages/**"' in build_push and
         '"config/ahriman/**"' in build_push and
         '"oci/**"' in build_push and
-        '"config/pkgpool.toml"' in build_push,
-        "Stable build trigger must retain package, Ahriman, shared identity, and OCI paths")
+        '"config/pkgpool.toml"' in build_push and
+        '"scripts/state/pull.sh"' in build_push,
+        "Stable build trigger must retain package, Ahriman, shared identity, OCI, and State-restore integration paths")
 require('"docs/**"' not in build_push and
         '"README.md"' not in build_push and
         '"scripts/**"' not in build_push and
         '"scripts/build-repository.sh"' not in build_push and
-        '"scripts/select-package-bases.sh"' not in build_push,
+        '"scripts/select-package-bases.sh"' not in build_push and
+        '"scripts/state/**"' not in build_push,
         "documentation and broad script changes must not trigger the Stable build")
 require('"docs/**"' in validation,
         "documentation changes must still receive ordinary CI validation")

@@ -85,7 +85,7 @@ The initialization workflow refuses to overwrite an existing State. Do not rerun
 
 ## Build and publication
 
-A trusted push to `main` that changes `packages/**`, the Ahriman build profile, shared repository identity, or OCI image definitions starts the Stable x86_64 workflow. Changes to scripts, workflow definitions, tests, and documentation run the lightweight validation workflow instead; use manual dispatch when an end-to-end package run is deliberately required. The workflow can also be started manually with:
+A trusted push to `main` that changes `packages/**`, the Ahriman build profile, shared repository identity, or OCI image definitions starts the Stable x86_64 workflow. Ordinary script, workflow, test, and documentation changes run lightweight validation only. The State restore script is the one deliberate exception: changing scripts/state/pull.sh runs a restore/selection integration pass, but package builds still require unprocessed package-source changes or an explicit manual selection. The workflow can also be started manually with:
 
 - `package_bases=all` to build every current package base and apply any package retirements pending since the last successful State source watermark;
 - a space-separated list of package bases to build selected packages. Partial runs keep the previous source watermark.
