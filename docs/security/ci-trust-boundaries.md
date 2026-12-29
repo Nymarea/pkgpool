@@ -31,17 +31,20 @@ The Build workflow runs only on `main`; its trusted reusable Publish workflow is
 
 ## Main branch policy
 
-The repository has a ruleset named **Protect main** targeting the default branch, but its enforcement is currently **disabled** (checked 2026-12-29). The ruleset already contains deletion and non-fast-forward protection, pull-request requirement, required conversation resolution, linear history, and the two validation status checks. It is not protecting `main` while disabled.
+The repository has a ruleset named **Protect main** targeting the default branch. Its enforcement is **Active** (checked 2026-12-29), with no bypass actors. It already protects `main` with deletion and non-fast-forward prevention, pull-request requirement, required conversation resolution, linear history, and both validation status checks. Two settings differ from the preferred project policy:
 
-Before treating the repository as protected, enable the ruleset and align its remaining settings with the project policy:
+- Strict/up-to-date required status checks are currently disabled.
+- Merge, squash, and rebase are all allowed; the preferred policy is Squash only.
 
-- Enforcement: **Active**.
-- Bypass actors: none.
-- Required status checks: `Static validation` and `Validate Ahriman 2.24.0 profiles`.
-- Require branches to be up to date: **enabled** (the current ruleset has strict checks disabled).
-- Pull requests: required; approvals may remain **0** for this single-maintainer workflow; conversation resolution required.
-- Merge methods: **Squash only** (the current ruleset still allows merge and rebase).
-- Deletion, force-push prevention, and linear history: enabled.
+The desired settings are:
+
+- Enforcement: **Active** (already configured).
+- Bypass actors: none (already configured).
+- Required status checks: `Static validation` and `Validate Ahriman 2.24.0 profiles` (already configured).
+- Require branches to be up to date: **enable** (currently disabled).
+- Pull requests: required; approvals **0**; conversation resolution required (already configured).
+- Merge methods: **Squash only** (currently merge and rebase are also allowed).
+- Deletion, force-push prevention, and linear history: enabled (already configured).
 
 The connected GitHub integration can read rulesets but does not have an available mutation action for enabling or editing them. This is a maintainer-side GitHub Settings task; until completed, PR discipline is procedural rather than server-enforced.
 
