@@ -12,7 +12,7 @@ python3 - "$ROOT_DIR/.github/workflows/build-stable.yml" \
   "$ROOT_DIR/scripts/check.sh" \
   "$ROOT_DIR/.github/workflows/validate-bootc.yml" \
   "$ROOT_DIR/scripts/state/publish.sh" \
-  "$ROOT_DIR/scripts/verify-release.sh" \\\n  "$ROOT_DIR/scripts/build-repository.sh" \\\n  "$ROOT_DIR/scripts/select-package-bases.sh" <<'PY'
+  "$ROOT_DIR/scripts/verify-release.sh" <<'PY'
 from pathlib import Path
 import re
 import sys
@@ -36,7 +36,7 @@ validation = validation_path.read_text(encoding="utf-8")
 check_script = check_script_path.read_text(encoding="utf-8")
 bootc_validation = bootc_validation_path.read_text(encoding="utf-8")
 state_publish = state_publish_path.read_text(encoding="utf-8")
-release_verify = release_verify_path.read_text(encoding="utf-8")\npackage_apply = package_apply_path.read_text(encoding="utf-8")\npackage_select = package_select_path.read_text(encoding="utf-8")
+release_verify = release_verify_path.read_text(encoding="utf-8")
 
 
 def job_block(source: str, name: str) -> str:
