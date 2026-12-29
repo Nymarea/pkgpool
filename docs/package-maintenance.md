@@ -111,7 +111,7 @@ Deleting `packages/<pkgbase>/PKGBUILD` in a reviewed PR is the explicit retireme
 
 Delete the whole `packages/<pkgbase>/` directory when retiring it, including local sources and patches. Removing only a source file does not retire the package. Do not remove a PKGBUILD and retain a replacement under the same base in the same candidate; represent a rename as retirement of the old base and addition of a new base.
 
-Retirement does not become public until the candidate completes the normal signing, Release verification, and State promotion sequence. If any stage fails, canonical State is not advanced. The public Release must also be reconciled so archives no longer referenced by the repository database are not left behind.
+Retirement does not become public until the candidate completes the normal signing, Release verification, and State promotion sequence. If any stage fails, canonical State is not advanced. The publisher automatically removes recognized stale pacman assets from the Release, then verifies exact inventory and content digests before State promotion.
 
 Never delete package sources directly on `main`; use a PR so the retirement is reviewed and CI can validate it.
 
