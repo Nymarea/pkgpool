@@ -12,7 +12,7 @@ cd pkgpool
 bash scripts/setup-dev.sh
 ```
 
-The helper installs the same core validation dependencies used by CI: `base-devel`, `git`, `namcap`, `shellcheck`, `actionlint`, `util-linux`, `gnupg`, `libarchive`, `jq`, `python`, and `docker`. It then invokes `scripts/check.sh`, which runs the local validation suite in a consistent order.
+The helper installs the same core validation dependencies used by CI: `base-devel`, `git`, `namcap`, `shellcheck`, `actionlint`, `util-linux`, `gnupg`, `libarchive`, `jq`, `python`, `docker`, and `sudo`. It then invokes `scripts/check.sh`, which runs the local validation suite in a consistent order.
 
 To run checks again without installing packages:
 

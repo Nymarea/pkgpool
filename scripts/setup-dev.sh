@@ -16,7 +16,7 @@ command -v pacman >/dev/null 2>&1 || {
 }
 
 pacman -Syu --needed --noconfirm \
-  base-devel git namcap shellcheck actionlint util-linux gnupg libarchive jq python docker
+  base-devel git namcap shellcheck actionlint util-linux gnupg libarchive jq python docker sudo
 
 printf '\nDevelopment dependencies are installed.\n'
 printf 'For OCI round-trip checks, start Docker with: systemctl start docker\n'
