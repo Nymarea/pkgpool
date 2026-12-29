@@ -121,6 +121,9 @@ jobs:
       - name: Test package archive signing
         run: bash scripts/state/test-package-signing.sh
 
+      - name: Test publish signing-key isolation
+        run: bash scripts/state/test-publish-key-isolation.sh
+
       - name: Test repository and package signature verification
         run: bash scripts/state/test-signature-verification.sh
 

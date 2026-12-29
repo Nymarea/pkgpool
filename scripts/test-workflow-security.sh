@@ -9,7 +9,8 @@ python3 - "$ROOT_DIR/.github/workflows/build-stable.yml" \
   "$ROOT_DIR/.github/workflows/initialize-ahriman.yml" \
   "$ROOT_DIR/scripts/publish-repository.sh" \
   "$ROOT_DIR/.github/workflows/validate.yml" \
-  "$ROOT_DIR/.github/workflows/validate-bootc.yml" <<'PY'
+  "$ROOT_DIR/.github/workflows/validate-bootc.yml" \
+  "$ROOT_DIR/scripts/state/publish.sh" <<'PY'
 from pathlib import Path
 import re
 import sys
@@ -21,6 +22,7 @@ import sys
     publish_script_path,
     validation_path,
     bootc_validation_path,
+    state_publish_path,
 ) = map(Path, sys.argv[1:])
 build = build_path.read_text(encoding="utf-8")
 publisher_workflow = publisher_path.read_text(encoding="utf-8")
@@ -28,6 +30,7 @@ initialize = init_path.read_text(encoding="utf-8")
 publish_script = publish_script_path.read_text(encoding="utf-8")
 validation = validation_path.read_text(encoding="utf-8")
 bootc_validation = bootc_validation_path.read_text(encoding="utf-8")
+state_publish = state_publish_path.read_text(encoding="utf-8")
 
 
 def job_block(source: str, name: str) -> str:
@@ -110,6 +113,12 @@ require("name: pkgpool-publish" in publisher and
 require("PKGPOOL_RELEASE_SIGNING_KEY" in publish_script and
         "PKGPOOL_GPG_PRIVATE_KEY" not in publish_script,
         "publisher script must consume only the environment-scoped signing variable")
+require('readonly GNUPGHOME_DIR="$PKGPOOL_STATE_DIR/.gnupg"' not in publish_script and
+        'mktemp -d "${RUNNER_TEMP:-/tmp}/pkgpool-gnupg.' in publish_script and
+        '! -e "$PKGPOOL_STATE_DIR/.gnupg"' in publish_script,
+        "temporary GnuPG home must be created outside State and State symlinks must be rejected")
+require('! -e "$PKGPOOL_STATE_DIR/.gnupg"' in state_publish,
+        "State snapshot publisher must reject any GnuPG home inside authoritative State")
 require("ref: main" in publisher,
         "privileged publisher must check out trusted main source")
 require("if: github.ref == 'refs/heads/main'" in initializer and

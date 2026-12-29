@@ -30,7 +30,7 @@ Generated `.config/ahriman` files are created by Ahriman's `service-setup`. They
 - `cache/`: local PKGBUILD and VCS cache, stored in Build Cache.
 - `pacman/`: pacman database cache, stored in Build Cache.
 - `packages/<repo>/<arch>/`: transient prebuilt-package queue; it must be empty before a State candidate is accepted.
-- GnuPG home, GitHub credentials, active publish configuration, and all other secrets.
+- GnuPG home, GitHub credentials, active publish configuration, and all other secrets. The Publish job creates its temporary GnuPG home outside this tree; a `.gnupg` path inside State is rejected.
 
 Do not edit Ahriman's internal database or repository tree manually. Use Ahriman commands and preserve the complete managed State set.
 

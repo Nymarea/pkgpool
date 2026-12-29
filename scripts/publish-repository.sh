@@ -20,21 +20,32 @@ readonly IMAGE="${PKGPOOL_AHRIMAN_IMAGE:?PKGPOOL_AHRIMAN_IMAGE is required}"
 REPOSITORY="$(pkgpool_repository)"
 ARCHITECTURE="$(pkgpool_architecture)"
 readonly REPOSITORY ARCHITECTURE
-readonly GNUPGHOME_DIR="$PKGPOOL_STATE_DIR/.gnupg"
 
 [[ "$REPOSITORY" == nymarea-stable ]] || die "only nymarea-stable is supported"
 [[ "$ARCHITECTURE" == x86_64 ]] || die "only x86_64 is supported"
 [[ "$PKGPOOL_GPG_KEY" =~ ^[A-F0-9]{40}$ ]] || die "PKGPOOL_GPG_KEY must be a full uppercase 40-character fingerprint"
 [[ -s "$PKGPOOL_STATE_DIR/ahriman.db" ]] || die "candidate Ahriman database is missing"
 [[ -r "$PKGPOOL_CONFIG_FILE" ]] || die "publish configuration is missing"
+[[ ! -e "$PKGPOOL_STATE_DIR/.gnupg" && ! -L "$PKGPOOL_STATE_DIR/.gnupg" ]] ||
+  die "unexpected GnuPG home exists inside Repository State"
 command -v docker >/dev/null 2>&1 || die "Docker is required"
+command -v mktemp >/dev/null 2>&1 || die "mktemp is required"
+command -v realpath >/dev/null 2>&1 || die "realpath is required"
 
 umask 077
-sudo install -d -o 643 -g 643 -m 0700 "$GNUPGHOME_DIR"
-sudo chown 643:643 "$PKGPOOL_STATE_DIR"
-
+GNUPGHOME_DIR="$(mktemp -d "${RUNNER_TEMP:-/tmp}/pkgpool-gnupg.XXXXXX")"
+readonly GNUPGHOME_DIR
 cleanup() { sudo rm -rf -- "$GNUPGHOME_DIR"; }
 trap cleanup EXIT
+
+state_root="$(realpath -e -- "$PKGPOOL_STATE_DIR")"
+gnupg_root="$(realpath -e -- "$GNUPGHOME_DIR")"
+case "$gnupg_root" in
+  "$state_root"/*) die "temporary GnuPG home must be outside Repository State" ;;
+esac
+sudo chown 643:643 "$GNUPGHOME_DIR"
+sudo chmod 0700 "$GNUPGHOME_DIR"
+sudo chown 643:643 "$PKGPOOL_STATE_DIR"
 
 key_file="$GNUPGHOME_DIR/private-key.asc"
 printf '%s\n' "$PKGPOOL_RELEASE_SIGNING_KEY" | sudo tee "$key_file" >/dev/null
