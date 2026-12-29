@@ -39,6 +39,7 @@ run bash scripts/state/test-package-signing.sh
 run bash scripts/state/test-publish-key-isolation.sh
 run bash scripts/state/test-signature-verification.sh
 run bash scripts/state/test-release-verification.sh
+run bash scripts/state/test-release-asset-reconciliation.sh
 run bash scripts/state/test-state-context.sh
 run bash scripts/test-keyring-package.sh
 

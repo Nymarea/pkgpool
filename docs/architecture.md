@@ -13,7 +13,7 @@ Core invariants:
 5. The public Release is verified before State promotion.
 6. State writers are serialized by a shared concurrency group.
 7. GitHub Actions Cache is not used as persistent storage.
-8. Package retirement is a separate reviewed operation, not a source deletion.
+8. A reviewed deletion of a package-base PKGBUILD is the explicit retirement signal; Build applies Ahriman removal to candidate State, and Publish reconciles stale pacman Release assets before promotion.
 
 ## Current scope
 

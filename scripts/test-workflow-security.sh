@@ -184,3 +184,8 @@ require('"docs/**"' not in bootc_validation and
 
 print("Workflow regression test passed: trust boundaries and resource-aware trigger isolation are enforced.")
 PY
+
+# Release cleanup is constrained to known pacman assets and runs before exact verification.
+grep -Fq 'bash scripts/reconcile-release-assets.sh' "$ROOT_DIR/.github/workflows/publish-stable.yml"
+grep -Fq 'gh api --method DELETE' "$ROOT_DIR/scripts/reconcile-release-assets.sh"
+grep -Fq 'is_pacman_asset' "$ROOT_DIR/scripts/reconcile-release-assets.sh"

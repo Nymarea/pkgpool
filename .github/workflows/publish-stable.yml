@@ -190,6 +190,12 @@ jobs:
           PKGPOOL_GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: bash scripts/publish-repository.sh
 
+      - name: Reconcile retired pacman assets in GitHub Release
+        env:
+          PKGPOOL_STATE_DIR: ${{ runner.temp }}/ahriman-state
+          PKGPOOL_GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash scripts/reconcile-release-assets.sh
+
       - name: Verify Release assets before State promotion
         env:
           PKGPOOL_STATE_DIR: ${{ runner.temp }}/ahriman-state
