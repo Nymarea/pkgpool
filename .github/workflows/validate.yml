@@ -57,83 +57,8 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Check shell syntax and ShellCheck
-        shell: bash
-        run: |
-          set -Eeuo pipefail
-          mapfile -d '' -t scripts < <(find scripts -type f -name '*.sh' -print0 | sort -z)
-          for script in "${scripts[@]}"; do
-            bash -n "$script"
-            shellcheck --severity=warning "$script"
-          done
-
-      - name: Validate GitHub Actions workflows
-        # actionlint 1.7.12 has not yet recognized GitHub's documented concurrency.queue key.
-        # Suppress only that exact schema diagnostic; all other workflow checks remain active.
-        run: actionlint -color -ignore 'unexpected key "queue" for "concurrency" section'
-
-      - name: Test central pkgpool configuration
-        run: python scripts/test-pkgpool-config.py
-
-      - name: Test shared runtime configuration
-        run: bash scripts/test-pkgpool-runtime-config.sh
-
-      - name: Test first-install repository bootstrap helper
-        run: bash scripts/test-repository-installer.sh
-
-      - name: Test modular Ahriman profile trigger isolation
-        run: bash scripts/test-ahriman-profiles.sh
-
-      - name: Test CI trust-boundary invariants
-        run: bash scripts/test-workflow-security.sh
-
-      - name: Test safe candidate State artifact handling
-        run: bash scripts/state/test-candidate-artifact.sh
-
-      - name: Test State pull destination safety
-        run: bash scripts/state/test-pull-safety.sh
-
-      - name: Test State pull atomicity
-        run: bash scripts/state/test-pull-atomicity.sh
-
-      - name: Test SQLite State snapshot safety
-        run: bash scripts/state/test-state-snapshot-safety.sh
-
-      - name: Test Build Cache promotion provenance
-        run: bash scripts/state/test-cache-promotion.sh
-
-      - name: Test untrusted Build Cache export safety
-        run: python scripts/state/test-cache-export-safety.py
-
-      - name: Test Build Cache fallback and legacy preservation
-        run: bash scripts/state/test-cache-restore-fallback.sh
-
-      - name: Validate package sources and public keyring
-        run: bash scripts/validate-packages.sh
-
-      - name: Test Ahriman State access from the build runner identity
-        run: bash scripts/state/test-build-state-access.sh
-
-      - name: Test writable State restoration for Ahriman
-        run: bash scripts/state/test-state-permissions.sh
-
-      - name: Test package selection and source watermark
-        run: bash scripts/test-package-selection.sh
-
-      - name: Test package archive signing
-        run: bash scripts/state/test-package-signing.sh
-
-      - name: Test publish signing-key isolation
-        run: bash scripts/state/test-publish-key-isolation.sh
-
-      - name: Test repository and package signature verification
-        run: bash scripts/state/test-signature-verification.sh
-
-      - name: Test GitHub Release asset verification
-        run: bash scripts/state/test-release-verification.sh
-
-      - name: Build and inspect the keyring package
-        run: bash scripts/test-keyring-package.sh
+      - name: Run shared local validation suite
+        run: bash scripts/check.sh
 
   validate-ahriman-config:
     name: Validate Ahriman 2.24.0 profiles
@@ -177,9 +102,6 @@ jobs:
             --mount "type=bind,src=$PKGPOOL_VALIDATION_STATE,dst=/var/lib/ahriman" \
             --mount "type=bind,src=$PWD/config/ahriman/pkgpool-build.ini.example,dst=/etc/ahriman.ini.d/10-pkgpool.ini,readonly" \
             "$PKGPOOL_AHRIMAN_IMAGE" --log-handler console -a "$PKGPOOL_ARCHITECTURE" -r "$PKGPOOL_REPOSITORY" service-config-validate --exit-code
-
-      - name: Test Repository State OCI build context
-        run: bash scripts/state/test-state-context.sh
 
       - name: Smoke-test Build Cache OCI round-trip
         run: bash scripts/state/test-cache-roundtrip.sh

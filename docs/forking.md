@@ -53,6 +53,8 @@ On a trusted Arch Linux machine, generate a dedicated OpenPGP signing key. The h
 
 The keyring package cannot authenticate itself on first installation. Publish your fingerprint through an independent trusted channel and document the first-install bootstrap procedure for your users.
 
+**Important:** `scripts/install-repository.sh` is the Nymarea-specific standalone bootstrap. A fork must replace its pinned key URL, primary fingerprint, repository identity, Release URL, and pacman policy before offering it to fork users. Do not simply copy the upstream Nymarea installer unchanged.
+
 See [key management](key-management.md) for the detailed signing and rotation model.
 
 ## 4. Configure GitHub Actions and GHCR
@@ -84,7 +86,7 @@ Replace the example with your actual GitHub owner, repository, Ahriman repositor
 
 Before accepting package contributions or announcing the repository:
 
-- Run `bash scripts/validate-packages.sh` in an Arch Linux environment.
+- Run `bash scripts/check.sh` on an Arch development host.
 - Run the GitHub validation workflow and resolve every failure.
 - Run the initialization workflow exactly once for a genuinely empty repository.
 - Publish a small test package through the normal build/publish pipeline.
