@@ -105,7 +105,7 @@ For a manual run, `package_bases=all` advances the source watermark to the curre
 
 The Build job has no signing key, GHCR write permission, or GitHub Release write permission. The Ahriman container receives neither the GHCR login token nor the GitHub Release token. After a successful Build run, the separate trusted publisher validates the artifact identity and contents, then the `pkgpool-state` staging job publishes the State candidate and optional Cache candidate. The `pkgpool-publish` job signs and publishes the repository.
 
-The separate `workflow_run` Publish workflow (loaded from the default branch) restores the State candidate, imports the environment-scoped signing key, directly signs the canonical repository database and every package archive with GPG, cryptographically verifies all detached signatures, then runs only `repo-triggers ahriman.core.upload.UploadTrigger` with the publish profile. It verifies that the Release asset inventory exactly matches the local repository directory (no missing or stale extra assets) and compares GitHub's server-reported SHA-256 digest for every asset with the local candidate before promotion. A stale extra asset blocks State promotion; reconcile it deliberately rather than silently accepting a Release that differs from the repository database. It intentionally does not run `repo-update`, because that command can initiate package builds. Only after Release verification does it publish an immutable State snapshot and advance State `:main`. Cache promotion is best-effort and happens afterward.
+The separate `workflow_run` Publish workflow (loaded from the default branch) restores the State candidate, imports the environment-scoped signing key, directly signs the canonical repository database and every package archive with GPG, cryptographically verifies all detached signatures, then runs only `repo-triggers ahriman.core.upload.UploadTrigger` with the publish profile. It verifies that the Release asset inventory exactly matches the local repository directory (no missing or stale extra assets) and compares GitHub's server-reported SHA-256 digest for every asset with the local candidate before promotion. A stale extra asset blocks State promotion; reconcile it deliberately rather than silently accepting a Release that differs from the repository database. It intentionally does not run `repo-update`, because that command can initiate package builds. Only after Release verification does it publish a unique State snapshot and advance State `:main`. Cache promotion is best-effort and happens afterward.
 
 Package deletions are rejected. A package retirement process must be designed and reviewed separately.
 
@@ -115,13 +115,13 @@ State tags:
 
 - `:main`: current canonical published State;
 - `:candidate-<run-id>-<attempt>`: unsigned candidate awaiting publication;
-- `:snapshot-<run-id>-<attempt>`: immutable post-publication State, or initial State.
+- `:snapshot-<run-id>-<attempt>`: unique post-publication State snapshot, or initial State.
 
 Cache tags:
 
 - `:main`: last promoted compatible Cache;
 - `:candidate-<run-id>-<attempt>`: Cache created by the current build;
-- `:snapshot-<run-id>-<attempt>`: immutable Cache promoted after successful State publication.
+- `:snapshot-<run-id>-<attempt>`: unique Cache snapshot promoted after successful State publication.
 
 Keep at least the current and previous known-good State snapshots. Candidate tags can be removed after the corresponding workflow has completed and the final State snapshot is verified. GHCR storage and bandwidth policies can change; review current GitHub Packages terms periodically.
 

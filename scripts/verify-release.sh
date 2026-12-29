@@ -48,7 +48,7 @@ release_id="$(jq -r '.id // empty' <<<"$release_json")"
 remote_assets="$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases/$release_id/assets" --jq '.[] | [.name, (.digest // "")] | @tsv')"
 [[ -n "$remote_assets" ]] || die "GitHub Release has no assets: $PKGPOOL_RELEASE_TAG"
 
-mapfile -t expected_assets < <(sudo find "$repository_dir" -maxdepth 1 \\( -type f -o -type l \\) -printf '%f\\n' | sort -u)
+mapfile -t expected_assets < <(sudo find "$repository_dir" -maxdepth 1 \\( -type f -o -type l \\) -printf '%f\n' | sort -u)
 (("${#expected_assets[@]}" > 0)) || die "local repository directory contains no publishable assets"
 
 # Release inventory must match the candidate exactly. Stale assets can keep
@@ -60,7 +60,7 @@ for asset in "${expected_assets[@]}"; do
 done
 
 declare -A remote_digests=()
-while IFS=$'\\t' read -r asset digest; do
+while IFS=$'\t' read -r asset digest; do
   [[ -n "$asset" ]] || continue
   [[ "$asset" =~ ^[A-Za-z0-9._+@~-]+$ ]] || die "remote Release asset name contains unsupported characters"
   [[ -z "${remote_digests[$asset]+present}" ]] || die "GitHub Release contains a duplicate asset name: $asset"
@@ -74,8 +74,8 @@ for asset in "${expected_assets[@]}"; do
   fi
 done
 if (("${#missing[@]}" > 0)); then
-  printf 'error: Release %s is missing expected assets:\\n' "$PKGPOOL_RELEASE_TAG" >&2
-  printf '  %s\\n' "${missing[@]}" >&2
+  printf 'error: Release %s is missing expected assets:\n' "$PKGPOOL_RELEASE_TAG" >&2
+  printf '  %s\n' "${missing[@]}" >&2
   exit 1
 fi
 
@@ -86,8 +86,8 @@ for asset in "${!remote_digests[@]}"; do
   fi
 done
 if (("${#unexpected[@]}" > 0)); then
-  printf 'error: Release %s contains assets absent from the candidate State:\\n' "$PKGPOOL_RELEASE_TAG" >&2
-  printf '  %s\\n' "${unexpected[@]}" >&2
+  printf 'error: Release %s contains assets absent from the candidate State:\n' "$PKGPOOL_RELEASE_TAG" >&2
+  printf '  %s\n' "${unexpected[@]}" >&2
   die "remove or reconcile stale Release assets before promoting Repository State"
 fi
 
