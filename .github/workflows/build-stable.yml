@@ -37,6 +37,7 @@ jobs:
     timeout-minutes: 360
     outputs:
       package_bases: ${{ steps.selection.outputs.package_bases }}
+      removed_package_bases: ${{ steps.selection.outputs.removed_package_bases }}
     permissions:
       contents: read
       packages: read
@@ -113,24 +114,28 @@ jobs:
 
       # Docker credentials must not remain available while PKGBUILD code runs.
       - name: Log out of GHCR before package execution
-        if: steps.selection.outputs.package_bases != ''
+        if: steps.selection.outputs.package_bases != '' || steps.selection.outputs.removed_package_bases != ''
         run: docker logout ghcr.io
 
-      - name: Build selected package bases
-        if: steps.selection.outputs.package_bases != ''
+      - name: Apply package additions, updates, and retirements
+        if: steps.selection.outputs.package_bases != '' || steps.selection.outputs.removed_package_bases != ''
         env:
           PKGPOOL_PACKAGE_BASES: ${{ steps.selection.outputs.package_bases }}
+          PKGPOOL_REMOVED_PACKAGE_BASES: ${{ steps.selection.outputs.removed_package_bases }}
           PKGPOOL_STATE_DIR: ${{ runner.temp }}/ahriman-state
           PKGPOOL_CONFIG_FILE: ${{ github.workspace }}/config/ahriman/pkgpool-build.ini.example
           PKGPOOL_AHRIMAN_IMAGE: ghcr.io/arcan1s/ahriman@sha256:2a0f935c3e4638097e63d19a156b2b19456f4fe1f21f6303648272f3fc38b7ba
         shell: bash
         run: |
           set -Eeuo pipefail
-          read -r -a package_bases <<< "$PKGPOOL_PACKAGE_BASES"
+          package_bases=()
+          if [[ -n "$PKGPOOL_PACKAGE_BASES" ]]; then
+            read -r -a package_bases <<< "$PKGPOOL_PACKAGE_BASES"
+          fi
           bash scripts/build-repository.sh "${package_bases[@]}"
 
       - name: Package candidate State artifact
-        if: steps.selection.outputs.package_bases != ''
+        if: steps.selection.outputs.package_bases != '' || steps.selection.outputs.removed_package_bases != ''
         env:
           PKGPOOL_STATE_DIR: ${{ runner.temp }}/ahriman-state
           PKGPOOL_CANDIDATE_ARCHIVE: ${{ runner.temp }}/candidate-artifact/pkgpool-candidate.tar
@@ -139,6 +144,7 @@ jobs:
       - name: Write candidate run metadata
         env:
           PACKAGE_BASES: ${{ steps.selection.outputs.package_bases }}
+          REMOVED_PACKAGE_BASES: ${{ steps.selection.outputs.removed_package_bases }}
           SOURCE_COMMIT: ${{ steps.selection.outputs.source_commit }}
           HEAD_SHA: ${{ github.sha }}
           RUN_ID: ${{ github.run_id }}
@@ -148,11 +154,12 @@ jobs:
           mkdir -p "${{ runner.temp }}/candidate-artifact"
           jq -n \
             --arg package_bases "$PACKAGE_BASES" \
+            --arg removed_package_bases "$REMOVED_PACKAGE_BASES" \
             --arg source_commit "$SOURCE_COMMIT" \
             --arg head_sha "$HEAD_SHA" \
             --arg run_id "$RUN_ID" \
             --arg run_attempt "$RUN_ATTEMPT" \
-            '{schema_version: 1, kind: "candidate", package_bases: $package_bases, source_commit: $source_commit, head_sha: $head_sha, run_id: $run_id, run_attempt: $run_attempt}' \
+            '{schema_version: 1, kind: "candidate", package_bases: $package_bases, removed_package_bases: $removed_package_bases, source_commit: $source_commit, head_sha: $head_sha, run_id: $run_id, run_attempt: $run_attempt}' \
             > "${{ runner.temp }}/candidate-artifact/candidate.json"
 
       - name: Upload candidate State artifact
@@ -165,14 +172,14 @@ jobs:
           retention-days: 1
 
       - name: Report empty selection
-        if: steps.selection.outputs.package_bases == ''
-        run: echo "No package-base changes were found; publication was skipped."
+        if: steps.selection.outputs.package_bases == '' && steps.selection.outputs.removed_package_bases == ''
+        run: echo "No package-base additions, updates, or retirements were found; publication was skipped."
 
 
   publish:
     name: Sign, verify, and publish the candidate
     needs: build-candidate
-    if: github.ref == 'refs/heads/main' && needs.build-candidate.outputs.package_bases != ''
+    if: github.ref == 'refs/heads/main' && (needs.build-candidate.outputs.package_bases != '' || needs.build-candidate.outputs.removed_package_bases != '')
     permissions:
       actions: read
       contents: write

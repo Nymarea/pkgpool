@@ -9,6 +9,7 @@
 ## What it provides
 
 - One source tree for package bases and their PKGBUILDs; split outputs remain together.
+- Automatic package-base selection for additions, updates, and reviewed retirements.
 - Reproducible, digest-pinned Ahriman execution on disposable GitHub-hosted runners.
 - Authoritative Ahriman Repository State in a private GHCR image, with an optional disposable Build Cache.
 - A strict separation between untrusted package builds, trusted candidate staging, and signed publication.
@@ -98,7 +99,7 @@ AGENTS.md                 Repository-wide instructions for AI coding agents
 
 Shared repository identity and client trust settings live in `config/pkgpool.toml`. Ahriman-specific settings remain in `config/ahriman/`; workflow permissions, GitHub Environments, and secrets remain in workflow/account configuration. The public installer is deliberately self-contained so users can fetch one file without cloning the development repository; its pinned public values are regression-tested against the central TOML configuration.
 
-Package sources are not duplicated by channel or architecture. See [package maintenance](docs/package-maintenance.md).
+Package sources are not duplicated by channel or architecture. Additions and updates are built from changed package bases; deleting a PKGBUILD in a reviewed PR triggers a retirement in the isolated Ahriman candidate. See [package maintenance](docs/package-maintenance.md).
 
 ## Documentation
 

@@ -16,3 +16,13 @@ The directory name must match the `pkgbase` emitted by `makepkg --printsrcinfo`.
 Local files referenced by a PKGBUILD's `source` array must be stored beside that PKGBUILD, as required by makepkg. Keep source filenames unique within each package base.
 
 Do not create separate source trees for Stable, Testing, x86_64, aarch64, or `any`. Those are build and publication concerns, not separate source copies.
+
+
+## Lifecycle
+
+- Add or update a package by changing its package-base directory in a pull request.
+- Retire a package by deleting its `PKGBUILD` in a reviewed pull request; the main-branch pipeline applies the removal to its isolated Ahriman State candidate.
+- Removing only local source files does not retire a package.
+- Do not edit Ahriman State or GitHub Release assets manually as part of normal package maintenance.
+
+See [package maintenance](../docs/package-maintenance.md) for the complete lifecycle and versioning rules.

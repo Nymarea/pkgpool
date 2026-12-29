@@ -145,7 +145,9 @@ Retain at least the current and previous known-good State snapshots. Do not reus
 - `arch=('any')` means architecture-independent output; it is not a pacman architecture or repository channel.
 - Package sources remain independent of repository channels and architectures.
 - The current bootc PKGBUILD disables default features and enables `install-to-disk`. SELinux is roadmap-only and must not be enabled or linked until a separate system integration is approved.
-- Do not delete package sources without a reviewed retirement process that updates and publishes Ahriman State correctly.
+- Additions and updates are selected from the diff since the canonical State source watermark. A partial manual build does not advance that watermark.
+- Deleting a package-base PKGBUILD in a reviewed PR selects an Ahriman package retirement; deleting only a local source file does not.
+- Retirement modifies only the isolated candidate State in the Build job. The trusted publisher remains the only component that signs, uploads Release assets, and advances canonical State.
 
 ## Resource limits
 

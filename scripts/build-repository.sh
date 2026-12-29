@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build selected package bases without signing or publishing credentials.
+# Apply package additions/updates and explicit retirements to an isolated State candidate.
 set -Eeuo pipefail
 
 ROOT_DIR="$(cd -- "$(dirname -- "$0")/.." && pwd -P)"
@@ -10,11 +10,6 @@ source "$ROOT_DIR/scripts/lib/pkgpool-config.sh"
 
 readonly PACKAGES_DIR="$ROOT_DIR/packages"
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
-
-if (($# == 0)); then
-  echo "Usage: scripts/build-repository.sh all | <pkgbase> [<pkgbase> ...]" >&2
-  exit 2
-fi
 
 : "${PKGPOOL_STATE_DIR:?PKGPOOL_STATE_DIR is required}"
 : "${PKGPOOL_CONFIG_FILE:?PKGPOOL_CONFIG_FILE is required}"
@@ -38,24 +33,37 @@ for path in "$PKGPOOL_STATE_DIR" "$PKGPOOL_CONFIG_FILE" "$PACKAGES_DIR"; do
   [[ "$path" != *","* ]] || die "Docker bind-mount paths must not contain commas: $path"
 done
 
-if [[ "$1" == all ]]; then
-  (($# == 1)) || die "'all' cannot be combined with package names"
-  mapfile -t package_bases < <(find "$PACKAGES_DIR" -mindepth 2 -maxdepth 2 -type f -name PKGBUILD -printf '%h\n' | sed "s#^$PACKAGES_DIR/##" | sort -u)
-else
-  package_bases=("$@")
+package_bases=("$@")
+removed_package_bases=()
+if [[ -n "${PKGPOOL_REMOVED_PACKAGE_BASES:-}" ]]; then
+  read -r -a removed_package_bases <<< "$PKGPOOL_REMOVED_PACKAGE_BASES"
+fi
+if (("${#package_bases[@]}" == 0 && "${#removed_package_bases[@]}" == 0)); then
+  die "at least one package base to build or retire is required"
 fi
 
-if (("${#package_bases[@]}" == 0)); then
-  echo "No package bases selected; nothing to build."
-  exit 0
+if (("${#package_bases[@]}" == 1)) && [[ "${package_bases[0]}" == all ]]; then
+  (("${#removed_package_bases[@]}" == 0)) || die "'all' cannot be combined with package retirements"
+  mapfile -t package_bases < <(find "$PACKAGES_DIR" -mindepth 2 -maxdepth 2 -type f -name PKGBUILD -printf '%h\n' | sed "s#^$PACKAGES_DIR/##" | sort -u)
+elif [[ " ${package_bases[*]} " == *" all "* ]]; then
+  die "'all' cannot be combined with explicit package bases"
 fi
+
+declare -A seen=()
+for package_base in "${package_bases[@]}" "${removed_package_bases[@]}"; do
+  [[ "$package_base" =~ ^[A-Za-z0-9][A-Za-z0-9@._+-]*$ ]] || die "invalid package-base name: $package_base"
+  [[ -z "${seen[$package_base]+present}" ]] || die "package base '$package_base' appears more than once or in both build and retirement lists"
+  seen["$package_base"]=1
+done
 
 package_dirs=()
 for package_base in "${package_bases[@]}"; do
-  [[ "$package_base" =~ ^[A-Za-z0-9][A-Za-z0-9@._+-]*$ ]] || die "invalid package-base name: $package_base"
   package_dir="$PACKAGES_DIR/$package_base"
   [[ -d "$package_dir" && -f "$package_dir/PKGBUILD" ]] || die "missing PKGBUILD for package base '$package_base'"
   package_dirs+=("/workspace/packages/$package_base")
+done
+for package_base in "${removed_package_bases[@]}"; do
+  [[ ! -f "$PACKAGES_DIR/$package_base/PKGBUILD" ]] || die "retired package '$package_base' still has a PKGBUILD"
 done
 
 run_ahriman() {
@@ -71,7 +79,18 @@ run_ahriman() {
 }
 
 run_ahriman service-config-validate --exit-code
-printf 'Building package bases: %s\n' "${package_bases[*]}"
-# No UploadTrigger, signing key, or Release token is available in this job.
-run_ahriman package-add --source local --no-increment --refresh --now "${package_dirs[@]}"
+
+if (("${#removed_package_bases[@]}" > 0)); then
+  printf 'Retiring package bases from Ahriman: %s\n' "${removed_package_bases[*]}"
+  # Ahriman updates its local repository database and removes archived package
+  # files. No UploadTrigger is configured in this unprivileged build profile.
+  run_ahriman package-remove "${removed_package_bases[@]}"
+fi
+
+if (("${#package_dirs[@]}" > 0)); then
+  printf 'Building package bases: %s\n' "${package_bases[*]}"
+  # No UploadTrigger, signing key, or Release token is available in this job.
+  run_ahriman package-add --source local --no-increment --refresh --now "${package_dirs[@]}"
+fi
+
 docker image rm "$IMAGE" >/dev/null 2>&1 || true
