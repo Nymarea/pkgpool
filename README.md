@@ -52,7 +52,7 @@ sudo pacman -S <package-name>
 
 ## Development quick start
 
-On an Arch Linux development host, one command installs the validation toolchain and runs the local CI-equivalent checks:
+On an Arch Linux development host, one command installs the validation toolchain and runs the repository's local validation suite:
 
 ```sh
 git clone https://github.com/Nymarea/pkgpool.git

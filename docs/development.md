@@ -72,7 +72,7 @@ The full local suite is:
 bash scripts/check.sh
 ```
 
-It performs shell syntax and ShellCheck checks, actionlint, configuration and installer regression tests, State/Cache safety and recovery tests, package metadata validation, signing-isolation and Release verification tests, and a small keyring package build/inspection. Docker-dependent OCI tests run when the daemon is available.
+It performs shell syntax and ShellCheck checks, actionlint, configuration and installer regression tests, State/Cache safety and recovery tests, package metadata validation, signing-isolation and Release verification tests, and a small keyring package build/inspection. The mocked State-context test always runs; the real Cache OCI round-trip runs only when the daemon is available.
 
 For an individual shell script, use:
 
