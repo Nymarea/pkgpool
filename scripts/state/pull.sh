@@ -100,7 +100,7 @@ sudo chmod u+rwx \
   "$archive_dir" "$archive_packages_dir" "$archive_repos_dir"
 sudo chmod u+rw "$staging_dir/ahriman.db"
 
-docker cp "$container_id:/metadata/manifest.json" "$manifest_tmp"
+docker cp -a "$container_id:/metadata/manifest.json" "$manifest_tmp"
 [[ -s "$manifest_tmp" ]] || die "state image has no manifest"
 [[ -s "$staging_dir/ahriman.db" ]] || die "state image has no Ahriman database"
 state_owner="$(stat -c '%u:%g' "$staging_dir")"

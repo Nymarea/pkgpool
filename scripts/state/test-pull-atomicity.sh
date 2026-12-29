@@ -46,18 +46,24 @@ case "${1:-}" in
     ;;
   cp)
     shift
-    if [[ "${1:-}" == -a ]]; then
-      shift
-      [[ "$1" == state-test-container:/var/lib/ahriman/. ]] || exit 91
-      cp -a "$PKGPOOL_TEST_SOURCE_STATE/." "$2"
-      if [[ "${PKGPOOL_TEST_FAIL_STATE_COPY:-false}" == true ]]; then
-        printf 'simulated interrupted docker cp\n' >&2
-        exit 42
-      fi
-    else
-      [[ "$1" == state-test-container:/metadata/manifest.json ]] || exit 92
-      cp "$PKGPOOL_TEST_SOURCE_MANIFEST" "$2"
-    fi
+    [[ "${1:-}" == -a ]] || exit 90
+    shift
+    case "$1" in
+      state-test-container:/var/lib/ahriman/.)
+        cp -a "$PKGPOOL_TEST_SOURCE_STATE/." "$2"
+        if [[ "${PKGPOOL_TEST_FAIL_STATE_COPY:-false}" == true ]]; then
+          printf 'simulated interrupted docker cp\n' >&2
+          exit 42
+        fi
+        ;;
+      state-test-container:/metadata/manifest.json)
+        cp "$PKGPOOL_TEST_SOURCE_MANIFEST" "$2"
+        ;;
+      *)
+        printf 'unexpected docker cp source: %s\n' "$1" >&2
+        exit 91
+        ;;
+    esac
     ;;
   rm|image)
     ;;
