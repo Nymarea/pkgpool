@@ -8,7 +8,7 @@ Every PKGBUILD package base has exactly one directory:
 packages/<pkgbase>/
 ├── PKGBUILD
 ├── <pkgname>.install  # optional makepkg install script
-├── local source files # optional; keep beside PKGBUILD
+├── local source files # optional; keep inside this package-base directory
 └── patches/           # optional patch organization
 ```
 
