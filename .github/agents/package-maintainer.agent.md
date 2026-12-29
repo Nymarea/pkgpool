@@ -12,7 +12,7 @@ Use this profile for `packages/<pkgbase>/`, PKGBUILDs, package metadata, source 
 ## Required approach
 
 1. Confirm upstream source, release version, source archive, and integrity checksums before editing.
-2. Keep one directory per package base. Split outputs share one directory; local `source` files belong beside the PKGBUILD.
+2. Keep one directory per package base. Split outputs share one directory; local `source` files stay inside the package-base directory and use paths relative to the PKGBUILD (nested paths such as `patches/fix.patch` are allowed).
 3. Review runtime, make, check, and optional dependencies separately.
 4. Increment `pkgrel` for packaging-only changes. Explain changes to package behavior.
 5. Run `makepkg --printsrcinfo`, `namcap`, and repository package validation where available.

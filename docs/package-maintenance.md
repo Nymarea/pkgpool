@@ -53,7 +53,7 @@ Maintainers must increment `pkgrel` when a packaging-only change affects the pro
 - Use fixed checksums such as `sha256sums` or stronger algorithms supported by makepkg.
 - Use `SKIP` only when a fixed checksum is not meaningful, with a clear reason.
 - Preserve upstream source-signature verification where available; use `validpgpkeys` for expected fingerprints.
-- Keep local source files beside the PKGBUILD; patch organization may use a subdirectory, but local files listed in `source` must be at the package-base root.
+- Keep local source files inside the package-base directory and reference them with paths relative to the PKGBUILD. Subdirectories such as `patches/` are valid when the source entry uses that relative path.
 - Never put credentials or token-bearing URLs in PKGBUILDs.
 
 ## Dependencies and split packages
@@ -93,7 +93,7 @@ All package lifecycle operations are driven by changes under `packages/` and are
 
 ### Add a package
 
-1. Create `packages/<pkgbase>/PKGBUILD` and place every local source referenced by `source` beside it.
+1. Create `packages/<pkgbase>/PKGBUILD` and keep every local source referenced by `source` inside that package-base directory, using relative paths.
 2. Ensure the directory name matches `pkgbase`; validate with `makepkg --printsrcinfo`.
 3. Run `bash scripts/check.sh` on an Arch development host.
 4. Open a PR. CI validates metadata and package policy without publishing anything.
