@@ -50,6 +50,7 @@ case "${1:-}" in
     shift
     case "$1" in
       state-test-container:/var/lib/ahriman/.)
+        [[ ! -e "$2" ]] || { printf "expected a fresh staging destination\\n" >&2; exit 92; }
         cp -a "$PKGPOOL_TEST_SOURCE_STATE/." "$2"
         if [[ "${PKGPOOL_TEST_FAIL_STATE_COPY:-false}" == true ]]; then
           printf 'simulated interrupted docker cp\n' >&2

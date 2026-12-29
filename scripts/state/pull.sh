@@ -42,13 +42,14 @@ mkdir -p "$state_parent" "$manifest_parent"
 rm -f -- "$PKGPOOL_STATE_MANIFEST"
 
 container_id=""
+staging_parent=""
 staging_dir=""
 manifest_tmp=""
 manifest_published=false
 restore_committed=false
 cleanup() {
   [[ -z "$container_id" ]] || docker rm -f "$container_id" >/dev/null 2>&1 || true
-  [[ -z "$staging_dir" ]] || sudo rm -rf -- "$staging_dir" >/dev/null 2>&1 || true
+  [[ -z "$staging_parent" ]] || sudo rm -rf -- "$staging_parent" >/dev/null 2>&1 || true
   [[ -z "$manifest_tmp" ]] || rm -f -- "$manifest_tmp"
   if [[ "$manifest_published" == true && "$restore_committed" != true ]]; then
     rm -f -- "$PKGPOOL_STATE_MANIFEST"
@@ -70,12 +71,14 @@ trap cleanup EXIT
 printf '%s\n' "$pull_output"
 
 container_id="$(docker create "$IMAGE" /bin/true)"
-staging_dir="$(mktemp -d "$state_parent/.pkgpool-state-restore.XXXXXX")"
+staging_parent="$(mktemp -d "$state_parent/.pkgpool-state-restore.XXXXXX")"
+staging_dir="$staging_parent/state"
 manifest_tmp="$(mktemp "$manifest_parent/.pkgpool-state-manifest.XXXXXX")"
 
 # Extract into a private sibling directory. The final destination remains
 # absent/empty until every filesystem and manifest check has succeeded.
-docker cp -a "$container_id:/var/lib/ahriman/." "$staging_dir/"
+docker cp -a "$container_id:/var/lib/ahriman/." "$staging_dir"
+[[ -d "$staging_dir" && ! -L "$staging_dir" ]] || die "Docker did not restore State contents into the staging directory"
 
 repository_dir="$staging_dir/repository"
 repository_name_dir="$repository_dir/$REPOSITORY"
@@ -128,6 +131,8 @@ manifest_tmp=""
 manifest_published=true
 mv -T -- "$staging_dir" "$PKGPOOL_STATE_DIR"
 staging_dir=""
+sudo rmdir -- "$staging_parent"
+staging_parent=""
 restore_committed=true
 
 printf 'Restored and verified Repository State from %s into %s.\n' "$IMAGE" "$PKGPOOL_STATE_DIR"
