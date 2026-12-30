@@ -30,6 +30,17 @@ ln -s nymarea-stable.files.tar.gz "$source/repository/nymarea-stable/x86_64/nyma
 ln -s nymarea-stable.db.tar.gz.sig "$source/repository/nymarea-stable/x86_64/nymarea-stable.db.sig"
 ln -s /usr/bin "$source/chroot/root/usr/bin"
 chown -R 643:643 "$source"
+python3 "$ROOT_DIR/scripts/state/validate-state-tree.py" --include-cache --permissions "$source"
+if python3 "$ROOT_DIR/scripts/state/validate-state-tree.py" "$source" >/dev/null 2>&1; then
+  die "authoritative State validator accepted embedded Cache roots"
+fi
+unexpected="$tmp/unexpected"
+mkdir -p "$unexpected"
+cp -a "$source/." "$unexpected/"
+printf 'not an Ahriman repository asset\n' > "$unexpected/repository/nymarea-stable/x86_64/unexpected.txt"
+if python3 "$ROOT_DIR/scripts/state/validate-state-tree.py" --include-cache "$unexpected" >/dev/null 2>&1; then
+  die "State validator accepted an unexpected repository asset"
+fi
 archive="$tmp/candidate.tar"
 tar --numeric-owner --xattrs --acls --selinux -cpf "$archive" -C "$source" .
 
