@@ -139,6 +139,7 @@ jobs:
         if: steps.metadata.outputs.package_bases != '' || steps.metadata.outputs.removed_package_bases != ''
         env:
           PKGPOOL_CANDIDATE_ARCHIVE: ${{ runner.temp }}/candidate-artifact/pkgpool-candidate.tar
+          PKGPOOL_CANDIDATE_METADATA: ${{ runner.temp }}/candidate-artifact/candidate.json
           PKGPOOL_STATE_DIR: ${{ runner.temp }}/ahriman-state
         run: bash scripts/state/extract-candidate-artifact.sh
 
