@@ -25,7 +25,7 @@ The workflow files declare two GitHub Environments. Configure their deployment b
 
 After adding the environment secret, **delete the old repository-level `PKGPOOL_GPG_PRIVATE_KEY` secret**. Do not leave a duplicate repository-level signing secret: repository secrets are available to workflows from other refs, while environment secrets are protected by the environment's deployment-branch policy.
 
-The public fingerprint variable `PKGPOOL_GPG_KEY` may remain a repository variable. It is not secret material.
+The public fingerprint is read from `config/pkgpool.toml` (`[signing].public_key_fingerprint`); no duplicate GitHub Actions variable is required. The reusable publisher runs a `signing-preflight` job in `pkgpool-publish` before candidate staging, checking that the Environment secret is present and correctly armored without displaying its contents.
 
 The Build workflow runs only on `main`; its trusted reusable Publish workflow is called only after the Build job succeeds and checks out the exact caller commit. Separate jobs/runners and job-scoped permissions keep signing and write credentials out of PKGBUILD execution. Environment deployment policies further restrict the environment-scoped signing secret and write jobs.
 
