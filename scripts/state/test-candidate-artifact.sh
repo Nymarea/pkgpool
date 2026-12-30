@@ -31,6 +31,13 @@ ln -s nymarea-stable.db.tar.gz.sig "$source/repository/nymarea-stable/x86_64/nym
 ln -s /usr/bin "$source/chroot/root/usr/bin"
 chown -R 643:643 "$source"
 python3 "$ROOT_DIR/scripts/state/validate-state-tree.py" --include-cache --permissions "$source"
+readonly_state="$tmp/readonly-state"
+mkdir -p "$readonly_state"
+cp -a "$source/." "$readonly_state/"
+chmod 444 "$readonly_state/ahriman.db"
+if python3 "$ROOT_DIR/scripts/state/validate-state-tree.py" --include-cache --permissions "$readonly_state" >/dev/null 2>&1; then
+  die "State validator accepted a non-writable SQLite database"
+fi
 if python3 "$ROOT_DIR/scripts/state/validate-state-tree.py" "$source" >/dev/null 2>&1; then
   die "authoritative State validator accepted embedded Cache roots"
 fi
