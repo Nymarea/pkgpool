@@ -130,20 +130,10 @@ jobs:
           set -Eeuo pipefail
           metadata="${{ runner.temp }}/candidate-artifact/candidate.json"
           [[ -s "$metadata" ]]
-          jq -e \
-            --arg run_id "$BUILD_RUN_ID" \
-            --arg run_attempt "$BUILD_RUN_ATTEMPT" \
-            --arg head_sha "$BUILD_HEAD_SHA" \
-            '.schema_version == 1 and .kind == "candidate" and
-             .run_id == $run_id and .run_attempt == $run_attempt and
-             .head_sha == $head_sha and (.source_commit | test("^[0-9a-f]{40}$")) and
-             (.package_bases | type == "string") and
-             (.removed_package_bases | type == "string")' "$metadata" >/dev/null
-          {
-            printf 'package_bases=%s\n' "$(jq -r '.package_bases' "$metadata")"
-            printf 'removed_package_bases=%s\n' "$(jq -r '.removed_package_bases' "$metadata")"
-            printf 'source_commit=%s\n' "$(jq -r '.source_commit' "$metadata")"
-          } >> "$GITHUB_OUTPUT"
+          python scripts/state/validate-candidate-metadata.py "$metadata" \
+            --run-id "$BUILD_RUN_ID" \
+            --run-attempt "$BUILD_RUN_ATTEMPT" \
+            --head-sha "$BUILD_HEAD_SHA" >> "$GITHUB_OUTPUT"
 
       - name: Safely extract candidate State
         if: steps.metadata.outputs.package_bases != '' || steps.metadata.outputs.removed_package_bases != ''
