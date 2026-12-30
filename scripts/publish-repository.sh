@@ -12,9 +12,11 @@ die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 
 : "${PKGPOOL_STATE_DIR:?PKGPOOL_STATE_DIR is required}"
 : "${PKGPOOL_CONFIG_FILE:?PKGPOOL_CONFIG_FILE is required}"
-: "${PKGPOOL_GPG_KEY:?PKGPOOL_GPG_KEY must contain the signing fingerprint}"
 : "${PKGPOOL_RELEASE_SIGNING_KEY:?PKGPOOL_RELEASE_SIGNING_KEY is required}"
 : "${PKGPOOL_GITHUB_TOKEN:?PKGPOOL_GITHUB_TOKEN is required}"
+
+readonly PKGPOOL_GPG_KEY="$(pkgpool_config_value signing.public_key_fingerprint)"
+[[ "$PKGPOOL_GPG_KEY" =~ ^[A-F0-9]{40}$ ]] || die "config/pkgpool.toml signing.public_key_fingerprint must be a full uppercase 40-character fingerprint"
 
 readonly IMAGE="${PKGPOOL_AHRIMAN_IMAGE:?PKGPOOL_AHRIMAN_IMAGE is required}"
 REPOSITORY="$(pkgpool_repository)"
