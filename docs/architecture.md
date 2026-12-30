@@ -107,7 +107,7 @@ The `stage-candidate` job:
 
 ### Signed Publish
 
-The separate `publish` job runs in `pkgpool-publish`, restricted to `main`. It receives the Environment secret `PKGPOOL_RELEASE_SIGNING_KEY`, public fingerprint variable `PKGPOOL_GPG_KEY`, and the minimum permissions required to publish Release assets and promote State.
+The reusable workflow first runs `signing-preflight` in `pkgpool-publish`, restricted to `main`, to validate the Environment secret and central fingerprint before candidate State staging. The separate `publish` job also runs in `pkgpool-publish` and receives `PKGPOOL_RELEASE_SIGNING_KEY`; the public fingerprint is read from `config/pkgpool.toml`, not duplicated in GitHub Actions settings.
 
 It restores and verifies the candidate, imports the key into a temporary GnuPG home, signs the canonical repository database and every package archive, verifies detached signatures locally, and only then invokes Ahriman's `UploadTrigger`. It requires the Release asset inventory to match the local repository directory exactly, rejects stale extra or missing assets, and compares GitHub's reported SHA-256 digest for every asset with the local candidate. Only after successful Release verification does it publish a unique State snapshot and advance State `:main`. Cache promotion is best-effort and occurs afterward.
 
@@ -128,7 +128,7 @@ Both Environments must restrict deployments to `main`:
 | `pkgpool-state` | Initial State creation and trusted candidate staging |
 | `pkgpool-publish` | Signed Release publication |
 
-The private key exists only as `PKGPOOL_RELEASE_SIGNING_KEY` in `pkgpool-publish`. `PKGPOOL_GPG_KEY` is a public repository variable. The legacy repository-level `PKGPOOL_GPG_PRIVATE_KEY` must not be used. Never put signing material in Git, artifacts, OCI images, Cache, Releases, or logs.
+The private key exists only as `PKGPOOL_RELEASE_SIGNING_KEY` in `pkgpool-publish`. The public fingerprint is the single-source value in `config/pkgpool.toml` (`[signing].public_key_fingerprint`). The legacy repository-level `PKGPOOL_GPG_PRIVATE_KEY` must not be used. Never put signing material in Git, artifacts, OCI images, Cache, Releases, or logs.
 
 ## Concurrency and promotion
 
