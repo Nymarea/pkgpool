@@ -9,7 +9,7 @@ die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 : "${PKGPOOL_STATE_DIR:?PKGPOOL_STATE_DIR is required}"
 : "${PKGPOOL_CANDIDATE_ARCHIVE:?PKGPOOL_CANDIDATE_ARCHIVE is required}"
 [[ -d "$PKGPOOL_STATE_DIR" && ! -L "$PKGPOOL_STATE_DIR" ]] || die "Ahriman State root is missing or is a symlink"
-[[ ! -e "$PKGPOOL_CANDIDATE_ARCHIVE" ]] || die "candidate archive already exists"
+[[ ! -e "$PKGPOOL_CANDIDATE_ARCHIVE" && ! -L "$PKGPOOL_CANDIDATE_ARCHIVE" ]] || die "candidate archive already exists"
 [[ ! -e "$PKGPOOL_STATE_DIR/ahriman.db-journal" && ! -e "$PKGPOOL_STATE_DIR/ahriman.db-wal" && ! -e "$PKGPOOL_STATE_DIR/ahriman.db-shm" ]] || die "SQLite journal/WAL/SHM sidecars remain; close Ahriman before packaging"
 for command_name in realpath sudo stat tar python3 find; do
   command -v "$command_name" >/dev/null 2>&1 || die "$command_name is required"
@@ -24,7 +24,7 @@ fi
 sudo python3 "$ROOT_DIR/scripts/state/validate-state-tree.py" --include-cache --permissions "$state_root"
 
 mkdir -p "$(dirname -- "$PKGPOOL_CANDIDATE_ARCHIVE")"
-temporary="${PKGPOOL_CANDIDATE_ARCHIVE}.tmp"
+temporary="$(mktemp "${PKGPOOL_CANDIDATE_ARCHIVE}.tmp.XXXXXX")"
 trap 'rm -f -- "$temporary"' EXIT
 # Cache is present only in this short-lived transfer envelope. publish.sh uses
 # an explicit allowlist and never copies these paths into Repository State OCI.
