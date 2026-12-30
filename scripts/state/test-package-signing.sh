@@ -65,9 +65,10 @@ chmod 0444 "$repository_dir/nymarea-stable.db.sig"
 
 database_signature="$repository_dir/nymarea-stable.db.sig"
 
-# The Nymarea helper must not sign the database; Ahriman's repo-sign owns it.
-[[ ! -e "$database_signature" && ! -L "$database_signature" ]] ||
-  die "Nymarea package signer must not create the repository database signature"
+# The Nymarea helper must leave a pre-existing database signature untouched;
+# the publisher removes it before invoking Ahriman's repo-sign command.
+[[ -f "$database_signature" && "$(cat "$database_signature")" == "stale database signature" ]] ||
+  die "Nymarea package signer unexpectedly changed the repository database signature"
 
 setpriv --reuid="$signing_uid" --regid="$signing_gid" --clear-groups \
   env GNUPGHOME="$gnupg_home" \
@@ -77,8 +78,9 @@ setpriv --reuid="$signing_uid" --regid="$signing_gid" --clear-groups \
     PKGPOOL_STATE_ROOT="$state_root" \
     bash "$ROOT_DIR/scripts/sign-package-archives.sh"
 
-# Ahriman 2.24.0 signs the repository database through GPG. Reproduce that
-# native operation after Nymarea has handled the canonical package archives.
+# Ahriman 2.24.0 signs the repository database through GPG. The publisher
+# first removes the old signature because Ahriman's GPG wrapper has no --yes.
+rm -f -- "$database_signature"
 setpriv --reuid="$signing_uid" --regid="$signing_gid" --clear-groups \
   env GNUPGHOME="$gnupg_home" \
     gpg --batch --local-user "$fingerprint" --detach-sign "$repository_dir/nymarea-stable.db"
