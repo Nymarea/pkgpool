@@ -103,25 +103,6 @@ jobs:
             --mount "type=bind,src=$PWD/config/ahriman/pkgpool-build.ini.example,dst=/etc/ahriman.ini.d/10-pkgpool.ini,readonly" \
             "$PKGPOOL_AHRIMAN_IMAGE" --log-handler console -a "$PKGPOOL_ARCHITECTURE" -r "$PKGPOOL_REPOSITORY" service-config-validate --exit-code
 
-      - name: Exercise Ahriman native repository signing without upload
-        env:
-          PKGPOOL_GPG_KEY: ${{ steps.validation-key.outputs.fingerprint }}
-          PKGPOOL_GITHUB_TOKEN: validation-token-not-a-secret
-        run: |
-          set -Eeuo pipefail
-          docker run --rm --init --user 643:643 \
-            --entrypoint ahriman \
-            --env "PKGPOOL_GPG_KEY=$PKGPOOL_GPG_KEY" \
-            --env "PKGPOOL_GITHUB_TOKEN=$PKGPOOL_GITHUB_TOKEN" \
-            --env "GNUPGHOME=/var/lib/ahriman/.gnupg" \
-            --mount "type=bind,src=$PKGPOOL_VALIDATION_GNUPGHOME,dst=/var/lib/ahriman/.gnupg" \
-            --mount "type=bind,src=$PKGPOOL_VALIDATION_STATE,dst=/var/lib/ahriman" \
-            --mount "type=bind,src=$PWD/config/ahriman/pkgpool-publish.ini.example,dst=/etc/ahriman.ini.d/10-pkgpool.ini,readonly" \
-            "$PKGPOOL_AHRIMAN_IMAGE" --log-handler console -a "$PKGPOOL_ARCHITECTURE" -r "$PKGPOOL_REPOSITORY" repo-sign
-          database="$PKGPOOL_VALIDATION_STATE/repository/$PKGPOOL_REPOSITORY/$PKGPOOL_ARCHITECTURE/$PKGPOOL_REPOSITORY.db.tar.gz"
-          database_signature="$PKGPOOL_VALIDATION_STATE/repository/$PKGPOOL_REPOSITORY/$PKGPOOL_ARCHITECTURE/$PKGPOOL_REPOSITORY.db.tar.gz.sig"
-          [[ -s "$database" && -s "$database_signature" ]]
-
       - name: Smoke-test Build Cache OCI round-trip
         run: bash scripts/state/test-cache-roundtrip.sh
 
@@ -153,3 +134,22 @@ jobs:
             --mount "type=bind,src=$PKGPOOL_VALIDATION_STATE,dst=/var/lib/ahriman" \
             --mount "type=bind,src=$PWD/config/ahriman/pkgpool-publish.ini.example,dst=/etc/ahriman.ini.d/10-pkgpool.ini,readonly" \
             "$PKGPOOL_AHRIMAN_IMAGE" --log-handler console -a "$PKGPOOL_ARCHITECTURE" -r "$PKGPOOL_REPOSITORY" service-config-validate --exit-code
+
+      - name: Exercise Ahriman native repository signing without upload
+        env:
+          PKGPOOL_GPG_KEY: ${{ steps.validation-key.outputs.fingerprint }}
+          PKGPOOL_GITHUB_TOKEN: validation-token-not-a-secret
+        run: |
+          set -Eeuo pipefail
+          docker run --rm --init --user 643:643 \
+            --entrypoint ahriman \
+            --env "PKGPOOL_GPG_KEY=$PKGPOOL_GPG_KEY" \
+            --env "PKGPOOL_GITHUB_TOKEN=$PKGPOOL_GITHUB_TOKEN" \
+            --env "GNUPGHOME=/var/lib/ahriman/.gnupg" \
+            --mount "type=bind,src=$PKGPOOL_VALIDATION_GNUPGHOME,dst=/var/lib/ahriman/.gnupg" \
+            --mount "type=bind,src=$PKGPOOL_VALIDATION_STATE,dst=/var/lib/ahriman" \
+            --mount "type=bind,src=$PWD/config/ahriman/pkgpool-publish.ini.example,dst=/etc/ahriman.ini.d/10-pkgpool.ini,readonly" \
+            "$PKGPOOL_AHRIMAN_IMAGE" --log-handler console -a "$PKGPOOL_ARCHITECTURE" -r "$PKGPOOL_REPOSITORY" repo-sign
+          database="$PKGPOOL_VALIDATION_STATE/repository/$PKGPOOL_REPOSITORY/$PKGPOOL_ARCHITECTURE/$PKGPOOL_REPOSITORY.db.tar.gz"
+          database_signature="$PKGPOOL_VALIDATION_STATE/repository/$PKGPOOL_REPOSITORY/$PKGPOOL_ARCHITECTURE/$PKGPOOL_REPOSITORY.db.tar.gz.sig"
+          [[ -s "$database" && -s "$database_signature" ]]
