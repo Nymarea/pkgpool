@@ -19,15 +19,13 @@ The candidate artifact is untrusted input. Its extractor rejects absolute paths,
 The workflow files declare two GitHub Environments. Configure their deployment branch policies before the next package build:
 
 - **`pkgpool-state`** — allow deployments from the `main` branch only. This environment gates GHCR write access for candidate State staging and manual first-time State initialization.
-- **`pkgpool-publish`** — allow deployments from the `main` branch only. Add the release signing secret to this environment:
-  - Secret name: `PKGPOOL_RELEASE_SIGNING_KEY`
-  - Value: the existing ASCII-armored private signing key.
+- **Repository Actions secret** — add `PKGPOOL_RELEASE_SIGNING_KEY` under Settings → Secrets and variables → Actions → Repository secrets. The value is the existing complete ASCII-armored private signing key. The main-only Build workflow passes it explicitly to the reusable publisher through `workflow_call`; the Build job itself never receives it. The signing jobs do not attach a `pkgpool-publish` Environment, avoiding Environment-secret shadowing and reusable-workflow scope ambiguity.
 
-After adding the environment secret, **delete the old repository-level `PKGPOOL_GPG_PRIVATE_KEY` secret**. Do not leave a duplicate repository-level signing secret: repository secrets are available to workflows from other refs, while environment secrets are protected by the environment's deployment-branch policy.
+After confirming the Repository secret and successful signing preflight, delete any obsolete `pkgpool-publish` Environment secret with the same name and the legacy repository-level `PKGPOOL_GPG_PRIVATE_KEY` secret, if present.
 
-The public fingerprint is read from `config/pkgpool.toml` (`[signing].public_key_fingerprint`); no duplicate GitHub Actions variable is required. The reusable publisher runs a `signing-preflight` job in `pkgpool-publish` before candidate staging, checking that the Environment secret imports, matches the central fingerprint, and can sign non-interactively without displaying its contents.
+The public fingerprint is read from `config/pkgpool.toml` (`[signing].public_key_fingerprint`); no duplicate GitHub Actions variable is required. The reusable publisher runs a `signing-preflight` job before candidate staging, checking that the explicitly passed Repository secret imports, matches the central fingerprint, and can sign non-interactively without displaying its contents.
 
-The Build workflow runs only on `main`; its trusted reusable Publish workflow is called only after the Build job succeeds and checks out the exact caller commit. Separate jobs/runners and job-scoped permissions keep signing and write credentials out of PKGBUILD execution. Environment deployment policies further restrict the environment-scoped signing secret and write jobs.
+The Build workflow runs only on `main`; its trusted reusable Publish workflow is called only after the Build job succeeds and checks out the exact caller commit. Separate jobs/runners and job-scoped permissions keep signing and write credentials out of PKGBUILD execution. The explicit `workflow_call` secret mapping restricts signing material to the trusted reusable publisher; the Build job remains unprivileged.
 
 ## Main branch policy
 
