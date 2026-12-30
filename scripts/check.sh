@@ -42,7 +42,7 @@ run bash scripts/test-ahriman-profiles.sh
 run bash scripts/test-workflow-security.sh
 run python scripts/state/test-candidate-metadata.py
 run python scripts/state/test-candidate-state.py
-run bash scripts/state/test-candidate-artifact.sh
+run_privileged bash scripts/state/test-candidate-artifact.sh
 run bash scripts/state/test-pull-safety.sh
 run_privileged bash scripts/state/test-pull-atomicity.sh
 run_privileged bash scripts/state/test-state-snapshot-safety.sh
@@ -54,7 +54,7 @@ run_privileged bash scripts/state/test-build-state-access.sh
 run_privileged bash scripts/state/test-state-permissions.sh
 run bash scripts/test-package-selection.sh
 run_privileged bash scripts/test-package-lifecycle.sh
-run bash scripts/state/test-package-signing.sh
+run_privileged bash scripts/state/test-package-signing.sh
 run_privileged bash scripts/state/test-publish-key-isolation.sh
 run bash scripts/state/test-signature-verification.sh
 run bash scripts/state/test-release-verification.sh

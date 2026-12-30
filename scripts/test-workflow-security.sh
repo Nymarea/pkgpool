@@ -133,6 +133,8 @@ require("--privileged" not in validation and "service-setup --build-as-user ahri
         "Ahriman setup validation must use the image's service account without privileged container mode")
 require("run_privileged()" in check_script and "sudo -v" in check_script and
         "run_privileged bash scripts/state/test-state-context.sh" in check_script and
+        "run_privileged bash scripts/state/test-candidate-artifact.sh" in check_script and
+        "run_privileged bash scripts/state/test-package-signing.sh" in check_script and
         "run_privileged bash scripts/test-keyring-package.sh" in check_script,
         "the local suite must elevate only tests that require privileged ownership or unprivileged package builds")
 require('exec sudo -- bash "$0"' not in setup_dev and "sudo pacman -Syu" in setup_dev and
