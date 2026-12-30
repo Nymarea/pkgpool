@@ -94,3 +94,9 @@ if (("${#package_dirs[@]}" > 0)); then
 fi
 
 docker image rm "$IMAGE" >/dev/null 2>&1 || true
+
+# Expose the actual expanded package list so the trusted publisher can bind
+# candidate metadata to the State contents (including full "all" rebuilds).
+if [[ -n "${GITHUB_OUTPUT:-}" ]]; then
+  printf 'resolved_package_bases=%s\\n' "${package_bases[*]}" >> "$GITHUB_OUTPUT"
+fi
