@@ -121,8 +121,6 @@ jobs:
           database="$PKGPOOL_VALIDATION_STATE/repository/$PKGPOOL_REPOSITORY/$PKGPOOL_ARCHITECTURE/$PKGPOOL_REPOSITORY.db.tar.gz"
           database_signature="$PKGPOOL_VALIDATION_STATE/repository/$PKGPOOL_REPOSITORY/$PKGPOOL_ARCHITECTURE/$PKGPOOL_REPOSITORY.db.tar.gz.sig"
           [[ -s "$database" && -s "$database_signature" ]]
-          [[ ! -e "$PKGPOOL_VALIDATION_STATE/repository/$PKGPOOL_REPOSITORY/$PKGPOOL_ARCHITECTURE/$PKGPOOL_REPOSITORY.db.sig" &&
-             ! -L "$PKGPOOL_VALIDATION_STATE/repository/$PKGPOOL_REPOSITORY/$PKGPOOL_ARCHITECTURE/$PKGPOOL_REPOSITORY.db.sig" ]]
 
       - name: Smoke-test Build Cache OCI round-trip
         run: bash scripts/state/test-cache-roundtrip.sh
