@@ -169,11 +169,12 @@ jobs:
       - name: Upload candidate State artifact
         uses: actions/upload-artifact@v4
         with:
-          name: pkgpool-candidate-${{ github.run_id }}-${{ github.run_attempt }}
+          name: pkgpool-candidate-${{ github.run_id }}
           path: ${{ runner.temp }}/candidate-artifact/
           if-no-files-found: error
           compression-level: 0
           retention-days: 1
+          overwrite: true
 
       - name: Report empty selection
         if: steps.selection.outputs.package_bases == '' && steps.selection.outputs.removed_package_bases == ''
