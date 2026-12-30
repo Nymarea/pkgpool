@@ -62,13 +62,15 @@ sudo chown -R 643:643 "$GNUPGHOME_DIR/bin"
 
 docker run --rm --init --user 643:643 \
   --entrypoint gpg \
-  --env GNUPGHOME=/run/ahriman-gnupg \
+  --env GNUPGHOME=/run/ahriman-gnupg \\
+  --env PATH=/run/ahriman-gnupg/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin \\
   --mount "type=bind,src=$GNUPGHOME_DIR,dst=/run/ahriman-gnupg" \
   "$IMAGE" --batch --import /run/ahriman-gnupg/private-key.asc
 
 key_listing="$(docker run --rm --init --user 643:643 \
   --entrypoint gpg \
-  --env GNUPGHOME=/run/ahriman-gnupg \
+  --env GNUPGHOME=/run/ahriman-gnupg \\
+  --env PATH=/run/ahriman-gnupg/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin \\
   --mount "type=bind,src=$GNUPGHOME_DIR,dst=/run/ahriman-gnupg" \
   "$IMAGE" --batch --with-colons --list-secret-keys "$PKGPOOL_GPG_KEY")"
 awk -F: -v expected="$PKGPOOL_GPG_KEY" '$1 == "fpr" && $10 == expected { found = 1 } END { exit !found }' <<<"$key_listing" || die "the imported GPG secret key fingerprint does not match PKGPOOL_GPG_KEY"
@@ -82,7 +84,8 @@ docker run --rm --init \
   --env "AHRIMAN_ARCHITECTURE=$ARCHITECTURE" \
   --env "PKGPOOL_GITHUB_TOKEN=$PKGPOOL_GITHUB_TOKEN" \
   --env "PKGPOOL_GPG_KEY=$PKGPOOL_GPG_KEY" \
-  --env GNUPGHOME=/run/ahriman-gnupg \
+  --env GNUPGHOME=/run/ahriman-gnupg \\
+  --env PATH=/run/ahriman-gnupg/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin \\
   --mount "type=bind,src=$PKGPOOL_STATE_DIR,dst=/var/lib/ahriman" \
   --mount "type=bind,src=$PKGPOOL_CONFIG_FILE,dst=/etc/ahriman.ini.d/10-pkgpool.ini,readonly" \
   --mount "type=bind,src=$GNUPGHOME_DIR,dst=/run/ahriman-gnupg" \
@@ -98,7 +101,8 @@ docker run --rm --init --user 643:643 \
   --env "PKGPOOL_REPOSITORY=$REPOSITORY" \
   --env "PKGPOOL_ARCHITECTURE=$ARCHITECTURE" \
   --env "PKGPOOL_GPG_KEY=$PKGPOOL_GPG_KEY" \
-  --env GNUPGHOME=/run/ahriman-gnupg \
+  --env GNUPGHOME=/run/ahriman-gnupg \\
+  --env PATH=/run/ahriman-gnupg/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin \\
   --mount "type=bind,src=$PKGPOOL_STATE_DIR,dst=/var/lib/ahriman" \
   --mount "type=bind,src=$GNUPGHOME_DIR,dst=/run/ahriman-gnupg" \
   --mount "type=bind,src=$ROOT_DIR/scripts/sign-package-archives.sh,dst=/tmp/sign-package-archives.sh,readonly" \
@@ -136,7 +140,8 @@ docker run --rm --init --user 643:643 \
   --env "AHRIMAN_ARCHITECTURE=$ARCHITECTURE" \
   --env "PKGPOOL_GITHUB_TOKEN=$PKGPOOL_GITHUB_TOKEN" \
   --env "PKGPOOL_GPG_KEY=$PKGPOOL_GPG_KEY" \
-  --env GNUPGHOME=/run/ahriman-gnupg \
+  --env GNUPGHOME=/run/ahriman-gnupg \\
+  --env PATH=/run/ahriman-gnupg/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin \\
   --mount "type=bind,src=$PKGPOOL_STATE_DIR,dst=/var/lib/ahriman" \
   --mount "type=bind,src=$PKGPOOL_CONFIG_FILE,dst=/etc/ahriman.ini.d/10-pkgpool.ini,readonly" \
   --mount "type=bind,src=$GNUPGHOME_DIR,dst=/run/ahriman-gnupg" \
@@ -166,7 +171,8 @@ docker run --rm --init --user 643:643 \
   --entrypoint bash \
   --env "PKGPOOL_REPOSITORY=$REPOSITORY" \
   --env "PKGPOOL_ARCHITECTURE=$ARCHITECTURE" \
-  --env GNUPGHOME=/run/ahriman-gnupg \
+  --env GNUPGHOME=/run/ahriman-gnupg \\
+  --env PATH=/run/ahriman-gnupg/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin \\
   --mount "type=bind,src=$PKGPOOL_STATE_DIR,dst=/var/lib/ahriman,readonly" \
   --mount "type=bind,src=$GNUPGHOME_DIR,dst=/run/ahriman-gnupg" \
   --mount "type=bind,src=$ROOT_DIR/scripts/verify-repository-signatures.sh,dst=/tmp/verify-repository-signatures.sh,readonly" \
@@ -178,7 +184,8 @@ docker run --rm --init --user 643:643 \
   --env "AHRIMAN_REPOSITORY=$REPOSITORY" \
   --env "AHRIMAN_ARCHITECTURE=$ARCHITECTURE" \
   --env "PKGPOOL_GITHUB_TOKEN=$PKGPOOL_GITHUB_TOKEN" \
-  --env GNUPGHOME=/run/ahriman-gnupg \
+  --env GNUPGHOME=/run/ahriman-gnupg \\
+  --env PATH=/run/ahriman-gnupg/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin \\
   --mount "type=bind,src=$PKGPOOL_STATE_DIR,dst=/var/lib/ahriman" \
   --mount "type=bind,src=$PKGPOOL_CONFIG_FILE,dst=/etc/ahriman.ini.d/10-pkgpool.ini,readonly" \
   --mount "type=bind,src=$GNUPGHOME_DIR,dst=/run/ahriman-gnupg" \
