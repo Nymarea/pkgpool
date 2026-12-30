@@ -137,7 +137,9 @@ require("name: pkgpool-publish" in preflight and
         "BEGIN PGP PRIVATE KEY BLOCK" in preflight and
         "signing.public_key_fingerprint" in preflight and
         "gpg --homedir" in preflight and
-        "secret_fingerprint" in preflight,
+        "secret_fingerprint" in preflight and
+        "--pinentry-mode error" in preflight and
+        "--detach-sign" in preflight,
         "signing preflight must validate the protected environment secret and central fingerprint before staging")
 require("needs: signing-preflight" in stager and
         "name: pkgpool-publish" in publisher and
