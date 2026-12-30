@@ -21,6 +21,11 @@ ARCHITECTURE="$(pkgpool_architecture)"
 readonly REPOSITORY ARCHITECTURE
 
 [[ "$REPOSITORY" == nymarea-stable && "$ARCHITECTURE" == x86_64 ]] || die "unsupported repository/architecture"
+command -v git >/dev/null 2>&1 || die "Git is required to record the initialized source revision"
+PKGPOOL_SOURCE_COMMIT="$(git -C "$ROOT_DIR" rev-parse --verify 'HEAD^{commit}' 2>/dev/null)" ||
+  die "could not determine the checked-out source commit for the initial State watermark"
+[[ "$PKGPOOL_SOURCE_COMMIT" =~ ^[0-9a-f]{40}$ ]] ||
+  die "the initial State source watermark is not a full Git commit SHA"
 [[ -r "$PKGPOOL_CONFIG_FILE" ]] || die "build-only Ahriman config is missing"
 command -v docker >/dev/null 2>&1 || die "Docker is required"
 
@@ -58,7 +63,7 @@ sudo install -d -o 643 -g 643 \
 
 docker image rm "$PKGPOOL_AHRIMAN_IMAGE" >/dev/null 2>&1 || true
 
-export PKGPOOL_SOURCE_COMMIT=0000000000000000000000000000000000000000
+export PKGPOOL_SOURCE_COMMIT
 export PKGPOOL_STATE_STAGE=initialized
 export PKGPOOL_UPDATE_MAIN=true
 export PKGPOOL_AHRIMAN_VERSION=2.24.0
