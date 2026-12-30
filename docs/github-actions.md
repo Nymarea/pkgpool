@@ -29,7 +29,7 @@ The public fingerprint is read from `config/pkgpool.toml` (`[signing].public_key
 
 After confirming the repository secret is present and the new signing preflight succeeds, delete the obsolete Environment secret from `pkgpool-publish` (if present) and the legacy repository secret `PKGPOOL_GPG_PRIVATE_KEY` (if present). Do not paste private key material into issues, PRs, chat, logs, or repository files.
 
-The private key is passed only to the protected reusable Publish workflow. Ahriman 2.24.0 requires an unencrypted exported key for non-interactive signing; use a dedicated repository key and keep an encrypted offline backup.
+The private key is passed only to the trusted reusable Publish workflow. To test the secret without building packages or publishing anything, open **Actions → Verify repository signing key → Run workflow**, select `main`, and start it. This manual workflow has read-only contents permission, performs the same GPG import/fingerprint/signature checks, and does not access GHCR or GitHub Releases. Ahriman 2.24.0 requires an unencrypted exported key for non-interactive signing; use a dedicated repository key and keep an encrypted offline backup.
 
 The workflows use the automatically provided `GITHUB_TOKEN`; no personal access token is required. Job permissions are scoped:
 
