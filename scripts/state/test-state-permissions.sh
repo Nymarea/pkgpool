@@ -102,7 +102,10 @@ for required_dir in \
   "$restored_state/archive/repos" \
   "$restored_state/repository" \
   "$restored_state/repository/nymarea-stable" \
-  "$restored_state/repository/nymarea-stable/x86_64"; do
+  "$restored_state/repository/nymarea-stable/x86_64" \
+  "$restored_state/.config" \
+  "$restored_state/.config/ahriman" \
+  "$restored_state/.config/ahriman/pacman.conf.d"; do
   [[ "$(stat -c '%u:%g' "$required_dir")" == "643:643" ]] || die "restored mutable directory has incorrect ownership: $required_dir"
   permissions="$(stat -c '%A' "$required_dir")"
   [[ "${permissions:1:3}" == "rwx" ]] || die "restored mutable directory lacks owner rwx permissions: $required_dir ($permissions)"
@@ -110,7 +113,8 @@ done
 # Exercise the exact operation that previously failed during package signing:
 # Ahriman UID 643 must be able to create/rotate an entry in a nested archive dir.
 setpriv --reuid=643 --regid=643 --clear-groups \
-  touch "$restored_state/archive/packages/b/bootc/.permission-regression"
+  touch "$restored_state/archive/packages/b/bootc/.permission-regression" \
+  "$restored_state/.config/ahriman/pacman.conf.d/.permission-regression"
 root_permissions="$(stat -c '%A' "$restored_state")"
 database_permissions="$(stat -c '%A' "$restored_state/ahriman.db")"
 [[ "${root_permissions:1:3}" == "rwx" ]] || die "restored State root lacks owner rwx permissions: $root_permissions"
