@@ -56,11 +56,16 @@ if python3 "$ROOT_DIR/scripts/state/validate-state-tree.py" --include-cache "$un
   die "State validator accepted an unexpected repository asset"
 fi
 archive="$tmp/candidate.tar"
-tar --numeric-owner --xattrs --acls --selinux -cpf "$archive" -C "$source" .
+# Match the production candidate envelope exactly: disposable Ahriman
+# packages/<repository>/<architecture> staging is never transferred.
+tar --numeric-owner --xattrs --acls --selinux -cpf "$archive" -C "$source" \
+  ahriman.db archive repository .config chroot cache pacman
 
 python3 "$ROOT_DIR/scripts/state/extract-candidate-artifact.py" "$archive" "$restored_dir"
 [[ "$(cat "$restored_dir/ahriman.db")" == database ]] || die "database content changed"
 [[ "$(stat -c '%u:%g' "$restored_dir/ahriman.db")" == 643:643 ]] || die "numeric ownership was not preserved"
+[[ ! -e "$restored_dir/packages" && ! -L "$restored_dir/packages" ]] ||
+  die "transient Ahriman package staging tree leaked into candidate artifact"
 [[ -L "$restored_dir/repository/nymarea-stable/x86_64/pkg.pkg.tar.zst" ]] ||
   die "repository package symlink was not preserved"
 [[ "$(readlink "$restored_dir/chroot/root/usr/bin")" == /usr/bin ]] ||
