@@ -44,7 +44,7 @@ collect_retirements() {
 if [[ "$state_stage" == initialized ]]; then
   package_bases=all
   source_commit="$GITHUB_SHA"
-  printf 'Initial State detected: selecting every current package base for bootstrap.\\n'
+  printf 'Initial State detected: selecting every current package base for bootstrap.\n'
 elif [[ "$EVENT_NAME" == workflow_dispatch ]]; then
   requested="${REQUESTED_BASES:-}"
   [[ -n "$requested" ]] || die "No package bases were specified."
