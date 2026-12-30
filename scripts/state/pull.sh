@@ -119,7 +119,7 @@ database_permissions="$(stat -c '%A' "$staging_dir/ahriman.db")"
 
 # Validate canonical symlink destinations, required State layout, and the
 # complete UID/GID/write contract before publishing the restore manifest.
-python3 "$ROOT_DIR/scripts/state/validate-state-tree.py" --permissions "$staging_dir"
+sudo python3 "$ROOT_DIR/scripts/state/validate-state-tree.py" --permissions "$staging_dir"
 
 # Recheck the destination immediately before commit. Publish the manifest first;
 # if the final directory rename fails, cleanup removes the manifest as well.
