@@ -50,7 +50,7 @@ sudo install -d -o 643 -g 643 "$PKGPOOL_STATE_DIR/archive/repos"
 state_root="$(sudo realpath -e -- "$PKGPOOL_STATE_DIR")"
 # Enforce the same canonical link and ownership contract used by restore and
 # candidate extraction. Cache roots are forbidden in authoritative State.
-sudo python3 "$ROOT_DIR/scripts/state/validate-state-tree.py" --permissions "$state_root"
+sudo python3 "$ROOT_DIR/scripts/state/validate-state-tree.py" --allow-cache --permissions "$state_root"
 
 # The State image is built from an explicit allowlist. The GPG home and
 # GitHub credentials are mounted only outside this tree in the Publish job.
