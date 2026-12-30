@@ -53,7 +53,7 @@ grep -Fx "source_commit=$head" "$tmp/push"
 # An initialized State contains no package inventory. Even though its
 # watermark is already the current HEAD, the first build must enqueue all
 # current PKGBUILDs rather than report an empty diff.
-printf '{"source_commit":"%s","stage":"initialized"}\\n' "$head" > "$tmp/state-initialized.json"
+printf '{"source_commit":"%s","stage":"initialized"}\n' "$head" > "$tmp/state-initialized.json"
 (
   cd "$repo"
   EVENT_NAME=push PKGPOOL_STATE_MANIFEST="$tmp/state-initialized.json" \
