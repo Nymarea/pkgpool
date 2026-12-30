@@ -12,7 +12,9 @@ python3 - "$ROOT_DIR/.github/workflows/build-stable.yml" \
   "$ROOT_DIR/scripts/check.sh" \
   "$ROOT_DIR/.github/workflows/validate-bootc.yml" \
   "$ROOT_DIR/scripts/state/publish.sh" \
-  "$ROOT_DIR/scripts/verify-release.sh" <<'PY'
+  "$ROOT_DIR/scripts/verify-release.sh" \
+  "$ROOT_DIR/scripts/setup-ahriman.sh" \
+  "$ROOT_DIR/scripts/restore-or-initialize-state.sh" <<'PY'
 from pathlib import Path
 import re
 import sys
@@ -27,6 +29,8 @@ import sys
     bootc_validation_path,
     state_publish_path,
     release_verify_path,
+    setup_ahriman_path,
+    restore_or_initialize_path,
 ) = map(Path, sys.argv[1:])
 build = build_path.read_text(encoding="utf-8")
 publisher_workflow = publisher_path.read_text(encoding="utf-8")
@@ -37,6 +41,8 @@ check_script = check_script_path.read_text(encoding="utf-8")
 bootc_validation = bootc_validation_path.read_text(encoding="utf-8")
 state_publish = state_publish_path.read_text(encoding="utf-8")
 release_verify = release_verify_path.read_text(encoding="utf-8")
+setup_ahriman = setup_ahriman_path.read_text(encoding="utf-8")
+restore_or_initialize = restore_or_initialize_path.read_text(encoding="utf-8")
 
 
 def job_block(source: str, name: str) -> str:
@@ -167,6 +173,11 @@ require("ref: ${{ github.sha }}" in stager and
 require("if: github.ref == 'refs/heads/main'" in initializer and
         "name: pkgpool-state" in initializer,
         "State initialization must be main-only and use pkgpool-state")
+require("git -C \"$ROOT_DIR\" rev-parse --verify 'HEAD^{commit}'" in setup_ahriman and
+        "export PKGPOOL_SOURCE_COMMIT" in setup_ahriman and
+        "0000000000000000000000000000000000000000" not in setup_ahriman and
+        "0000000000000000000000000000000000000000" not in restore_or_initialize,
+        "initial State must record the real checked-out Git commit, never a zero placeholder")
 require("docker system prune" not in initialize,
         "initialization must not destructively prune the runner Docker cache")
 
