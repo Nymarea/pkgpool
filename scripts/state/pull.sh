@@ -18,6 +18,7 @@ command -v sudo >/dev/null 2>&1 || die "sudo is required"
 command -v stat >/dev/null 2>&1 || die "stat is required"
 command -v find >/dev/null 2>&1 || die "find is required"
 command -v mv >/dev/null 2>&1 || die "mv is required"
+command -v python3 >/dev/null 2>&1 || die "Python 3 is required"
 
 readonly PULL_TAG="${PKGPOOL_STATE_PULL_TAG:-$PKGPOOL_STATE_TAG}"
 readonly IMAGE="$PKGPOOL_STATE_IMAGE:$PULL_TAG"
@@ -88,26 +89,20 @@ archive_dir="$staging_dir/archive"
 archive_packages_dir="$archive_dir/packages"
 archive_repos_dir="$archive_dir/repos"
 
-for required_dir in "$repository_dir" "$repository_name_dir" "$repository_arch_dir" "$archive_dir" "$archive_packages_dir" "$archive_repos_dir"; do
+for required_dir in "$repository_dir" "$repository_name_dir" "$repository_arch_dir" "$archive_dir" "$archive_packages_dir" "$archive_repos_dir" "$staging_dir/.config/ahriman" "$staging_dir/.config/ahriman/pacman.conf.d"; do
   [[ -d "$required_dir" ]] || die "State image is missing required writable directory: $required_dir"
 done
 
-# Ahriman signs repository databases and package links as UID 643. Restore
-# ownership/write access only on mutable directory roots, not recursively on
-# potentially large package archives.
-sudo chown 643:643 \
-  "$staging_dir" "$staging_dir/ahriman.db" \
-  "$repository_dir" "$repository_name_dir" "$repository_arch_dir" \
-  "$archive_dir" "$archive_packages_dir" "$archive_repos_dir"
-sudo chmod u+rwx \
-  "$staging_dir" "$repository_dir" "$repository_name_dir" "$repository_arch_dir" \
-  "$archive_dir" "$archive_packages_dir" "$archive_repos_dir"
-# ArchiveRotationTrigger creates, renames, and removes per-package directories
-# below archive/packages. Restore write access to directories only; package
-# files and symlink targets retain their archived modes and ownership.
-sudo find "$archive_packages_dir" -type d \
-  -exec chown 643:643 {} + \
-  -exec chmod u+rwx {} +
+# Repository State has a strict ownership contract: UID/GID 643 owns all
+# authoritative files and directories; every directory Ahriman mutates is
+# owner-writable/searchable. Never rewrite Cache/chroot ownership here.
+sudo chown 643:643 "$staging_dir" "$staging_dir/ahriman.db"
+for state_path in "$archive_dir" "$repository_dir" "$staging_dir/.config"; do
+  sudo find "$state_path" -type d -exec chown 643:643 {} + -exec chmod u+rwx {} +
+  sudo find "$state_path" -type f -exec chown 643:643 {} +
+  sudo find "$state_path" -type l -exec chown -h 643:643 {} +
+done
+sudo chmod u+rwx "$staging_dir"
 sudo chmod u+rw "$staging_dir/ahriman.db"
 
 docker cp -a "$container_id:/metadata/manifest.json" "$manifest_tmp"
@@ -121,6 +116,10 @@ database_permissions="$(stat -c '%A' "$staging_dir/ahriman.db")"
 [[ "$database_owner" == "643:643" ]] || die "SQLite database ownership is not 643:643: $database_owner"
 [[ "${root_permissions:1:3}" == "rwx" ]] || die "State root must grant owner rwx permissions: $root_permissions"
 [[ "${database_permissions:1:2}" == "rw" ]] || die "SQLite database must grant owner read/write permissions: $database_permissions"
+
+# Validate canonical symlink destinations, required State layout, and the
+# complete UID/GID/write contract before publishing the restore manifest.
+python3 "$ROOT_DIR/scripts/state/validate-state-tree.py" --permissions "$staging_dir"
 
 # Recheck the destination immediately before commit. Publish the manifest first;
 # if the final directory rename fails, cleanup removes the manifest as well.
