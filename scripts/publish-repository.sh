@@ -106,10 +106,19 @@ repository_dir_real="$(realpath -e -- "$repository_dir")"
 [[ "$repository_dir_real" == "$state_root/repository/$REPOSITORY/$ARCHITECTURE" ]] ||
   die "repository directory resolves outside its expected State location: $repository_dir -> $repository_dir_real"
 
-database_signature="$repository_dir/$REPOSITORY.db.sig"
-[[ ! -L "$database_signature" ]] || die "repository database signature must not be a symlink: $database_signature"
-[[ ! -e "$database_signature" || -f "$database_signature" ]] || die "repository database signature is not a regular file: $database_signature"
-sudo rm -f -- "$database_signature"
+# Ahriman 2.24.0 signs Repo.repo_path, which is <repo>.db.tar.gz. Also
+# remove the legacy <repo>.db.sig produced by the previous Nymarea signer so
+# no stale database signature is uploaded beside the native archive signature.
+database_signatures=(
+  "$repository_dir/$REPOSITORY.db.sig"
+  "$repository_dir/$REPOSITORY.db.tar.gz.sig"
+)
+for database_signature in "${database_signatures[@]}"; do
+  [[ ! -L "$database_signature" ]] || die "repository database signature must not be a symlink: $database_signature"
+  [[ ! -e "$database_signature" || -f "$database_signature" ]] ||
+    die "repository database signature is not a regular file: $database_signature"
+  sudo rm -f -- "$database_signature"
+done
 
 printf 'Signing the repository database with Ahriman...\n'
 docker run --rm --init --user 643:643 \
