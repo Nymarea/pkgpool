@@ -2,7 +2,7 @@
 
 ## Purpose and invariants
 
-pkgpool is the source-of-truth Git repository and automation entry point for Nymarea's pacman-compatible binary repository. Ahriman 2.24.0 manages package builds, repository databases, and the GitHub Release upload trigger. pkgpool handles CI trust separation, explicit detached signing and verification, State/Cache persistence, and publication orchestration.
+pkgpool is the source-of-truth Git repository and automation entry point for Nymarea's pacman-compatible binary repository. Ahriman 2.24.0 manages package builds, repository databases, repository signing through `repo-sign`, and GitHub Release synchronization through `repo-sync`. pkgpool handles CI trust separation, canonical package-archive signing, signature and Release verification, State/Cache persistence, and publication orchestration.
 
 Core invariants:
 

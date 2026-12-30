@@ -11,7 +11,7 @@ Two private GHCR packages are used:
 
 GitHub Releases remain the public pacman distribution endpoint.
 
-See [signing keys and pacman keyring](key-management.md) for key generation, GitHub configuration, trust bootstrap, and rotation. If you are deploying a fork, follow the [forking guide](forking.md) before enabling workflows.
+See [signing keys and pacman keyring](key-management.md) for key generation, GitHub configuration, trust bootstrap, and rotation. Use the [release-readiness checklist](release-readiness.md) before a production package build or Release operation. If you are deploying a fork, follow the [forking guide](forking.md) before enabling workflows.
 
 ## Required GitHub Environments
 

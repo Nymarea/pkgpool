@@ -61,7 +61,7 @@ cd pkgpool
 bash scripts/setup-dev.sh
 ```
 
-The setup installs the required packages and runs `scripts/check.sh`. The State-context regression uses a mocked Docker CLI and always runs. Start Docker with `sudo systemctl start docker` if you also want the real Build-Cache OCI round-trip test; otherwise only that Docker-dependent test is skipped. The suite does not compile bootc, build the full package set, sign with the production key, or publish a Release.
+The setup must be run as your normal user. It installs dependencies through `sudo`, then runs `scripts/check.sh` without elevating the whole suite; only tests that need ownership changes or an unprivileged package-build account use scoped `sudo`. The State-context regression uses a mocked Docker CLI and always runs. Start Docker with `sudo systemctl start docker` if you also want the real Build-Cache OCI round-trip test; otherwise only that Docker-dependent test is skipped. The suite does not compile bootc, build the full package set, sign with the production key, or publish a Release.
 
 For an already prepared environment, run just:
 
@@ -105,6 +105,7 @@ Package sources are not duplicated by channel or architecture. Additions and upd
 
 - [Architecture and data lifecycle](docs/architecture.md)
 - [Development workflow and local validation](docs/development.md)
+- [Release readiness and operator checklist](docs/release-readiness.md)
 - [Forking and deploying your own repository](docs/forking.md)
 - [GitHub Actions setup and recovery](docs/github-actions.md)
 - [Signing keys and keyring maintenance](docs/key-management.md)
@@ -117,7 +118,7 @@ Package sources are not duplicated by channel or architecture. Additions and upd
 
 ## Credits
 
-pkgpool uses **[Ahriman](https://github.com/arcan1s/ahriman)**, the Arch Linux repository manager maintained by [arcan1s](https://github.com/arcan1s). Ahriman provides repository management, package-build orchestration, signing integration, and publication-trigger functionality used by this project. The container image is pinned by digest in the workflows for reproducibility.
+pkgpool uses **[Ahriman](https://github.com/arcan1s/ahriman)**, the Arch Linux repository manager maintained by [arcan1s](https://github.com/arcan1s). Ahriman provides repository management, package-build orchestration, repository database signing, and GitHub Release synchronization used by this project. The container image is pinned by digest in the workflows for reproducibility.
 
 Ahriman is an independent upstream project. pkgpool is not an official Ahriman distribution and is not affiliated with or endorsed by its maintainer. See the [Ahriman source repository](https://github.com/arcan1s/ahriman) for its license, authorship, and upstream notices.
 

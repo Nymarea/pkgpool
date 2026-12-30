@@ -37,6 +37,10 @@ AI coding agents must follow [AGENTS.md](AGENTS.md). Specialized profiles are un
 - Do not declare `arch=('any')` for packages containing architecture-dependent binaries or libraries.
 - Retire a published package by deleting its `packages/<pkgbase>/PKGBUILD` in a reviewed PR. The main-branch workflow applies the Ahriman removal to an isolated candidate State and publishes it through the trusted signer. Removing only local source files does not retire a package.
 
+## Release readiness
+
+Before operating or announcing a package Release, follow the [release-readiness checklist](docs/release-readiness.md). It covers the protected signing preflight, State/Cache prerequisites, publication transaction, clean-client signature verification, and failure recovery. Do not treat passing PR validation as proof that a full package build or clean-client installation has succeeded.
+
 ## Validation
 
 The local validation suite mirrors the ordinary CI checks:
