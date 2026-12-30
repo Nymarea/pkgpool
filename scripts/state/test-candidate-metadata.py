@@ -29,6 +29,7 @@ base = {
     "schema_version": 1,
     "kind": "candidate",
     "package_bases": "all",
+    "resolved_package_bases": "bootc nymarea-keyring",
     "removed_package_bases": "retired-package",
     "source_commit": SOURCE,
     "head_sha": HEAD,
@@ -38,11 +39,14 @@ base = {
 valid = run(base)
 if valid.returncode != 0:
     raise SystemExit("valid full-rebuild-plus-retirement metadata was rejected: " + valid.stderr)
-if "package_bases=all" not in valid.stdout or "removed_package_bases=retired-package" not in valid.stdout:
+if "package_bases=all" not in valid.stdout or "resolved_package_bases=bootc nymarea-keyring" not in valid.stdout or "removed_package_bases=retired-package" not in valid.stdout:
     raise SystemExit("validated metadata outputs are incomplete")
 
 invalid_cases = {
     "duplicate package base": {**base, "package_bases": "bootc bootc"},
+    "duplicate resolved package base": {**base, "resolved_package_bases": "bootc bootc"},
+    "mismatched resolved package list": {**base, "resolved_package_bases": "other-package"},
+    "resolved and removed overlap": {**base, "resolved_package_bases": "retired-package"},
     "overlapping update and retirement": {**base, "package_bases": "bootc", "removed_package_bases": "bootc"},
     "all mixed with explicit package": {**base, "package_bases": "all bootc"},
     "invalid package token": {**base, "package_bases": "bootc\n::warning::injected"},
