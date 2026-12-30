@@ -53,7 +53,7 @@ The public fingerprint is maintained in `config/pkgpool.toml` under `[signing].p
 
 The trusted main-only Build workflow passes this secret explicitly to the reusable publisher. The secret is not available to the unprivileged package-build job. Keep the `pkgpool-publish` Environment as a main-only deployment gate; the private key itself is deliberately stored as an Actions repository secret to avoid Environment-secret injection failures in the reusable-workflow boundary. Remove obsolete `PKGPOOL_RELEASE_SIGNING_KEY` Environment secret and legacy `PKGPOOL_GPG_PRIVATE_KEY` repository secret after the new secret is configured and the workflow change is merged.
 
-Set the Environment secret through GitHub Environment settings or a carefully scoped administrative workflow. Do not expose its value in shell history, terminal output, logs, issues, pull requests, or chat.
+Set the repository Actions secret through GitHub repository settings. Do not expose its value in shell history, terminal output, logs, issues, pull requests, or chat.
 
 The signing key is consumed only by the trusted Publish job. A `signing-preflight` job first imports the explicitly passed repository Actions secret, checks its fingerprint against central config, and verifies that it can sign without a passphrase before candidate State staging. The Build job receives neither the signing key nor GitHub Release write permission. The workflow uses the automatically provided `GITHUB_TOKEN`; no personal access token is required.
 
