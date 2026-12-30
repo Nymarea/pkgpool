@@ -80,7 +80,7 @@ if [[ -n "${PKGPOOL_STATE_DIR:-}" ]]; then
     [[ -d "$PKGPOOL_STATE_DIR/repository/$PKGPOOL_REPOSITORY/$PKGPOOL_ARCHITECTURE" ]] || die "Repository State metadata directory is missing"
     [[ -d "$PKGPOOL_STATE_DIR/.config/ahriman" ]] || die "generated Ahriman service configuration is missing"
     [[ -d "$PKGPOOL_STATE_DIR/.config/ahriman/pacman.conf.d" ]] || die "Ahriman devtools pacman configuration directory is missing"
-    python3 "$ROOT_DIR/scripts/state/validate-state-tree.py" --permissions "$PKGPOOL_STATE_DIR"
+    sudo python3 "$ROOT_DIR/scripts/state/validate-state-tree.py" --permissions "$PKGPOOL_STATE_DIR"
   fi
 fi
 
