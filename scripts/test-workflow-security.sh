@@ -228,8 +228,10 @@ require('"docs/**"' in validation,
 require('Exercise Ahriman native repository signing without upload' in validation and
         'repo-sign' in validation and
         '$PKGPOOL_REPOSITORY.db.tar.gz.sig' in validation and
-        'sudo -u \'#643\' -- gpg --homedir' in validation and
-        '--verify "$database_signature" "$database"' in validation,
+        'docker run --rm --init --user 643:643' in validation and
+        '--entrypoint gpg' in validation and
+        '--verify \\' in validation and
+        'repository/$PKGPOOL_REPOSITORY/$PKGPOOL_ARCHITECTURE/$PKGPOOL_REPOSITORY.db.tar.gz' in validation,
         "validation must cryptographically verify Ahriman's native repository signature without publishing")
 
 bootc_pull_request = section(bootc_validation, "pull_request", "push")
