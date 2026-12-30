@@ -82,7 +82,7 @@ See [development workflow](docs/development.md) for manual setup, individual che
 
 Repository State is authoritative. Build Cache is optional and disposable. GitHub Actions Cache is not used as persistent storage.
 
-**Publication prerequisite:** the `pkgpool-state` and `pkgpool-publish` GitHub Environments must be configured, and `PKGPOOL_RELEASE_SIGNING_KEY` must be present in the latter. Until the signing key is configured, do not trigger package-changing builds expecting a new Release. Documentation-only changes do not trigger package builds.
+**Publication prerequisite:** the `pkgpool-state` and `pkgpool-publish` GitHub Environments must be configured, and repository Actions secret `PKGPOOL_REPOSITORY_SIGNING_KEY` must be set. The main-only Build workflow passes it explicitly to the trusted publisher; it is never exposed to PKGBUILD execution. Until the signing key is configured, do not trigger package-changing builds expecting a new Release. Documentation-only changes do not trigger package builds.
 
 ## Repository layout
 
