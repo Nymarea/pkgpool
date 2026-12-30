@@ -83,10 +83,11 @@ docker run --rm --init \
   --mount "type=bind,src=$GNUPGHOME_DIR,dst=/var/lib/ahriman/.gnupg" \
   "$IMAGE" --log-handler console -a "$ARCHITECTURE" -r "$REPOSITORY" service-config-validate --exit-code
 
-# Do not call Ahriman repo-sign here: it runs configured build triggers,
-# including UploadTrigger. Sign every local artifact first, verify the whole
-# repository, and invoke UploadTrigger exactly once afterwards.
-printf 'Signing package archives with absolute repository paths...\n'
+# Package paths exposed by Ahriman's repository database are symlinks into
+# archive/packages. Keep Nymarea's narrow signer for package signatures so the
+# detached signatures live beside the canonical archive files, not beside the
+# repository symlinks.
+printf 'Signing canonical package archives...\n'
 docker run --rm --init --user 643:643 \
   --entrypoint bash \
   --env "PKGPOOL_REPOSITORY=$REPOSITORY" \
@@ -97,6 +98,26 @@ docker run --rm --init --user 643:643 \
   --mount "type=bind,src=$GNUPGHOME_DIR,dst=/var/lib/ahriman/.gnupg" \
   --mount "type=bind,src=$ROOT_DIR/scripts/sign-package-archives.sh,dst=/tmp/sign-package-archives.sh,readonly" \
   "$IMAGE" /tmp/sign-package-archives.sh
+
+# Ahriman 2.24.0 uses GPG without --yes for repository signatures. Remove only
+# the exact database signature so repo-sign can recreate it non-interactively.
+database_signature="$PKGPOOL_STATE_DIR/repository/$REPOSITORY/$ARCHITECTURE/$REPOSITORY.db.sig"
+[[ ! -L "$database_signature" ]] || die "repository database signature must not be a symlink: $database_signature"
+[[ ! -e "$database_signature" || -f "$database_signature" ]] || die "repository database signature is not a regular file: $database_signature"
+sudo rm -f -- "$database_signature"
+
+printf 'Signing the repository database with Ahriman...\n'
+docker run --rm --init --user 643:643 \
+  --entrypoint ahriman \
+  --env "AHRIMAN_REPOSITORY=$REPOSITORY" \
+  --env "AHRIMAN_ARCHITECTURE=$ARCHITECTURE" \
+  --env "PKGPOOL_GITHUB_TOKEN=$PKGPOOL_GITHUB_TOKEN" \
+  --env "PKGPOOL_GPG_KEY=$PKGPOOL_GPG_KEY" \
+  --env GNUPGHOME=/var/lib/ahriman/.gnupg \
+  --mount "type=bind,src=$PKGPOOL_STATE_DIR,dst=/var/lib/ahriman" \
+  --mount "type=bind,src=$PKGPOOL_CONFIG_FILE,dst=/etc/ahriman.ini.d/10-pkgpool.ini,readonly" \
+  --mount "type=bind,src=$GNUPGHOME_DIR,dst=/var/lib/ahriman/.gnupg" \
+  "$IMAGE" --log-handler console -a "$ARCHITECTURE" -r "$REPOSITORY" repo-sign
 
 printf 'Verifying repository database and package signatures before upload...\n'
 docker run --rm --init --user 643:643 \
@@ -109,18 +130,17 @@ docker run --rm --init --user 643:643 \
   --mount "type=bind,src=$ROOT_DIR/scripts/verify-repository-signatures.sh,dst=/tmp/verify-repository-signatures.sh,readonly" \
   "$IMAGE" /tmp/verify-repository-signatures.sh
 
-printf 'Uploading the already-built repository assets to GitHub Releases...\n'
-docker run --rm --init \
+printf 'Synchronizing the verified repository with GitHub Releases...\n'
+docker run --rm --init --user 643:643 \
   --entrypoint ahriman \
   --env "AHRIMAN_REPOSITORY=$REPOSITORY" \
   --env "AHRIMAN_ARCHITECTURE=$ARCHITECTURE" \
   --env "PKGPOOL_GITHUB_TOKEN=$PKGPOOL_GITHUB_TOKEN" \
-  --env "PKGPOOL_GPG_KEY=$PKGPOOL_GPG_KEY" \
   --env GNUPGHOME=/var/lib/ahriman/.gnupg \
   --mount "type=bind,src=$PKGPOOL_STATE_DIR,dst=/var/lib/ahriman" \
   --mount "type=bind,src=$PKGPOOL_CONFIG_FILE,dst=/etc/ahriman.ini.d/10-pkgpool.ini,readonly" \
   --mount "type=bind,src=$GNUPGHOME_DIR,dst=/var/lib/ahriman/.gnupg" \
-  "$IMAGE" --log-handler console -a "$ARCHITECTURE" -r "$REPOSITORY" repo-triggers ahriman.core.upload.UploadTrigger
+  "$IMAGE" --log-handler console -a "$ARCHITECTURE" -r "$REPOSITORY" repo-sync
 
 [[ -s "$PKGPOOL_STATE_DIR/ahriman.db" ]] || die "Ahriman state disappeared after repository update"
 docker image rm "$IMAGE" >/dev/null 2>&1 || true
