@@ -227,8 +227,12 @@ require('"docs/**"' in validation,
         "documentation changes must still receive ordinary CI validation")
 require('Exercise Ahriman native repository signing without upload' in validation and
         'repo-sign' in validation and
-        '$PKGPOOL_REPOSITORY.db.tar.gz.sig' in validation,
-        "validation must exercise Ahriman's native repository archive signing without publishing")
+        '$PKGPOOL_REPOSITORY.db.tar.gz.sig' in validation and
+        'docker run --rm --init --user 643:643' in validation and
+        '--entrypoint gpg' in validation and
+        '--verify \\' in validation and
+        'repository/$PKGPOOL_REPOSITORY/$PKGPOOL_ARCHITECTURE/$PKGPOOL_REPOSITORY.db.tar.gz' in validation,
+        "validation must cryptographically verify Ahriman's native repository signature without publishing")
 
 bootc_pull_request = section(bootc_validation, "pull_request", "push")
 bootc_push = section(bootc_validation, "push", "workflow_dispatch")

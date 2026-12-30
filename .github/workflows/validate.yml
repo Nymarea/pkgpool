@@ -153,3 +153,11 @@ jobs:
           database="$PKGPOOL_VALIDATION_STATE/repository/$PKGPOOL_REPOSITORY/$PKGPOOL_ARCHITECTURE/$PKGPOOL_REPOSITORY.db.tar.gz"
           database_signature="$PKGPOOL_VALIDATION_STATE/repository/$PKGPOOL_REPOSITORY/$PKGPOOL_ARCHITECTURE/$PKGPOOL_REPOSITORY.db.tar.gz.sig"
           [[ -s "$database" && -s "$database_signature" ]]
+          docker run --rm --init --user 643:643 \
+            --entrypoint gpg \
+            --env "GNUPGHOME=/run/ahriman/gnupg" \
+            --mount "type=bind,src=$PKGPOOL_VALIDATION_GNUPGHOME,dst=/run/ahriman/gnupg" \
+            --mount "type=bind,src=$PKGPOOL_VALIDATION_STATE,dst=/var/lib/ahriman,readonly" \
+            "$PKGPOOL_AHRIMAN_IMAGE" --batch --verify \
+            "/var/lib/ahriman/repository/$PKGPOOL_REPOSITORY/$PKGPOOL_ARCHITECTURE/$PKGPOOL_REPOSITORY.db.tar.gz.sig" \
+            "/var/lib/ahriman/repository/$PKGPOOL_REPOSITORY/$PKGPOOL_ARCHITECTURE/$PKGPOOL_REPOSITORY.db.tar.gz"
