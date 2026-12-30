@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Validate and extract an untrusted Ahriman candidate artifact without path escapes."""
 from pathlib import Path, PurePosixPath
+import os
 import sys
 import tarfile
 
@@ -60,6 +61,11 @@ def resolve_relative(parent: tuple[str, ...], target: str) -> tuple[str, ...]:
             resolved.append(component)
     return tuple(resolved)
 
+
+if archive.is_symlink() or not archive.is_file() or archive.stat().st_size > max_bytes:
+    fail("candidate archive must be a regular file no larger than 8 GiB")
+if destination.is_symlink() or not destination.is_dir() or any(destination.iterdir()):
+    fail("candidate extraction destination must be an empty, real directory")
 
 with tarfile.open(archive, "r:*") as bundle:
     all_members = bundle.getmembers()

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
+import re
 import stat
 import sys
 
@@ -13,6 +14,15 @@ OWNER_UID = OWNER_GID = 643
 STATE_ROOTS = {"ahriman.db", "archive", "repository", ".config"}
 CACHE_ROOTS = {"chroot", "cache", "pacman"}
 ALLOWED_ROOTS = STATE_ROOTS | CACHE_ROOTS | {"packages"}
+PACKAGE_ASSET = re.compile(r"^.+\.pkg\.tar\.zst(?:\.sig)?$")
+REPOSITORY_METADATA = {
+    f"{REPOSITORY}.db", f"{REPOSITORY}.db.sig",
+    f"{REPOSITORY}.db.tar.gz", f"{REPOSITORY}.db.tar.gz.sig",
+    f"{REPOSITORY}.db.tar.gz.old",
+    f"{REPOSITORY}.files", f"{REPOSITORY}.files.sig",
+    f"{REPOSITORY}.files.tar.gz", f"{REPOSITORY}.files.tar.gz.sig",
+    f"{REPOSITORY}.files.tar.gz.old",
+}
 REPOSITORY_ALIASES = {
     f"{REPOSITORY}.db": f"{REPOSITORY}.db.tar.gz",
     f"{REPOSITORY}.files": f"{REPOSITORY}.files.tar.gz",
@@ -67,6 +77,18 @@ def validate_entry_types(root: Path) -> None:
             fail(f"special filesystem entry is not allowed: {path.relative_to(root)}")
 
 
+def validate_repository_inventory(repo_dir: Path) -> None:
+    for entry in repo_dir.iterdir():
+        if entry.is_dir() and not entry.is_symlink():
+            fail(f"nested directory in repository inventory: {entry.name}")
+        if entry.is_symlink() or entry.is_file():
+            if entry.name in REPOSITORY_METADATA or PACKAGE_ASSET.fullmatch(entry.name):
+                continue
+            fail(f"unexpected repository asset: {entry.name}")
+        else:
+            fail(f"unsupported repository entry: {entry.name}")
+
+
 def validate_links(root: Path, repo_dir: Path, packages_dir: Path, allow_cache: bool) -> None:
     for link in walk_without_following(root):
         if not link.is_symlink():
@@ -84,7 +106,7 @@ def validate_links(root: Path, repo_dir: Path, packages_dir: Path, allow_cache: 
                 if resolved != expected:
                     fail(f"repository metadata alias has an unexpected target: {relative} -> {target}")
             else:
-                if not (link.name.endswith(".pkg.tar.zst") or link.name.endswith(".pkg.tar.zst.sig")):
+                if not PACKAGE_ASSET.fullmatch(link.name):
                     fail(f"unexpected repository symlink name: {relative}")
                 if resolved.parent != packages_dir.resolve(strict=True) or resolved.name != link.name:
                     fail(f"package symlink must target its same-named canonical archive entry: {relative} -> {target}")
@@ -150,8 +172,7 @@ def main() -> None:
         fail("repository must contain only the configured repository")
     if {entry.name for entry in repo_name.iterdir()} != {ARCHITECTURE}:
         fail("repository must contain only the configured architecture")
-    if any(entry.is_dir() and not entry.is_symlink() for entry in repo_dir.iterdir()):
-        fail("repository architecture directory must not contain nested directories")
+    validate_repository_inventory(repo_dir)
 
     for sidecar in ("ahriman.db-journal", "ahriman.db-wal", "ahriman.db-shm"):
         if (root / sidecar).exists() or (root / sidecar).is_symlink():
