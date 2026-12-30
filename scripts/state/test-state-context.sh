@@ -23,6 +23,7 @@ mkdir -p \
   "$state_dir/.config/ahriman/pacman.conf.d" \
   "$fake_bin"
 printf 'synthetic-state-db\\n' > "$state_dir/ahriman.db"
+chown -R 643:643 "$state_dir"
 
 cat > "$fake_bin/sudo" <<'SUDO'
 #!/usr/bin/env bash
