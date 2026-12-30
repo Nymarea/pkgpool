@@ -78,7 +78,33 @@ else
   else
     declare -A selected=()
     declare -A retired=()
-    while IFS=
+    while IFS=$'\t' read -r status path; do
+      [[ -n "$status" && -n "$path" ]] || continue
+      [[ "$path" == packages/* ]] || continue
+      relative="${path#packages/}"
+      package_base="${relative%%/*}"
+      [[ "$package_base" =~ ^[A-Za-z0-9][A-Za-z0-9@._+-]*$ ]] || continue
+
+      if [[ "$status" == D* && "$relative" == "$package_base/PKGBUILD" &&
+            ! -f "packages/$package_base/PKGBUILD" ]]; then
+        retired["$package_base"]=1
+      elif [[ -f "packages/$package_base/PKGBUILD" ]]; then
+        selected["$package_base"]=1
+      fi
+    done < <(git diff --name-status --no-renames "$last_commit" "$GITHUB_SHA" -- packages/)
+
+    for package_base in "${!selected[@]}"; do
+      [[ -z "${retired[$package_base]+present}" ]] ||
+        die "package base '$package_base' cannot be updated and retired in the same candidate"
+    done
+    if (("${#selected[@]}" > 0)); then
+      package_bases="$(printf '%s\n' "${!selected[@]}" | sort | paste -sd ' ' -)"
+    fi
+    if (("${#retired[@]}" > 0)); then
+      removed_package_bases="$(printf '%s\n' "${!retired[@]}" | sort | paste -sd ' ' -)"
+    fi
+  fi
+fi
 
 printf 'candidate_tag=%s\n' "$candidate_tag" >> "$GITHUB_OUTPUT"
 printf 'package_bases=%s\n' "$package_bases" >> "$GITHUB_OUTPUT"
