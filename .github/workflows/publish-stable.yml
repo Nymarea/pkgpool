@@ -63,7 +63,19 @@ jobs:
             echo "::error::The private signing key does not match config/pkgpool.toml signing.public_key_fingerprint."
             exit 1
           }
-          printf 'Signing configuration preflight passed; key matches the configured fingerprint.\n'
+          printf 'Nymarea pkgpool signing preflight\n' > "$gnupg_home/probe.txt"
+          gpg --homedir "$gnupg_home" --batch --yes --pinentry-mode error \
+            --local-user "$fingerprint" --detach-sign \
+            --output "$gnupg_home/probe.txt.sig" "$gnupg_home/probe.txt" >/dev/null 2>&1 || {
+              echo "::error::The private key is not usable for non-interactive signing; it may be passphrase-protected or lack signing capability."
+              exit 1
+            }
+          gpg --homedir "$gnupg_home" --batch --verify \
+            "$gnupg_home/probe.txt.sig" "$gnupg_home/probe.txt" >/dev/null 2>&1 || {
+              echo "::error::The temporary signing preflight signature did not verify."
+              exit 1
+            }
+          printf 'Signing configuration preflight passed; key matches and signs non-interactively.\n'
 
   stage-candidate:
     needs: signing-preflight
