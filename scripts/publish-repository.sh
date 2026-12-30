@@ -101,7 +101,12 @@ docker run --rm --init --user 643:643 \
 
 # Ahriman 2.24.0 uses GPG without --yes for repository signatures. Remove only
 # the exact database signature so repo-sign can recreate it non-interactively.
-database_signature="$PKGPOOL_STATE_DIR/repository/$REPOSITORY/$ARCHITECTURE/$REPOSITORY.db.sig"
+repository_dir="$PKGPOOL_STATE_DIR/repository/$REPOSITORY/$ARCHITECTURE"
+repository_dir_real="$(realpath -e -- "$repository_dir")"
+[[ "$repository_dir_real" == "$state_root/repository/$REPOSITORY/$ARCHITECTURE" ]] ||
+  die "repository directory resolves outside its expected State location: $repository_dir -> $repository_dir_real"
+
+database_signature="$repository_dir/$REPOSITORY.db.sig"
 [[ ! -L "$database_signature" ]] || die "repository database signature must not be a symlink: $database_signature"
 [[ ! -e "$database_signature" || -f "$database_signature" ]] || die "repository database signature is not a regular file: $database_signature"
 sudo rm -f -- "$database_signature"
