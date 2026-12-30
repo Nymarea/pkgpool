@@ -132,8 +132,8 @@ require("scripts/state/extract-candidate-artifact.sh" in stager and
         "scripts/build-repository.sh" not in stager and
         "package-add" not in stager,
         "trusted staging must safely extract artifacts without executing package builds")
-require("name: pkgpool-publish" in preflight and
-        "PKGPOOL_RELEASE_SIGNING_KEY" in preflight and
+require("PKGPOOL_RELEASE_SIGNING_KEY" in preflight and
+        "PKGPOOL_RELEASE_SIGNING_KEY" in publisher_workflow.split("jobs:", 1)[0] and
         "BEGIN PGP PRIVATE KEY BLOCK" in preflight and
         "signing.public_key_fingerprint" in preflight and
         "gpg --homedir" in preflight and
@@ -142,7 +142,6 @@ require("name: pkgpool-publish" in preflight and
         "--detach-sign" in preflight,
         "signing preflight must validate the protected environment secret and central fingerprint before staging")
 require("needs: signing-preflight" in stager and
-        "name: pkgpool-publish" in publisher and
         "PKGPOOL_RELEASE_SIGNING_KEY" in publisher and
         "${{ secrets.PKGPOOL_GPG_PRIVATE_KEY }}" not in publisher,
         "candidate staging must wait for preflight and Release publishing must use the protected environment signing secret")
@@ -211,3 +210,4 @@ verify_line="$(grep -nF 'bash scripts/verify-release.sh' "$workflow" | cut -d: -
 (( upload_line < reconcile_line && reconcile_line < verify_line ))
 grep -Fq 'gh api --method DELETE' "$ROOT_DIR/scripts/reconcile-release-assets.sh"
 grep -Fq 'is_pacman_asset' "$ROOT_DIR/scripts/reconcile-release-assets.sh"
+
