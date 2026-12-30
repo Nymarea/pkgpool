@@ -25,7 +25,7 @@ After confirming the Repository secret and successful signing preflight, delete 
 
 The public fingerprint is read from `config/pkgpool.toml` (`[signing].public_key_fingerprint`); no duplicate GitHub Actions variable is required. The reusable publisher runs a `signing-preflight` job before candidate staging, checking that the explicitly passed Repository secret imports, matches the central fingerprint, and can sign non-interactively without displaying its contents.
 
-The Build workflow runs only on `main`; its trusted reusable Publish workflow is called only after the Build job succeeds and checks out the exact caller commit. Separate jobs/runners and job-scoped permissions keep signing and write credentials out of PKGBUILD execution. The explicit `workflow_call` secret mapping restricts signing material to the trusted reusable publisher; the Build job remains unprivileged.
+The Build workflow runs only on `main`; its trusted reusable Publish workflow is called only after the Build job succeeds and checks out the exact caller commit. Separate jobs/runners and job-scoped permissions keep signing and write credentials out of PKGBUILD execution. The explicit `workflow_call` secret mapping restricts signing material to the trusted reusable publisher; the Build job remains unprivileged. Operators can run **Actions → Verify repository signing key** on `main` to validate the secret, configured fingerprint, and non-interactive signing without building packages, writing GHCR, or publishing a Release.
 
 ## Main branch policy
 
