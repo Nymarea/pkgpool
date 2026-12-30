@@ -7,16 +7,16 @@ if (( EUID == 0 )); then
   exit 1
 fi
 
+command -v pacman >/dev/null 2>&1 || {
+  printf 'error: setup-dev.sh supports Arch Linux and pacman-based development hosts\n' >&2
+  exit 1
+}
+
 command -v sudo >/dev/null 2>&1 || {
   printf 'error: sudo is required to install development dependencies\n' >&2
   exit 1
 }
 sudo -v
-
-command -v pacman >/dev/null 2>&1 || {
-  printf 'error: setup-dev.sh supports Arch Linux and pacman-based development hosts\n' >&2
-  exit 1
-}
 
 sudo pacman -Syu --needed \
   base-devel git curl namcap shellcheck actionlint util-linux gnupg libarchive jq python docker sudo
