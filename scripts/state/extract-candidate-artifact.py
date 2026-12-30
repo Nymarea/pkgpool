@@ -1,70 +1,149 @@
 #!/usr/bin/env python3
-"""Validate and extract an untrusted candidate State tarball without path escapes."""
+"""Validate and extract an untrusted Ahriman candidate artifact without path escapes."""
 from pathlib import Path, PurePosixPath
 import sys
 import tarfile
 
 archive = Path(sys.argv[1])
 destination = Path(sys.argv[2])
+repository = "nymarea-stable"
+architecture = "x86_64"
+metadata_aliases = {
+    f"{repository}.db": f"{repository}.db.tar.gz",
+    f"{repository}.files": f"{repository}.files.tar.gz",
+    f"{repository}.db.sig": f"{repository}.db.tar.gz.sig",
+}
+allowed_roots = {
+    "ahriman.db", "archive", "repository", ".config",
+    "chroot", "cache", "pacman", "packages",
+}
+required_directories = {
+    "archive", "archive/packages", "archive/repos",
+    "repository", f"repository/{repository}",
+    f"repository/{repository}/{architecture}",
+    ".config", ".config/ahriman", ".config/ahriman/pacman.conf.d",
+    "chroot", "cache", "pacman",
+}
+required_files = {"ahriman.db"}
 members = []
-names = set()
+by_name = {}
 symlinks = set()
 total_bytes = 0
 max_bytes = 8 * 1024 * 1024 * 1024
 max_members = 200_000
 
+
+def fail(message: str) -> None:
+    raise SystemExit(message)
+
+
+def normalized_parts(raw: str) -> tuple[str, ...]:
+    path = PurePosixPath(raw)
+    if path.is_absolute() or any(part == ".." for part in path.parts):
+        fail(f"unsafe archive member path: {raw!r}")
+    return tuple(part for part in path.parts if part not in ("", "."))
+
+
+def resolve_relative(parent: tuple[str, ...], target: str) -> tuple[str, ...]:
+    path = PurePosixPath(target)
+    if path.is_absolute():
+        fail(f"absolute symlink is not allowed here: {target!r}")
+    resolved = list(parent)
+    for component in path.parts:
+        if component in ("", "."):
+            continue
+        if component == "..":
+            if not resolved:
+                fail(f"symlink escapes artifact root: {target!r}")
+            resolved.pop()
+        else:
+            resolved.append(component)
+    return tuple(resolved)
+
+
 with tarfile.open(archive, "r:*") as bundle:
     all_members = bundle.getmembers()
     if len(all_members) > max_members:
-        raise SystemExit(f"candidate artifact has too many members: {len(all_members)}")
+        fail(f"candidate artifact has too many members: {len(all_members)}")
+
     for member in all_members:
         raw = member.name
-        path = PurePosixPath(raw)
-        parts = tuple(part for part in path.parts if part not in ("", "."))
-        if path.is_absolute() or any(part == ".." for part in path.parts):
-            raise SystemExit(f"unsafe archive member path: {raw!r}")
-        normalized = "/".join(parts)
-        if normalized in names:
-            raise SystemExit(f"duplicate archive member: {normalized!r}")
-        names.add(normalized)
+        if len(raw.encode("utf-8", "surrogateescape")) > 4096:
+            fail(f"archive member path is too long: {raw!r}")
+        parts = normalized_parts(raw)
+        normalized = "/".join(parts) if parts else "."
+        if normalized in by_name:
+            fail(f"duplicate archive member: {normalized!r}")
+        if parts and parts[0] not in allowed_roots:
+            fail(f"unexpected top-level candidate artifact path: {normalized!r}")
+        if not parts and not member.isdir():
+            fail("candidate artifact root entry must be a directory")
+        if member.islnk():
+            fail(f"hard links are not allowed in candidate artifacts: {raw!r}")
+        if not (member.isdir() or member.isfile() or member.issym()):
+            fail(f"special archive member is not allowed: {raw!r}")
         if member.isfile():
             total_bytes += member.size
-            if total_bytes > max_bytes:
-                raise SystemExit("candidate artifact expands beyond the 8 GiB safety limit")
-        if len(raw) > 4096:
-            raise SystemExit(f"archive member path is too long: {raw!r}")
-        if member.islnk():
-            raise SystemExit(f"hard links are not allowed in candidate artifacts: {raw!r}")
-        if not (member.isdir() or member.isfile() or member.issym()):
-            raise SystemExit(f"special archive member is not allowed: {raw!r}")
+            if member.size < 0 or total_bytes > max_bytes:
+                fail("candidate artifact expands beyond the 8 GiB safety limit")
+
         if member.issym():
-            target = PurePosixPath(member.linkname)
-            if target.is_absolute():
-                # Absolute links are normal inside a filesystem image/chroot:
-                # they are interpreted relative to that chroot's root at use
-                # time. Never allow them in the host-visible repository tree.
-                if not normalized.startswith("chroot/"):
-                    raise SystemExit(f"absolute symlink outside chroot is not allowed: {raw!r}")
+            if not parts:
+                fail("candidate artifact root cannot be a symlink")
+            target = member.linkname
+            if len(target.encode("utf-8", "surrogateescape")) > 4096:
+                fail(f"symlink target is too long: {raw!r}")
+            if parts[0] == "repository":
+                if parts[:3] != ("repository", repository, architecture) or len(parts) != 4:
+                    fail(f"repository symlink is not a direct repository entry: {raw!r}")
+                if PurePosixPath(target).is_absolute():
+                    fail(f"absolute repository symlink is not allowed: {raw!r}")
+                resolved = resolve_relative(parts[:-1], target)
+                expected_metadata = metadata_aliases.get(parts[-1])
+                if expected_metadata is not None:
+                    expected = ("repository", repository, architecture, expected_metadata)
+                    if resolved != expected:
+                        fail(f"repository metadata alias has an unexpected target: {raw!r} -> {target!r}")
+                else:
+                    if not (parts[-1].endswith(".pkg.tar.zst") or parts[-1].endswith(".pkg.tar.zst.sig")):
+                        fail(f"unexpected repository symlink name: {raw!r}")
+                    if resolved != ("archive", "packages", parts[-1]):
+                        fail(f"package symlink must target its same-named canonical archive entry: {raw!r} -> {target!r}")
+            elif parts[0] == "chroot":
+                if not PurePosixPath(target).is_absolute():
+                    resolved = resolve_relative(parts[:-1], target)
+                    if resolved[:1] != ("chroot",):
+                        fail(f"chroot symlink escapes its root: {raw!r} -> {target!r}")
+            elif parts[0] in {"cache", "pacman"}:
+                resolved = resolve_relative(parts[:-1], target)
+                if resolved[:1] != (parts[0],):
+                    fail(f"Cache symlink escapes its own root: {raw!r} -> {target!r}")
             else:
-                resolved = list(parts[:-1])
-                for component in target.parts:
-                    if component in ("", "."):
-                        continue
-                    if component == "..":
-                        if not resolved:
-                            raise SystemExit(f"symlink escapes artifact root: {raw!r}")
-                        resolved.pop()
-                    else:
-                        resolved.append(component)
+                fail(f"symlink is not permitted in authoritative State path: {raw!r}")
             symlinks.add(normalized)
+
+        by_name[normalized] = member
         members.append((member, normalized))
 
-    # Never permit an archive member to be extracted through a symlink path.
+    for required in required_directories:
+        member = by_name.get(required)
+        if member is None or not member.isdir():
+            fail(f"candidate artifact is missing required directory: {required}")
+    for required in required_files:
+        member = by_name.get(required)
+        if member is None or not member.isfile() or member.size <= 0:
+            fail(f"candidate artifact is missing a non-empty regular file: {required}")
+    for sidecar in ("ahriman.db-journal", "ahriman.db-wal", "ahriman.db-shm", ".gnupg"):
+        if sidecar in by_name:
+            fail(f"candidate artifact contains forbidden State entry: {sidecar}")
+
+    queue = by_name.get("packages")
+    if queue is not None and (not queue.isdir() or any(name.startswith("packages/") for name in by_name)):
+        fail("transient Ahriman package queue must be an empty directory")
+
     for member, normalized in members:
         parents = PurePosixPath(normalized).parents
         if any(str(parent) in symlinks for parent in parents if str(parent) != "."):
-            raise SystemExit(f"archive member traverses a symlink: {member.name!r}")
+            fail(f"archive member traverses a symlink: {member.name!r}")
 
-    # All member paths and link targets have been checked. The fully-trusted
-    # filter preserves numeric ownership/modes required by Ahriman UID 643.
     bundle.extractall(destination, members=[item[0] for item in members], filter="fully_trusted")

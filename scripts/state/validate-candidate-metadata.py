@@ -1,0 +1,83 @@
+#!/usr/bin/env python3
+"""Validate untrusted candidate.json metadata before a privileged publisher consumes it."""
+import argparse
+import json
+import re
+import sys
+from pathlib import Path
+
+PACKAGE_BASE = re.compile(r"^[A-Za-z0-9@._+-]{1,255}$")
+GIT_SHA = re.compile(r"^[0-9a-f]{40}$")
+DECIMAL = re.compile(r"^[0-9]+$")
+
+
+def fail(message: str) -> None:
+    raise SystemExit(f"invalid candidate metadata: {message}")
+
+
+def package_list(value: object, field: str) -> list[str]:
+    if not isinstance(value, str):
+        fail(f"{field} must be a string")
+    items = value.split()
+    if len(items) != len(set(items)):
+        fail(f"{field} contains duplicate package bases")
+    for item in items:
+        if item != "all" and not PACKAGE_BASE.fullmatch(item):
+            fail(f"{field} contains an invalid package base: {item!r}")
+    if "all" in items and items != ["all"]:
+        fail(f"{field}: 'all' must be the only selected package base")
+    return items
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("metadata", type=Path)
+    parser.add_argument("--run-id", required=True)
+    parser.add_argument("--run-attempt", required=True)
+    parser.add_argument("--head-sha", required=True)
+    args = parser.parse_args()
+
+    try:
+        data = json.loads(args.metadata.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, json.JSONDecodeError) as error:
+        fail(f"cannot read candidate.json: {error}")
+    if not isinstance(data, dict):
+        fail("root value must be a JSON object")
+    if data.get("schema_version") != 1 or data.get("kind") != "candidate":
+        fail("unsupported candidate metadata schema or kind")
+
+    for field, expected in (
+        ("run_id", args.run_id),
+        ("run_attempt", args.run_attempt),
+        ("head_sha", args.head_sha),
+    ):
+        if not isinstance(data.get(field), str) or data[field] != expected:
+            fail(f"{field} does not match the triggering workflow")
+    if not DECIMAL.fullmatch(args.run_id) or not DECIMAL.fullmatch(args.run_attempt):
+        fail("workflow run ID and attempt must be decimal integers")
+    if not GIT_SHA.fullmatch(args.head_sha):
+        fail("triggering head SHA is invalid")
+
+    source_commit = data.get("source_commit")
+    if not isinstance(source_commit, str) or not GIT_SHA.fullmatch(source_commit):
+        fail("source_commit must be a full lowercase Git SHA")
+
+    selected = package_list(data.get("package_bases"), "package_bases")
+    removed = package_list(data.get("removed_package_bases"), "removed_package_bases")
+    if "all" in removed:
+        fail("removed_package_bases cannot contain 'all'")
+    overlap = sorted(set(selected) & set(removed))
+    if overlap:
+        fail(f"package bases cannot be both selected and removed: {', '.join(overlap)}")
+    if not selected and not removed:
+        fail("candidate metadata contains no package updates or retirements")
+
+    # GitHub Actions output values are now constrained to safe package tokens
+    # and hexadecimal/numeric identifiers; no multiline or command injection.
+    print(f"package_bases={' '.join(selected)}")
+    print(f"removed_package_bases={' '.join(removed)}")
+    print(f"source_commit={source_commit}")
+
+
+if __name__ == "__main__":
+    main()

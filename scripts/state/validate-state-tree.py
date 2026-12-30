@@ -1,0 +1,185 @@
+#!/usr/bin/env python3
+"""Validate Ahriman Repository State and its filesystem/ownership contract."""
+from __future__ import annotations
+
+import os
+from pathlib import Path
+import stat
+import sys
+
+REPOSITORY = "nymarea-stable"
+ARCHITECTURE = "x86_64"
+OWNER_UID = OWNER_GID = 643
+STATE_ROOTS = {"ahriman.db", "archive", "repository", ".config"}
+CACHE_ROOTS = {"chroot", "cache", "pacman"}
+ALLOWED_ROOTS = STATE_ROOTS | CACHE_ROOTS | {"packages"}
+REPOSITORY_ALIASES = {
+    f"{REPOSITORY}.db": f"{REPOSITORY}.db.tar.gz",
+    f"{REPOSITORY}.files": f"{REPOSITORY}.files.tar.gz",
+    f"{REPOSITORY}.db.sig": f"{REPOSITORY}.db.tar.gz.sig",
+}
+
+
+def fail(message: str) -> None:
+    raise SystemExit(f"invalid Ahriman State: {message}")
+
+
+def require_directory(root: Path, relative: str) -> Path:
+    path = root / relative
+    if path.is_symlink() or not path.is_dir():
+        fail(f"required directory is missing or is a symlink: {relative}")
+    return path
+
+
+def require_regular_file(root: Path, relative: str) -> Path:
+    path = root / relative
+    if path.is_symlink() or not path.is_file() or path.stat().st_size <= 0:
+        fail(f"required file is missing, empty, or not regular: {relative}")
+    return path
+
+
+def check_owner(path: Path, *, directory: bool) -> None:
+    info = path.lstat()
+    if (info.st_uid, info.st_gid) != (OWNER_UID, OWNER_GID):
+        fail(f"wrong owner for {path}: {info.st_uid}:{info.st_gid}, expected 643:643")
+    if directory and not (info.st_mode & stat.S_IWUSR and info.st_mode & stat.S_IXUSR):
+        fail(f"directory is not owner-writable/searchable: {path}")
+    if not directory and not (info.st_mode & stat.S_IRUSR):
+        fail(f"file is not owner-readable: {path}")
+
+
+def walk_without_following(root: Path):
+    for current, dirs, files in os.walk(root, topdown=True, followlinks=False):
+        current_path = Path(current)
+        for name in list(dirs):
+            path = current_path / name
+            yield path
+            if path.is_symlink():
+                dirs.remove(name)
+        for name in files:
+            yield current_path / name
+
+
+def validate_entry_types(root: Path) -> None:
+    for path in walk_without_following(root):
+        mode = path.lstat().st_mode
+        if not (stat.S_ISDIR(mode) or stat.S_ISREG(mode) or stat.S_ISLNK(mode)):
+            fail(f"special filesystem entry is not allowed: {path.relative_to(root)}")
+
+
+def validate_links(root: Path, repo_dir: Path, packages_dir: Path, allow_cache: bool) -> None:
+    for link in walk_without_following(root):
+        if not link.is_symlink():
+            continue
+        relative = link.relative_to(root)
+        parts = relative.parts
+        target = os.readlink(link)
+        if parts[0] == "repository":
+            if link.parent != repo_dir or os.path.isabs(target):
+                fail(f"repository symlink is not a direct repository entry: {relative}")
+            resolved = (link.parent / target).resolve(strict=True)
+            expected_metadata = REPOSITORY_ALIASES.get(link.name)
+            if expected_metadata is not None:
+                expected = (repo_dir / expected_metadata).resolve(strict=True)
+                if resolved != expected:
+                    fail(f"repository metadata alias has an unexpected target: {relative} -> {target}")
+            else:
+                if not (link.name.endswith(".pkg.tar.zst") or link.name.endswith(".pkg.tar.zst.sig")):
+                    fail(f"unexpected repository symlink name: {relative}")
+                if resolved.parent != packages_dir.resolve(strict=True) or resolved.name != link.name:
+                    fail(f"package symlink must target its same-named canonical archive entry: {relative} -> {target}")
+            if not resolved.is_file():
+                fail(f"repository symlink target is not a regular file: {relative}")
+            continue
+        if parts[0] in {"archive", ".config"}:
+            fail(f"symlink is not permitted in authoritative State path: {relative}")
+        if parts[0] in CACHE_ROOTS and allow_cache:
+            cache_root = (root / parts[0]).resolve(strict=True)
+            if os.path.isabs(target):
+                if parts[0] != "chroot":
+                    fail(f"absolute symlink is only permitted inside devtools chroot: {relative}")
+                continue
+            resolved = (link.parent / target).resolve(strict=False)
+            try:
+                resolved.relative_to(cache_root)
+            except ValueError:
+                fail(f"cache symlink escapes its own cache root: {relative} -> {target}")
+            continue
+        fail(f"symlink is outside an approved State/Cache location: {relative}")
+
+
+def main() -> None:
+    if len(sys.argv) < 2:
+        fail("usage: validate-state-tree.py [--include-cache|--allow-cache] [--permissions] STATE_DIR")
+    flags = sys.argv[1:-1]
+    include_cache = "--include-cache" in flags
+    allow_cache = include_cache or "--allow-cache" in flags
+    permissions = "--permissions" in flags
+    args = [arg for arg in sys.argv[1:] if not arg.startswith("--")]
+    if len(args) != 1:
+        fail("exactly one State directory must be supplied")
+    state_path = Path(args[0])
+    root = state_path.resolve(strict=True)
+    if not root.is_dir() or state_path.is_symlink():
+        fail("State root must be a real directory")
+
+    entries = {entry.name for entry in root.iterdir()}
+    allowed = ALLOWED_ROOTS if allow_cache else STATE_ROOTS | {"packages"}
+    unexpected = sorted(entries - allowed)
+    if unexpected:
+        fail(f"unexpected top-level entries: {', '.join(unexpected)}")
+    if "packages" in entries:
+        queue = root / "packages"
+        if queue.is_symlink() or not queue.is_dir() or any(queue.iterdir()):
+            fail("transient Ahriman package queue must be an empty directory")
+
+    database = require_regular_file(root, "ahriman.db")
+    archive = require_directory(root, "archive")
+    packages = require_directory(root, "archive/packages")
+    repos = require_directory(root, "archive/repos")
+    repository = require_directory(root, "repository")
+    repo_name = require_directory(root, f"repository/{REPOSITORY}")
+    repo_dir = require_directory(root, f"repository/{REPOSITORY}/{ARCHITECTURE}")
+    config = require_directory(root, ".config")
+    ahriman_config = require_directory(root, ".config/ahriman")
+    require_directory(root, ".config/ahriman/pacman.conf.d")
+
+    if {entry.name for entry in archive.iterdir()} != {"packages", "repos"}:
+        fail("archive must contain only the canonical packages/ and repos/ directories")
+    if {entry.name for entry in repository.iterdir()} != {REPOSITORY}:
+        fail("repository must contain only the configured repository")
+    if {entry.name for entry in repo_name.iterdir()} != {ARCHITECTURE}:
+        fail("repository must contain only the configured architecture")
+    if any(entry.is_dir() and not entry.is_symlink() for entry in repo_dir.iterdir()):
+        fail("repository architecture directory must not contain nested directories")
+
+    for sidecar in ("ahriman.db-journal", "ahriman.db-wal", "ahriman.db-shm"):
+        if (root / sidecar).exists() or (root / sidecar).is_symlink():
+            fail(f"SQLite sidecar must be checkpointed before State transfer: {sidecar}")
+    if (root / ".gnupg").exists() or (root / ".gnupg").is_symlink():
+        fail("GnuPG home must never be stored in Repository State")
+
+    present_cache = entries & CACHE_ROOTS
+    if include_cache and present_cache != CACHE_ROOTS:
+        missing = sorted(CACHE_ROOTS - present_cache)
+        fail(f"candidate transfer is missing Cache roots: {', '.join(missing)}")
+    if allow_cache:
+        for cache_root in sorted(present_cache):
+            require_directory(root, cache_root)
+
+    validate_entry_types(root)
+    validate_links(root, repo_dir, packages, allow_cache)
+
+    if permissions:
+        for path in (root, database, archive, packages, repos, repository, repo_name,
+                     repo_dir, config, ahriman_config, ahriman_config / "pacman.conf.d"):
+            check_owner(path, directory=path.is_dir())
+        for relative_root in ("archive/packages", "archive/repos", "repository", ".config/ahriman"):
+            for path in walk_without_following(root / relative_root):
+                check_owner(path, directory=path.is_dir() and not path.is_symlink())
+
+    print(f"Validated Repository State at {root} (cache={'included' if present_cache else 'excluded'}).")
+
+
+if __name__ == "__main__":
+    main()
