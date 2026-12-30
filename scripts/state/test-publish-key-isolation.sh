@@ -71,7 +71,8 @@ chmod 755 "$fake_bin/sudo" "$fake_bin/docker"
 export PATH="$fake_bin:$PATH"
 export PKGPOOL_STATE_DIR="$state"
 export PKGPOOL_CONFIG_FILE="$ROOT_DIR/config/ahriman/pkgpool-publish.ini.example"
-export PKGPOOL_GPG_KEY="$(python "$ROOT_DIR/scripts/pkgpool-config.py" signing.public_key_fingerprint)"
+PKGPOOL_GPG_KEY="$(python "$ROOT_DIR/scripts/pkgpool-config.py" signing.public_key_fingerprint)"
+export PKGPOOL_GPG_KEY
 export PKGPOOL_RELEASE_SIGNING_KEY=synthetic-private-key-material
 export PKGPOOL_GITHUB_TOKEN=validation-token
 export PKGPOOL_AHRIMAN_IMAGE=ghcr.io/arcan1s/ahriman@sha256:2a0f935c3e4638097e63d19a156b2b19456f4fe1f21f6303648272f3fc38b7ba
