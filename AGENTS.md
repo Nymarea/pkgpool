@@ -41,9 +41,9 @@ Update affected documentation in the same branch and PR whenever code, configura
 - Build: `.github/workflows/build-stable.yml`; keep it unprivileged with read-only GHCR access.
 - Trusted publisher: `.github/workflows/publish-stable.yml`; reusable via `workflow_call` only from the successful main-only Build workflow, checks out the exact caller commit, and does not execute PKGBUILD build functions.
 - Environments: `pkgpool-state` and `pkgpool-publish`, both restricted to `main`.
-- Private signing secret: `PKGPOOL_RELEASE_SIGNING_KEY`, scoped to `pkgpool-publish`.
+- Private signing secret: repository Actions secret `PKGPOOL_REPOSITORY_SIGNING_KEY`; the main-only Build workflow explicitly passes it to the trusted reusable publisher.
 - Public signing fingerprint: `config/pkgpool.toml` at `[signing].public_key_fingerprint`; do not duplicate it in GitHub Actions variables.
-- The trusted publisher consumes the environment-scoped private key through `PKGPOOL_RELEASE_SIGNING_KEY`; do not reintroduce the legacy `PKGPOOL_GPG_PRIVATE_KEY` runtime variable or repository secret.
+- The trusted publisher receives `PKGPOOL_REPOSITORY_SIGNING_KEY` through the declared `workflow_call` secret and maps it to the internal `PKGPOOL_RELEASE_SIGNING_KEY` variable; never map it into the unprivileged Build job.
 - Never reintroduce the legacy repository-level `PKGPOOL_GPG_PRIVATE_KEY`.
 - Never ask the user to paste a secret or private key into chat. Do not inspect or print secret values.
 - Documentation-only changes must not trigger package builds. Never dispatch a full build or bootc compilation unless explicitly requested.
