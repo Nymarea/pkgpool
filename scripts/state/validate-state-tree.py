@@ -106,6 +106,46 @@ def validate_repository_inventory(repo_dir: Path) -> None:
             fail(f"unsupported repository entry: {entry.name}")
 
 
+def validate_transient_packages(root: Path) -> list[Path]:
+    """Validate Ahriman's disposable packages/<repository>/<architecture> staging tree.
+
+    Ahriman creates these directories as part of normal service setup. The
+    architecture directory must be empty after package-add --now completes;
+    only its contents are transient build artifacts and must never be
+    transferred into Repository State.
+    """
+    packages = root / "packages"
+    if not packages.exists() and not packages.is_symlink():
+        return []
+    if packages.is_symlink() or not packages.is_dir():
+        fail("transient package staging root is not a real directory: packages")
+
+    paths = [packages]
+    repositories = list(packages.iterdir())
+    if not repositories:
+        return paths
+    if len(repositories) != 1:
+        fail("transient package staging tree contains unexpected repository entries")
+    repository = repositories[0]
+    if repository.is_symlink() or not repository.is_dir() or repository.name != REPOSITORY:
+        fail(f"unexpected transient package staging repository: {repository.name}")
+    paths.append(repository)
+
+    architectures = list(repository.iterdir())
+    if not architectures:
+        fail("transient package staging repository has no architecture directory")
+    if len(architectures) != 1:
+        fail("transient package staging tree contains unexpected architecture entries")
+    architecture = architectures[0]
+    if architecture.is_symlink() or not architecture.is_dir() or architecture.name != ARCHITECTURE:
+        fail(f"unexpected transient package staging architecture: {architecture.name}")
+    paths.append(architecture)
+
+    if any(architecture.iterdir()):
+        fail("Ahriman transient package staging directory is not empty after package processing")
+    return paths
+
+
 def validate_links(root: Path, repo_dir: Path, packages_dir: Path, allow_cache: bool) -> None:
     for link in walk_without_following(root):
         if not link.is_symlink():
@@ -172,10 +212,7 @@ def main() -> None:
     unexpected = sorted(entries - allowed)
     if unexpected:
         fail(f"unexpected top-level entries: {', '.join(unexpected)}")
-    if "packages" in entries:
-        queue = root / "packages"
-        if queue.is_symlink() or not queue.is_dir() or any(queue.iterdir()):
-            fail("transient Ahriman package queue must be an empty directory")
+    transient_package_dirs = validate_transient_packages(root)
 
     database = require_regular_file(root, "ahriman.db")
     archive = require_directory(root, "archive")
@@ -218,6 +255,8 @@ def main() -> None:
         for path in (root, database, archive, packages, repos, repository, repo_name,
                      repo_dir, config, ahriman_config, ahriman_config / "pacman.conf.d"):
             check_owner(path, directory=path.is_dir(), writable=path == database)
+        for path in transient_package_dirs:
+            check_owner(path, directory=True)
         for relative_root in ("archive/packages", "archive/repos", "repository", ".config/ahriman"):
             for path in walk_without_following(root / relative_root):
                 check_owner(path, directory=path.is_dir() and not path.is_symlink())
