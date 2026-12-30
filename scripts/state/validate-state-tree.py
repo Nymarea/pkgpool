@@ -15,6 +15,7 @@ STATE_ROOTS = {"ahriman.db", "archive", "repository", ".config"}
 CACHE_ROOTS = {"chroot", "cache", "pacman"}
 ALLOWED_ROOTS = STATE_ROOTS | CACHE_ROOTS | {"packages"}
 PACKAGE_ASSET = re.compile(r"^.+\.pkg\.tar\.zst(?:\.sig)?$")
+PACKAGE_BASE = re.compile(r"^[A-Za-z0-9@._+-]{1,255}$")
 REPOSITORY_METADATA = {
     f"{REPOSITORY}.db", f"{REPOSITORY}.db.sig",
     f"{REPOSITORY}.db.tar.gz", f"{REPOSITORY}.db.tar.gz.sig",
@@ -77,6 +78,20 @@ def validate_entry_types(root: Path) -> None:
             fail(f"special filesystem entry is not allowed: {path.relative_to(root)}")
 
 
+def validate_archive_packages(packages_dir: Path) -> None:
+    for first_letter in packages_dir.iterdir():
+        if first_letter.is_symlink() or not first_letter.is_dir() or len(first_letter.name) != 1:
+            fail(f"invalid package archive prefix directory: {first_letter.name}")
+        for package_base in first_letter.iterdir():
+            if (package_base.is_symlink() or not package_base.is_dir()
+                    or not PACKAGE_BASE.fullmatch(package_base.name)
+                    or package_base.name[0] != first_letter.name):
+                fail(f"invalid package-base archive directory: {package_base.relative_to(packages_dir)}")
+            for package_file in package_base.iterdir():
+                if package_file.is_symlink() or not package_file.is_file() or not PACKAGE_ASSET.fullmatch(package_file.name):
+                    fail(f"unexpected package archive entry: {package_file.relative_to(packages_dir)}")
+
+
 def validate_repository_inventory(repo_dir: Path) -> None:
     for entry in repo_dir.iterdir():
         if entry.is_dir() and not entry.is_symlink():
@@ -108,8 +123,13 @@ def validate_links(root: Path, repo_dir: Path, packages_dir: Path, allow_cache: 
             else:
                 if not PACKAGE_ASSET.fullmatch(link.name):
                     fail(f"unexpected repository symlink name: {relative}")
-                if resolved.parent != packages_dir.resolve(strict=True) or resolved.name != link.name:
-                    fail(f"package symlink must target its same-named canonical archive entry: {relative} -> {target}")
+                try:
+                    archive_parts = resolved.relative_to(packages_dir.resolve(strict=True)).parts
+                except ValueError:
+                    fail(f"package symlink escapes canonical archive/packages: {relative} -> {target}")
+                if (len(archive_parts) != 3 or archive_parts[0] != archive_parts[1][0]
+                        or archive_parts[2] != link.name or not PACKAGE_BASE.fullmatch(archive_parts[1])):
+                    fail(f"package symlink does not target the canonical first-letter/package-base archive path: {relative} -> {target}")
             if not resolved.is_file():
                 fail(f"repository symlink target is not a regular file: {relative}")
             continue
@@ -172,6 +192,7 @@ def main() -> None:
         fail("repository must contain only the configured repository")
     if {entry.name for entry in repo_name.iterdir()} != {ARCHITECTURE}:
         fail("repository must contain only the configured architecture")
+    validate_archive_packages(packages)
     validate_repository_inventory(repo_dir)
 
     for sidecar in ("ahriman.db-journal", "ahriman.db-wal", "ahriman.db-shm"):

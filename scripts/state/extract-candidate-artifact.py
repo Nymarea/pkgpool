@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Validate and extract an untrusted Ahriman candidate artifact without path escapes."""
 from pathlib import Path, PurePosixPath
-import os
 import sys
 import tarfile
 
@@ -113,8 +112,9 @@ with tarfile.open(archive, "r:*") as bundle:
                 else:
                     if not (parts[-1].endswith(".pkg.tar.zst") or parts[-1].endswith(".pkg.tar.zst.sig")):
                         fail(f"unexpected repository symlink name: {raw!r}")
-                    if resolved != ("archive", "packages", parts[-1]):
-                        fail(f"package symlink must target its same-named canonical archive entry: {raw!r} -> {target!r}")
+                    if (len(resolved) != 5 or resolved[:2] != ("archive", "packages")
+                            or resolved[2] != resolved[3][0] or resolved[4] != parts[-1]):
+                        fail(f"package symlink must target its canonical first-letter/package-base archive path: {raw!r} -> {target!r}")
             elif parts[0] == "chroot":
                 if not PurePosixPath(target).is_absolute():
                     resolved = resolve_relative(parts[:-1], target)
