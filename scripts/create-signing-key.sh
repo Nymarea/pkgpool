@@ -55,9 +55,11 @@ cat <<EOF
 
 Next steps:
   1. Back up the private key securely and keep the GNUPGHOME directory private.
-  2. Set the GitHub Actions secret:
-     gh secret set PKGPOOL_GPG_PRIVATE_KEY --repo Nymarea/pkgpool < "$OUTPUT_DIR/private-key.asc"
-  3. Set the repository variable:
-     gh variable set PKGPOOL_GPG_KEY --repo Nymarea/pkgpool --body "$fingerprint"
+  2. In GitHub Settings -> Environments -> pkgpool-publish, create the Environment secret
+     named PKGPOOL_RELEASE_SIGNING_KEY and paste the complete contents of private-key.asc.
+     Do not create a repository-level signing secret or paste the key into chat/logs.
+  3. Update config/pkgpool.toml [signing].public_key_fingerprint to this fingerprint,
+     then review and publish that change through the normal protected PR workflow.
+     No GitHub Actions variable is required for the public fingerprint.
   4. Copy only the public key and keyring assets into the reviewed nymarea-keyring package.
 EOF
