@@ -15,7 +15,7 @@ cleanup() { rm -rf -- "$tmp"; }
 trap cleanup EXIT
 source="$tmp/source"
 restored="$tmp/restored"
-mkdir -p "$source/archive/packages" "$source/repository/nymarea-stable/x86_64" "$source/chroot/root/usr"
+mkdir -p "$source/archive/packages" "$source/archive/repos" "$source/repository/nymarea-stable/x86_64" "$source/.config/ahriman/pacman.conf.d" "$source/chroot/root/usr" "$source/cache" "$source/pacman"
 printf 'database\n' > "$source/ahriman.db"
 printf 'package\n' > "$source/archive/packages/pkg.pkg.tar.zst"
 ln -s ../../../archive/packages/pkg.pkg.tar.zst \
@@ -25,15 +25,46 @@ chown -R 643:643 "$source"
 archive="$tmp/candidate.tar"
 tar --numeric-owner --xattrs --acls --selinux -cpf "$archive" -C "$source" .
 
-python3 "$ROOT_DIR/scripts/state/extract-candidate-artifact.py" "$archive" "$restored"
-[[ "$(cat "$restored/ahriman.db")" == database ]] || die "database content changed"
+python3 "$ROOT_DIR/scripts/state/extract-candidate-artifact.py" "$archive" "$restored_dir"
+[[ "$(cat "$restored_dir/ahriman.db")" == database ]] || die "database content changed"
 [[ "$(stat -c '%u:%g' "$restored/ahriman.db")" == 643:643 ]] || die "numeric ownership was not preserved"
-[[ -L "$restored/repository/nymarea-stable/x86_64/pkg.pkg.tar.zst" ]] ||
+[[ -L "$restored_dir/repository/nymarea-stable/x86_64/pkg.pkg.tar.zst" ]] ||
   die "repository package symlink was not preserved"
-[[ "$(readlink "$restored/chroot/root/usr/bin")" == /usr/bin ]] ||
+[[ "$(readlink "$restored_dir/chroot/root/usr/bin")" == /usr/bin ]] ||
   die "chroot absolute symlink was not preserved"
 [[ "$(realpath -e "$restored/repository/nymarea-stable/x86_64/pkg.pkg.tar.zst")" == \
-   "$restored/archive/packages/pkg.pkg.tar.zst" ]] || die "repository symlink target changed"
+   "$restored_dir/archive/packages/pkg.pkg.tar.zst" ]] || die "repository symlink target changed"
+
+# A repository link may not redirect to another State path even when the
+# target remains inside the extraction root.
+python3 - "$tmp/invalid-link.tar" <<'PY'
+import io, sys, tarfile
+with tarfile.open(sys.argv[1], "w") as archive:
+    for name, kind in ((".", tarfile.DIRTYPE), ("ahriman.db", tarfile.REGTYPE),
+                       ("archive", tarfile.DIRTYPE), ("archive/packages", tarfile.DIRTYPE),
+                       ("archive/repos", tarfile.DIRTYPE), ("repository", tarfile.DIRTYPE),
+                       ("repository/nymarea-stable", tarfile.DIRTYPE),
+                       ("repository/nymarea-stable/x86_64", tarfile.DIRTYPE),
+                       (".config", tarfile.DIRTYPE), (".config/ahriman", tarfile.DIRTYPE),
+                       (".config/ahriman/pacman.conf.d", tarfile.DIRTYPE),
+                       ("chroot", tarfile.DIRTYPE), ("cache", tarfile.DIRTYPE), ("pacman", tarfile.DIRTYPE)):
+        member = tarfile.TarInfo(name)
+        member.type = kind
+        if name == "ahriman.db":
+            payload = b"db"
+            member.size = len(payload)
+            archive.addfile(member, io.BytesIO(payload))
+        else:
+            archive.addfile(member)
+    link = tarfile.TarInfo("repository/nymarea-stable/x86_64/escape")
+    link.type = tarfile.SYMTYPE
+    link.linkname = "../../../.config/ahriman"
+    archive.addfile(link)
+PY
+if python3 "$ROOT_DIR/scripts/state/extract-candidate-artifact.py" \
+    "$tmp/invalid-link.tar" "$tmp/invalid-link" >/dev/null 2>&1; then
+  die "non-canonical repository symlink was accepted"
+fi
 
 # A path-traversal member must be rejected before extraction.
 python3 - "$tmp/malicious.tar" <<'PY'
