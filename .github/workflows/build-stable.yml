@@ -118,6 +118,7 @@ jobs:
         run: docker logout ghcr.io
 
       - name: Apply package additions, updates, and retirements
+        id: build
         if: steps.selection.outputs.package_bases != '' || steps.selection.outputs.removed_package_bases != ''
         env:
           PKGPOOL_PACKAGE_BASES: ${{ steps.selection.outputs.package_bases }}
@@ -144,6 +145,7 @@ jobs:
       - name: Write candidate run metadata
         env:
           PACKAGE_BASES: ${{ steps.selection.outputs.package_bases }}
+          RESOLVED_PACKAGE_BASES: ${{ steps.build.outputs.resolved_package_bases }}
           REMOVED_PACKAGE_BASES: ${{ steps.selection.outputs.removed_package_bases }}
           SOURCE_COMMIT: ${{ steps.selection.outputs.source_commit }}
           HEAD_SHA: ${{ github.sha }}
@@ -154,12 +156,13 @@ jobs:
           mkdir -p "${{ runner.temp }}/candidate-artifact"
           jq -n \
             --arg package_bases "$PACKAGE_BASES" \
+            --arg resolved_package_bases "$RESOLVED_PACKAGE_BASES" \
             --arg removed_package_bases "$REMOVED_PACKAGE_BASES" \
             --arg source_commit "$SOURCE_COMMIT" \
             --arg head_sha "$HEAD_SHA" \
             --arg run_id "$RUN_ID" \
             --arg run_attempt "$RUN_ATTEMPT" \
-            '{schema_version: 1, kind: "candidate", package_bases: $package_bases, removed_package_bases: $removed_package_bases, source_commit: $source_commit, head_sha: $head_sha, run_id: $run_id, run_attempt: $run_attempt}' \
+            '{schema_version: 1, kind: "candidate", package_bases: $package_bases, resolved_package_bases: $resolved_package_bases, removed_package_bases: $removed_package_bases, source_commit: $source_commit, head_sha: $head_sha, run_id: $run_id, run_attempt: $run_attempt}' \
             > "${{ runner.temp }}/candidate-artifact/candidate.json"
 
       - name: Upload candidate State artifact
