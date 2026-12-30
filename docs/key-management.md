@@ -49,23 +49,13 @@ Add this Environment secret to `pkgpool-publish`:
 | --- | --- | --- |
 | Environment secret | `PKGPOOL_RELEASE_SIGNING_KEY` | Complete ASCII-armored private key |
 
-Keep the public fingerprint as a repository variable:
+The public fingerprint is maintained in `config/pkgpool.toml` under `[signing].public_key_fingerprint`. This central value must match `fingerprint.txt` and the public keyring package. No duplicate GitHub Actions variable is needed.
 
-| Type | Name | Value |
-| --- | --- | --- |
-| Repository variable | `PKGPOOL_GPG_KEY` | Full primary-key fingerprint |
-
-After confirming the Environment secret is configured, delete the legacy repository-level secret `PKGPOOL_GPG_PRIVATE_KEY`. The publisher must never fall back to a repository-level private-key secret.
-
-With GitHub CLI, set the public fingerprint variable:
-
-```sh
-gh variable set PKGPOOL_GPG_KEY --repo Nymarea/pkgpool --body "$(cat ~/.local/share/nymarea/pkgpool-signing/fingerprint.txt)"
-```
+After confirming the Environment secret is configured and the signing preflight succeeds, delete any legacy repository-level `PKGPOOL_GPG_PRIVATE_KEY` secret. The publisher must never fall back to a repository-level private-key secret.
 
 Set the Environment secret through GitHub Environment settings or a carefully scoped administrative workflow. Do not expose its value in shell history, terminal output, logs, issues, pull requests, or chat.
 
-The signing key is consumed only by the trusted Publish job. The Build job receives neither the signing key nor GitHub Release write permission. The workflow uses the automatically provided `GITHUB_TOKEN`; no personal access token is required.
+The signing key is consumed only by the trusted Publish job. A `signing-preflight` job first checks the protected Environment secret and central fingerprint before candidate State staging. The Build job receives neither the signing key nor GitHub Release write permission. The workflow uses the automatically provided `GITHUB_TOKEN`; no personal access token is required.
 
 ## Pacman keyring package
 
