@@ -44,7 +44,7 @@ case "${1:-}" in
           state_real="$(realpath -e -- "$PKGPOOL_STATE_DIR")"
           source_real="$(realpath -e -- "$source_path")"
           case "$source_real" in
-            "$state_real"/*)
+            "$state_real"|"$state_real"/*)
               printf 'GnuPG home is inside Repository State: %s\n' "$source_real" >&2
               exit 91
               ;;
