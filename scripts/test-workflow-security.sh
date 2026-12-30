@@ -134,23 +134,26 @@ require("scripts/state/extract-candidate-artifact.sh" in stager and
         "trusted staging must safely extract artifacts without executing package builds")
 require("PKGPOOL_RELEASE_SIGNING_KEY" in preflight and
         "PKGPOOL_RELEASE_SIGNING_KEY" in publisher_workflow.split("jobs:", 1)[0] and
+        "required: false" in publisher_workflow.split("jobs:", 1)[0] and
         "BEGIN PGP PRIVATE KEY BLOCK" in preflight and
         "signing.public_key_fingerprint" in preflight and
         "gpg --homedir" in preflight and
         "secret_fingerprint" in preflight and
         "--pinentry-mode error" in preflight and
         "--detach-sign" in preflight,
-        "signing preflight must validate the protected environment secret and central fingerprint before staging")
-require("needs: signing-preflight" in stager and
+        "signing preflight must validate the explicitly passed repository secret and central fingerprint before staging")
+require("name: pkgpool-publish" not in preflight and "name: pkgpool-publish" not in publisher and
+        "needs: signing-preflight" in stager and
         "PKGPOOL_RELEASE_SIGNING_KEY" in publisher and
+        "PKGPOOL_RELEASE_SIGNING_KEY: ${{ secrets.PKGPOOL_RELEASE_SIGNING_KEY }}" in caller_publisher and
         "${{ secrets.PKGPOOL_GPG_PRIVATE_KEY }}" not in publisher,
-        "candidate staging must wait for preflight and Release publishing must use the protected environment signing secret")
+        "candidate staging must wait for preflight and Release publishing must use the explicitly passed signing secret")
 require("vars.PKGPOOL_GPG_KEY" not in publisher_workflow and
         "pkgpool_config_value signing.public_key_fingerprint" in publish_script,
         "the signing fingerprint must come from central config, not a duplicated Actions variable")
 require("PKGPOOL_RELEASE_SIGNING_KEY" in publish_script and
         "PKGPOOL_GPG_PRIVATE_KEY" not in publish_script,
-        "publisher script must consume only the environment-scoped signing variable")
+        "publisher script must consume only the explicitly passed signing variable")
 require("unexpected=()" in release_verify and
         "assets absent from the candidate State" in release_verify,
         "Release verification must reject assets absent from the candidate State")
