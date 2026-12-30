@@ -102,6 +102,12 @@ sudo chown 643:643 \
 sudo chmod u+rwx \
   "$staging_dir" "$repository_dir" "$repository_name_dir" "$repository_arch_dir" \
   "$archive_dir" "$archive_packages_dir" "$archive_repos_dir"
+# ArchiveRotationTrigger creates, renames, and removes per-package directories
+# below archive/packages. Restore write access to directories only; package
+# files and symlink targets retain their archived modes and ownership.
+sudo find "$archive_packages_dir" -type d \
+  -exec chown 643:643 {} + \
+  -exec chmod u+rwx {} +
 sudo chmod u+rw "$staging_dir/ahriman.db"
 
 docker cp -a "$container_id:/metadata/manifest.json" "$manifest_tmp"
