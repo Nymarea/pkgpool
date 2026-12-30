@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # Sign and publish an already-built candidate. This script never runs PKGBUILD builds.
+# Keep GNUPGHOME outside the State mount: nested bind-mount targets can create
+# their mountpoint in the host State tree and make it fail the snapshot policy.
 set -Eeuo pipefail
 
 ROOT_DIR="$(cd -- "$(dirname -- "$0")/.." && pwd -P)"
@@ -57,19 +59,19 @@ sudo chmod 0600 "$key_file"
 
 docker run --rm --init --user 643:643 \
   --entrypoint gpg \
-  --env GNUPGHOME=/var/lib/ahriman/.gnupg \
-  --mount "type=bind,src=$GNUPGHOME_DIR,dst=/var/lib/ahriman/.gnupg" \
-  "$IMAGE" --batch --import /var/lib/ahriman/.gnupg/private-key.asc
+  --env GNUPGHOME=/run/ahriman-gnupg \
+  --mount "type=bind,src=$GNUPGHOME_DIR,dst=/run/ahriman-gnupg" \
+  "$IMAGE" --batch --import /run/ahriman-gnupg/private-key.asc
 
 key_listing="$(docker run --rm --init --user 643:643 \
   --entrypoint gpg \
-  --env GNUPGHOME=/var/lib/ahriman/.gnupg \
-  --mount "type=bind,src=$GNUPGHOME_DIR,dst=/var/lib/ahriman/.gnupg" \
+  --env GNUPGHOME=/run/ahriman-gnupg \
+  --mount "type=bind,src=$GNUPGHOME_DIR,dst=/run/ahriman-gnupg" \
   "$IMAGE" --batch --with-colons --list-secret-keys "$PKGPOOL_GPG_KEY")"
 awk -F: -v expected="$PKGPOOL_GPG_KEY" '$1 == "fpr" && $10 == expected { found = 1 } END { exit !found }' <<<"$key_listing" || die "the imported GPG secret key fingerprint does not match PKGPOOL_GPG_KEY"
 
 # Ahriman expects its signing key to be ultimately trusted in its GnuPG home.
-printf '%s:6:\n' "$PKGPOOL_GPG_KEY" | docker run --rm --init -i --user 643:643 --entrypoint gpg --env GNUPGHOME=/var/lib/ahriman/.gnupg --mount "type=bind,src=$GNUPGHOME_DIR,dst=/var/lib/ahriman/.gnupg" "$IMAGE" --batch --import-ownertrust
+printf '%s:6:\n' "$PKGPOOL_GPG_KEY" | docker run --rm --init -i --user 643:643 --entrypoint gpg --env GNUPGHOME=/run/ahriman-gnupg --mount "type=bind,src=$GNUPGHOME_DIR,dst=/run/ahriman-gnupg" "$IMAGE" --batch --import-ownertrust
 
 docker run --rm --init \
   --entrypoint ahriman \
@@ -77,10 +79,10 @@ docker run --rm --init \
   --env "AHRIMAN_ARCHITECTURE=$ARCHITECTURE" \
   --env "PKGPOOL_GITHUB_TOKEN=$PKGPOOL_GITHUB_TOKEN" \
   --env "PKGPOOL_GPG_KEY=$PKGPOOL_GPG_KEY" \
-  --env GNUPGHOME=/var/lib/ahriman/.gnupg \
+  --env GNUPGHOME=/run/ahriman-gnupg \
   --mount "type=bind,src=$PKGPOOL_STATE_DIR,dst=/var/lib/ahriman" \
   --mount "type=bind,src=$PKGPOOL_CONFIG_FILE,dst=/etc/ahriman.ini.d/10-pkgpool.ini,readonly" \
-  --mount "type=bind,src=$GNUPGHOME_DIR,dst=/var/lib/ahriman/.gnupg" \
+  --mount "type=bind,src=$GNUPGHOME_DIR,dst=/run/ahriman-gnupg" \
   "$IMAGE" --log-handler console -a "$ARCHITECTURE" -r "$REPOSITORY" service-config-validate --exit-code
 
 # Package paths exposed by Ahriman's repository database are symlinks into
@@ -93,9 +95,9 @@ docker run --rm --init --user 643:643 \
   --env "PKGPOOL_REPOSITORY=$REPOSITORY" \
   --env "PKGPOOL_ARCHITECTURE=$ARCHITECTURE" \
   --env "PKGPOOL_GPG_KEY=$PKGPOOL_GPG_KEY" \
-  --env GNUPGHOME=/var/lib/ahriman/.gnupg \
+  --env GNUPGHOME=/run/ahriman-gnupg \
   --mount "type=bind,src=$PKGPOOL_STATE_DIR,dst=/var/lib/ahriman" \
-  --mount "type=bind,src=$GNUPGHOME_DIR,dst=/var/lib/ahriman/.gnupg" \
+  --mount "type=bind,src=$GNUPGHOME_DIR,dst=/run/ahriman-gnupg" \
   --mount "type=bind,src=$ROOT_DIR/scripts/sign-package-archives.sh,dst=/tmp/sign-package-archives.sh,readonly" \
   "$IMAGE" /tmp/sign-package-archives.sh
 
@@ -131,10 +133,10 @@ docker run --rm --init --user 643:643 \
   --env "AHRIMAN_ARCHITECTURE=$ARCHITECTURE" \
   --env "PKGPOOL_GITHUB_TOKEN=$PKGPOOL_GITHUB_TOKEN" \
   --env "PKGPOOL_GPG_KEY=$PKGPOOL_GPG_KEY" \
-  --env GNUPGHOME=/var/lib/ahriman/.gnupg \
+  --env GNUPGHOME=/run/ahriman-gnupg \
   --mount "type=bind,src=$PKGPOOL_STATE_DIR,dst=/var/lib/ahriman" \
   --mount "type=bind,src=$PKGPOOL_CONFIG_FILE,dst=/etc/ahriman.ini.d/10-pkgpool.ini,readonly" \
-  --mount "type=bind,src=$GNUPGHOME_DIR,dst=/var/lib/ahriman/.gnupg" \
+  --mount "type=bind,src=$GNUPGHOME_DIR,dst=/run/ahriman-gnupg" \
   "$IMAGE" --log-handler console -a "$ARCHITECTURE" -r "$REPOSITORY" repo-sign
 
 # ALPM's canonical database name is <repo>.db.sig, a symlink to the signature
@@ -161,9 +163,9 @@ docker run --rm --init --user 643:643 \
   --entrypoint bash \
   --env "PKGPOOL_REPOSITORY=$REPOSITORY" \
   --env "PKGPOOL_ARCHITECTURE=$ARCHITECTURE" \
-  --env GNUPGHOME=/var/lib/ahriman/.gnupg \
+  --env GNUPGHOME=/run/ahriman-gnupg \
   --mount "type=bind,src=$PKGPOOL_STATE_DIR,dst=/var/lib/ahriman,readonly" \
-  --mount "type=bind,src=$GNUPGHOME_DIR,dst=/var/lib/ahriman/.gnupg" \
+  --mount "type=bind,src=$GNUPGHOME_DIR,dst=/run/ahriman-gnupg" \
   --mount "type=bind,src=$ROOT_DIR/scripts/verify-repository-signatures.sh,dst=/tmp/verify-repository-signatures.sh,readonly" \
   "$IMAGE" /tmp/verify-repository-signatures.sh
 
@@ -173,10 +175,10 @@ docker run --rm --init --user 643:643 \
   --env "AHRIMAN_REPOSITORY=$REPOSITORY" \
   --env "AHRIMAN_ARCHITECTURE=$ARCHITECTURE" \
   --env "PKGPOOL_GITHUB_TOKEN=$PKGPOOL_GITHUB_TOKEN" \
-  --env GNUPGHOME=/var/lib/ahriman/.gnupg \
+  --env GNUPGHOME=/run/ahriman-gnupg \
   --mount "type=bind,src=$PKGPOOL_STATE_DIR,dst=/var/lib/ahriman" \
   --mount "type=bind,src=$PKGPOOL_CONFIG_FILE,dst=/etc/ahriman.ini.d/10-pkgpool.ini,readonly" \
-  --mount "type=bind,src=$GNUPGHOME_DIR,dst=/var/lib/ahriman/.gnupg" \
+  --mount "type=bind,src=$GNUPGHOME_DIR,dst=/run/ahriman-gnupg" \
   "$IMAGE" --log-handler console -a "$ARCHITECTURE" -r "$REPOSITORY" repo-sync
 
 [[ -s "$PKGPOOL_STATE_DIR/ahriman.db" ]] || die "Ahriman state disappeared after repository update"
