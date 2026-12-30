@@ -37,7 +37,7 @@ fi
 [[ ! -s "$PKGPOOL_STATE_DIR/ahriman.db" ]] || die "Ahriman database already exists; refusing to initialize over it"
 sudo chown -R 643:643 "$PKGPOOL_STATE_DIR"
 
-docker run --rm --privileged --init \
+docker run --rm --init \
   --entrypoint ahriman \
   --env "AHRIMAN_REPOSITORY=$REPOSITORY" \
   --env "AHRIMAN_ARCHITECTURE=$ARCHITECTURE" \
@@ -46,7 +46,7 @@ docker run --rm --privileged --init \
   "$PKGPOOL_AHRIMAN_IMAGE" --log-handler console -a "$ARCHITECTURE" -r "$REPOSITORY" \
   service-setup --build-as-user ahriman --packager "Nymarea pkgpool <packages@localhost>"
 
-docker run --rm --privileged --init \
+docker run --rm --init \
   --entrypoint ahriman \
   --env "AHRIMAN_REPOSITORY=$REPOSITORY" \
   --env "AHRIMAN_ARCHITECTURE=$ARCHITECTURE" \

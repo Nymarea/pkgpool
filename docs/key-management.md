@@ -7,7 +7,7 @@ pkgpool uses one dedicated OpenPGP key to sign:
 - every package archive;
 - the pacman repository database.
 
-The trusted Publish job imports the private key into a fresh temporary GnuPG home under `RUNNER_TEMP`, outside the State tree. It signs the canonical pacman repository database path and every package archive with GPG, verifies every detached signature, and only then invokes Ahriman's GitHub Release upload trigger once. The temporary GnuPG home is removed when the job exits. The publisher rejects a pre-existing `.gnupg` path in State, including symlinks, so untrusted build output cannot redirect secret writes into snapshot content. PKGBUILD execution never receives the signing key or Release credentials.
+The trusted Publish job imports the private key into a fresh temporary GnuPG home under `RUNNER_TEMP`, outside the State tree. It signs the canonical pacman repository database path and every package archive with GPG, verifies every detached signature, and only then invokes Ahriman's `repo-sync` command once to synchronize the verified repository assets with GitHub Releases. The temporary GnuPG home is removed when the job exits. The publisher rejects a pre-existing `.gnupg` path in State, including symlinks, so untrusted build output cannot redirect secret writes into snapshot content. PKGBUILD execution never receives the signing key or Release credentials.
 
 The key is not a personal key. Never commit private-key material to Git, place it in a GHCR image, include it in a Release, or expose it to PKGBUILD execution.
 

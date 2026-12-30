@@ -27,6 +27,7 @@ Update affected documentation in the same branch and PR whenever code, configura
 
 - Current target: `nymarea-stable`, `x86_64`; do not imply Testing or aarch64 is published.
 - Ahriman is pinned at 2.24.0 and its official container image is pinned by digest in workflows. Do not use a floating tag.
+- Ahriman's official 2.24.0 container runs as UID/GID 643 (`ahriman`). Service initialization and profile validation must run as that service account with only the mounted State writable; do not use Docker `--privileged` for `service-setup` or configuration validation.
 - Package sources live under `packages/<pkgbase>/`; directory name must match PKGBUILD `pkgbase`. Split outputs share one directory. Every selected package base is force-queued from the current local source tree; use Ahriman `package-add --no-changes` because the Git diff selector is authoritative.
 - Repository State is authoritative; Build Cache is optional and disposable.
 - Preserve the untrusted Build / trusted staging / signed Publish boundary. PKGBUILDs must never receive signing keys, Release-write permission, or GHCR write credentials.
