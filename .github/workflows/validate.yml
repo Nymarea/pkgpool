@@ -116,10 +116,9 @@ jobs:
             --quick-generate-key "Nymarea pkgpool CI validation" ed25519 sign 1d
           fingerprint="$(gpg --homedir "$PKGPOOL_VALIDATION_GNUPGHOME" --with-colons --list-secret-keys | awk -F: '$1 == "fpr" { print $10; exit }')"
           [[ "$fingerprint" =~ ^[A-F0-9]{40}$ ]]
-          sudo chown -R 643:643 "$PKGPOOL_VALIDATION_GNUPGHOME"
           install -d -m 0755 "$PKGPOOL_VALIDATION_GNUPGHOME/bin"
           install -m 0755 scripts/ahriman-gpg-wrapper.sh "$PKGPOOL_VALIDATION_GNUPGHOME/bin/gpg"
-          sudo chown -R 643:643 "$PKGPOOL_VALIDATION_GNUPGHOME/bin"
+          sudo chown -R 643:643 "$PKGPOOL_VALIDATION_GNUPGHOME"
           printf 'fingerprint=%s\n' "$fingerprint" >> "$GITHUB_OUTPUT"
 
       - name: Validate publish-only profile with temporary signing key
