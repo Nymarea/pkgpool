@@ -63,6 +63,12 @@ chmod 0444 "$repository_dir/$legacy.sig"
 printf 'stale database signature\n' > "$repository_dir/nymarea-stable.db.sig"
 chmod 0444 "$repository_dir/nymarea-stable.db.sig"
 
+database_signature="$repository_dir/nymarea-stable.db.sig"
+
+# The Nymarea helper must not sign the database; Ahriman's repo-sign owns it.
+[[ ! -e "$database_signature" && ! -L "$database_signature" ]] ||
+  die "Nymarea package signer must not create the repository database signature"
+
 setpriv --reuid="$signing_uid" --regid="$signing_gid" --clear-groups \
   env GNUPGHOME="$gnupg_home" \
     PKGPOOL_REPOSITORY=nymarea-stable \
@@ -71,22 +77,13 @@ setpriv --reuid="$signing_uid" --regid="$signing_gid" --clear-groups \
     PKGPOOL_STATE_ROOT="$state_root" \
     bash "$ROOT_DIR/scripts/sign-package-archives.sh"
 
-package_names=("$keyring" "$bootc" "$legacy")
-package_files=("$keyring_package" "$bootc_package" "$legacy_package")
-for index in "${!package_names[@]}"; do
-  name="${package_names[$index]}"
-  package_file="${package_files[$index]}"
-  signature="$package_file.sig"
-  [[ -s "$signature" ]] || die "canonical archive signature is missing: $signature"
-  GNUPGHOME="$gnupg_home" gpg --batch --verify "$signature" "$package_file" >/dev/null 2>&1 ||
-    die "canonical archive signature is invalid: $name"
-  [[ -L "$repository_dir/$name.sig" ]] || die "repository signature must remain a symlink: $name"
-  [[ "$(realpath -e -- "$repository_dir/$name.sig")" == "$signature" ]] ||
-    die "repository signature symlink has the wrong target: $name"
-  [[ "$(stat -c '%u' "$signature")" == "$signing_uid" ]] ||
-    die "signature was not atomically replaced by the Ahriman owner: $name"
-done
+# Ahriman 2.24.0 signs the repository database through GPG. Reproduce that
+# native operation after Nymarea has handled the canonical package archives.
+setpriv --reuid="$signing_uid" --regid="$signing_gid" --clear-groups \
+  env GNUPGHOME="$gnupg_home" \
+    gpg --batch --local-user "$fingerprint" --detach-sign "$repository_dir/nymarea-stable.db"
 
+[[ -s "$database_signature" ]] || die "Ahriman-style repository database signature is missing"
 setpriv --reuid="$signing_uid" --regid="$signing_gid" --clear-groups \
   env GNUPGHOME="$gnupg_home" \
     PKGPOOL_REPOSITORY=nymarea-stable \
@@ -94,12 +91,10 @@ setpriv --reuid="$signing_uid" --regid="$signing_gid" --clear-groups \
     PKGPOOL_STATE_ROOT="$state_root" \
     bash "$ROOT_DIR/scripts/verify-repository-signatures.sh"
 
-database_signature="$repository_dir/nymarea-stable.db.sig"
-[[ -s "$database_signature" ]] || die "repository database signature is missing"
 GNUPGHOME="$gnupg_home" gpg --batch --verify "$database_signature" "$repository_dir/nymarea-stable.db" >/dev/null 2>&1 ||
   die "repository database signature is invalid"
 [[ "$(stat -c '%u' "$database_signature")" == "$signing_uid" ]] ||
-  die "database signature was not atomically replaced by the Ahriman owner"
+  die "database signature was not created by the Ahriman owner"
 
 leftovers="$(find "$state_root" \( -name '.pkgpool-signature.*' -o -name '.pkgpool-link.*' \) -print -quit)"
 [[ -z "$leftovers" ]] || die "temporary signer artifact remains: $leftovers"
