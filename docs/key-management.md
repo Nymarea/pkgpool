@@ -54,7 +54,7 @@ After confirming the Repository secret is configured and the signing preflight s
 
 Set the Repository secret through GitHub repository Actions settings. Do not expose its value in shell history, terminal output, logs, issues, pull requests, or chat.
 
-The signing key is consumed only by the trusted Publish job. A `signing-preflight` job first imports the explicitly passed Repository secret, checks its fingerprint against central config, and verifies that it can sign without a passphrase before candidate State staging. The Build job receives neither the signing key nor GitHub Release write permission. The workflow uses the automatically provided `GITHUB_TOKEN`; no personal access token is required.
+The signing key is consumed only by the trusted reusable Publish workflow. Its `signing-preflight` job imports the explicitly passed Repository secret, checks its fingerprint against central config, and verifies that it can sign without a passphrase before candidate State staging. To verify the secret without triggering a package build, use **Actions → Verify repository signing key** on `main`; this read-only workflow runs the same check and does not publish anything. The Build job receives neither the signing key nor GitHub Release write permission. The workflow uses the automatically provided `GITHUB_TOKEN`; no personal access token is required.
 
 ## Pacman keyring package
 
