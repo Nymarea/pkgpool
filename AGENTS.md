@@ -42,6 +42,7 @@ Update affected documentation in the same branch and PR whenever code, configura
 - Trusted publisher: `.github/workflows/publish-stable.yml`; reusable via `workflow_call` only from the successful main-only Build workflow, checks out the exact caller commit, and does not execute PKGBUILD build functions.
 - Environment: `pkgpool-state`, restricted to `main`; it gates candidate State writes.
 - Private signing secret: `PKGPOOL_RELEASE_SIGNING_KEY`, stored as a Repository Actions secret and passed explicitly by the main-only caller through `workflow_call` to the trusted reusable publisher. Signing jobs must not attach a same-named Environment secret.
+- `scripts/verify-signing-key.sh` is the single source for secret/fingerprint/non-interactive-signing preflight. `.github/workflows/verify-signing-key.yml` exposes it as a read-only manual diagnostic on `main`; it must never build packages, write GHCR, or publish Releases.
 - Public signing fingerprint: `config/pkgpool.toml` at `[signing].public_key_fingerprint`; do not duplicate it in GitHub Actions variables.
 - The trusted publisher consumes only the explicitly passed `PKGPOOL_RELEASE_SIGNING_KEY`; do not reintroduce the legacy `PKGPOOL_GPG_PRIVATE_KEY` runtime variable or secret.
 - Never ask the user to paste a secret or private key into chat. Do not inspect or print secret values.
