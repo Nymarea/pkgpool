@@ -21,14 +21,15 @@ source_manifest="$tmp/source-manifest.json"
 manifest_out="$tmp/restored-manifest.json"
 fake_bin="$tmp/bin"
 mkdir -p \
-  "$source_state/archive/packages" \
+  "$source_state/archive/packages/b/bootc" \
   "$source_state/archive/repos" \
   "$source_state/repository/nymarea-stable/x86_64" \
   "$restored_state" "$fake_bin"
 printf 'synthetic-sqlite-database\n' > "$source_state/ahriman.db"
 printf '{"schema_version":2,"kind":"state"}\n' > "$source_manifest"
 chown -R 643:643 "$source_state"
-chmod 555 "$source_state" "$source_state/archive" "$source_state/archive/packages" "$source_state/archive/repos" \
+chmod 555 "$source_state" "$source_state/archive" "$source_state/archive/packages" \
+  "$source_state/archive/packages/b" "$source_state/archive/packages/b/bootc" "$source_state/archive/repos" \
   "$source_state/repository" "$source_state/repository/nymarea-stable" "$source_state/repository/nymarea-stable/x86_64"
 chmod 444 "$source_state/ahriman.db"
 
@@ -95,6 +96,8 @@ bash "$ROOT_DIR/scripts/state/pull.sh"
 for required_dir in \
   "$restored_state/archive" \
   "$restored_state/archive/packages" \
+  "$restored_state/archive/packages/b" \
+  "$restored_state/archive/packages/b/bootc" \
   "$restored_state/archive/repos" \
   "$restored_state/repository" \
   "$restored_state/repository/nymarea-stable" \
