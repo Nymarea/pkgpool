@@ -227,8 +227,10 @@ require('"docs/**"' in validation,
         "documentation changes must still receive ordinary CI validation")
 require('Exercise Ahriman native repository signing without upload' in validation and
         'repo-sign' in validation and
-        '$PKGPOOL_REPOSITORY.db.tar.gz.sig' in validation,
-        "validation must exercise Ahriman's native repository archive signing without publishing")
+        '$PKGPOOL_REPOSITORY.db.tar.gz.sig' in validation and
+        'sudo -u \'#643\' -- gpg --homedir' in validation and
+        '--verify "$database_signature" "$database"' in validation,
+        "validation must cryptographically verify Ahriman's native repository signature without publishing")
 
 bootc_pull_request = section(bootc_validation, "pull_request", "push")
 bootc_push = section(bootc_validation, "push", "workflow_dispatch")

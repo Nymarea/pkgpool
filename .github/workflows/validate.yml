@@ -153,3 +153,4 @@ jobs:
           database="$PKGPOOL_VALIDATION_STATE/repository/$PKGPOOL_REPOSITORY/$PKGPOOL_ARCHITECTURE/$PKGPOOL_REPOSITORY.db.tar.gz"
           database_signature="$PKGPOOL_VALIDATION_STATE/repository/$PKGPOOL_REPOSITORY/$PKGPOOL_ARCHITECTURE/$PKGPOOL_REPOSITORY.db.tar.gz.sig"
           [[ -s "$database" && -s "$database_signature" ]]
+          sudo -u '#643' -- gpg --homedir "$PKGPOOL_VALIDATION_GNUPGHOME" --batch --verify "$database_signature" "$database"
