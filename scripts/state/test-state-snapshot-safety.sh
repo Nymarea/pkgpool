@@ -20,7 +20,8 @@ mkdir -p \
   "$state/archive/packages" \
   "$state/archive/repos" \
   "$state/repository/nymarea-stable/x86_64" \
-  "$state/.config/ahriman/pacman.conf.d"
+  "$state/.config/ahriman/pacman.conf.d" \
+  "$state/chroot" "$state/cache" "$state/pacman"
 printf 'synthetic database\n' > "$state/ahriman.db"
 
 export PKGPOOL_CONFIG_FILE="$ROOT_DIR/config/pkgpool.toml"
