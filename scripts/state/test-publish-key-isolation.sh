@@ -18,8 +18,10 @@ trap cleanup EXIT
 state="$tmp/state"
 runner_temp="$tmp/runner-temp"
 fake_bin="$tmp/bin"
-mkdir -p "$state/archive/packages" "$state/archive/repos" "$runner_temp" "$fake_bin"
+mkdir -p "$state/archive/packages" "$state/archive/repos" \
+  "$state/repository/nymarea-stable/x86_64" "$runner_temp" "$fake_bin"
 printf 'synthetic Ahriman database\n' > "$state/ahriman.db"
+printf 'stale database signature\n' > "$state/repository/nymarea-stable/x86_64/nymarea-stable.db.sig"
 
 cat > "$fake_bin/sudo" <<'SUDO'
 #!/usr/bin/env bash
@@ -130,6 +132,8 @@ repo_sync_line="$(line_for repo-sync)"
 if grep -Fq 'repo-triggers' "$PKGPOOL_TEST_DOCKER_LOG"; then
   die "publisher must use Ahriman repo-sync instead of direct repo-triggers"
 fi
+[[ ! -e "$state/repository/nymarea-stable/x86_64/nymarea-stable.db.sig" ]] ||
+  die "publisher did not remove the stale database signature before Ahriman repo-sign"
 
 [[ ! -e "$state/.gnupg" && ! -L "$state/.gnupg" ]] ||
   die "publisher left a GnuPG home inside Repository State"
