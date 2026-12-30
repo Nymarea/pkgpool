@@ -189,6 +189,10 @@ require('"docs/**"' not in build_push and
         "documentation and broad script changes must not trigger the Stable build")
 require('"docs/**"' in validation,
         "documentation changes must still receive ordinary CI validation")
+require('Exercise Ahriman native repository signing without upload' in validation and
+        'repo-sign' in validation and
+        '$PKGPOOL_REPOSITORY.db.tar.gz.sig' in validation,
+        "validation must exercise Ahriman's native repository archive signing without publishing")
 
 bootc_pull_request = section(bootc_validation, "pull_request", "push")
 bootc_push = section(bootc_validation, "push", "workflow_dispatch")
