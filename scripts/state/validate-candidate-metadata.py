@@ -45,7 +45,7 @@ def main() -> None:
         fail(f"cannot read candidate.json: {error}")
     if not isinstance(data, dict):
         fail("root value must be a JSON object")
-    expected_keys = {"schema_version", "kind", "package_bases", "removed_package_bases",
+    expected_keys = {"schema_version", "kind", "package_bases", "resolved_package_bases", "removed_package_bases",
                      "source_commit", "head_sha", "run_id", "run_attempt"}
     if set(data) != expected_keys:
         fail("candidate metadata contains missing or unexpected fields")
@@ -69,10 +69,18 @@ def main() -> None:
         fail("source_commit must be a full lowercase Git SHA")
 
     selected = package_list(data.get("package_bases"), "package_bases")
+    resolved = package_list(data.get("resolved_package_bases"), "resolved_package_bases")
     removed = package_list(data.get("removed_package_bases"), "removed_package_bases")
+    if "all" in resolved:
+        fail("resolved_package_bases must contain the expanded package list, not 'all'")
+    if selected == ["all"]:
+        if not resolved and not removed:
+            fail("an 'all' selection resolved to no package updates or retirements")
+    elif set(resolved) != set(selected):
+        fail("resolved_package_bases does not match the requested package_bases")
     if "all" in removed:
         fail("removed_package_bases cannot contain 'all'")
-    overlap = sorted(set(selected) & set(removed))
+    overlap = sorted(set(resolved) & set(removed))
     if overlap:
         fail(f"package bases cannot be both selected and removed: {', '.join(overlap)}")
     if not selected and not removed:
@@ -81,6 +89,7 @@ def main() -> None:
     # GitHub Actions output values are now constrained to safe package tokens
     # and hexadecimal/numeric identifiers; no multiline or command injection.
     print(f"package_bases={' '.join(selected)}")
+    print(f"resolved_package_bases={' '.join(resolved)}")
     print(f"removed_package_bases={' '.join(removed)}")
     print(f"source_commit={source_commit}")
 
