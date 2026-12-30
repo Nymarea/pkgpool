@@ -38,13 +38,13 @@ case "${1:-}" in
   run)
     for argument in "$@"; do
       case "$argument" in
-        type=bind,src=*,dst=/var/lib/ahriman/.gnupg)
+        type=bind,src=*,dst=/run/ahriman-gnupg)
           source_path="${argument#type=bind,src=}"
-          source_path="${source_path%,dst=/var/lib/ahriman/.gnupg}"
+          source_path="${source_path%,dst=/run/ahriman-gnupg}"
           state_real="$(realpath -e -- "$PKGPOOL_STATE_DIR")"
           source_real="$(realpath -e -- "$source_path")"
           case "$source_real" in
-            "$state_real"/*)
+            "$state_real"|"$state_real"/*)
               printf 'GnuPG home is inside Repository State: %s\n' "$source_real" >&2
               exit 91
               ;;
@@ -53,10 +53,24 @@ case "${1:-}" in
           [[ "$(stat -c '%a' "$source_real")" == 700 ]] || exit 93
           [[ -s "$source_real/private-key.asc" ]] || exit 94
           [[ "$(stat -c '%a' "$source_real/private-key.asc")" == 600 ]] || exit 95
+          [[ -x "$source_real/bin/gpg" ]] || exit 98
+          grep -Fq -- "--homedir /run/ahriman-gnupg" "$source_real/bin/gpg" || exit 99
           printf '%s\n' "$source_real" >> "$PKGPOOL_TEST_GNUPG_PATHS"
           ;;
       esac
     done
+    [[ " $* " == *"PATH=/run/ahriman-gnupg/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin"* ]] || {
+      printf 'Docker command did not expose the isolated GPG wrapper through PATH\n' >&2
+      exit 100
+    }
+    [[ " $* " == *"GNUPGHOME=/run/ahriman-gnupg"* ]] || {
+      printf 'Docker command did not set the external GNUPGHOME path\n' >&2
+      exit 96
+    }
+    [[ " $* " == *"dst=/run/ahriman-gnupg"* ]] || {
+      printf 'Docker command is missing the external GnuPG bind mount\n' >&2
+      exit 97
+    }
     if [[ " $* " == *" --list-secret-keys "* ]]; then
       fingerprint_argument=""
       for argument in "$@"; do
@@ -160,4 +174,10 @@ done < "$PKGPOOL_TEST_GNUPG_PATHS"
 leftover="$(find "$runner_temp" -maxdepth 1 -name 'pkgpool-gnupg.*' -print -quit)"
 [[ -z "$leftover" ]] || die "temporary GnuPG home remains after publication: $leftover"
 
-printf 'Publish key isolation test passed: State symlinks are rejected and signing material stays outside authoritative State.\n'
+if grep -Fq '/var/lib/ahriman/.gnupg' "$PKGPOOL_TEST_DOCKER_LOG"; then
+  die "publisher still uses a nested GnuPG mount inside the Ahriman State bind mount"
+fi
+[[ ! -e "$state/.gnupg" && ! -L "$state/.gnupg" ]] ||
+  die "Docker GnuPG mountpoint leaked into the host Repository State tree"
+
+printf 'Publish key isolation test passed: State symlinks are rejected and GnuPG is mounted outside the State bind mount for every Docker command.\n'

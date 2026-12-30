@@ -116,6 +116,8 @@ jobs:
             --quick-generate-key "Nymarea pkgpool CI validation" ed25519 sign 1d
           fingerprint="$(gpg --homedir "$PKGPOOL_VALIDATION_GNUPGHOME" --with-colons --list-secret-keys | awk -F: '$1 == "fpr" { print $10; exit }')"
           [[ "$fingerprint" =~ ^[A-F0-9]{40}$ ]]
+          install -d -m 0755 "$PKGPOOL_VALIDATION_GNUPGHOME/bin"
+          install -m 0755 scripts/ahriman-gpg-wrapper.sh "$PKGPOOL_VALIDATION_GNUPGHOME/bin/gpg"
           sudo chown -R 643:643 "$PKGPOOL_VALIDATION_GNUPGHOME"
           printf 'fingerprint=%s\n' "$fingerprint" >> "$GITHUB_OUTPUT"
 
@@ -129,8 +131,9 @@ jobs:
             --entrypoint ahriman \
             --env "PKGPOOL_GPG_KEY=$PKGPOOL_GPG_KEY" \
             --env "PKGPOOL_GITHUB_TOKEN=$PKGPOOL_GITHUB_TOKEN" \
-            --env "GNUPGHOME=/run/ahriman/gnupg" \
-            --mount "type=bind,src=$PKGPOOL_VALIDATION_GNUPGHOME,dst=/run/ahriman/gnupg" \
+            --env "GNUPGHOME=/run/ahriman-gnupg" \
+            --env "PATH=/run/ahriman-gnupg/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin" \
+            --mount "type=bind,src=$PKGPOOL_VALIDATION_GNUPGHOME,dst=/run/ahriman-gnupg" \
             --mount "type=bind,src=$PKGPOOL_VALIDATION_STATE,dst=/var/lib/ahriman" \
             --mount "type=bind,src=$PWD/config/ahriman/pkgpool-publish.ini.example,dst=/etc/ahriman.ini.d/10-pkgpool.ini,readonly" \
             "$PKGPOOL_AHRIMAN_IMAGE" --log-handler console -a "$PKGPOOL_ARCHITECTURE" -r "$PKGPOOL_REPOSITORY" service-config-validate --exit-code
@@ -145,8 +148,9 @@ jobs:
             --entrypoint ahriman \
             --env "PKGPOOL_GPG_KEY=$PKGPOOL_GPG_KEY" \
             --env "PKGPOOL_GITHUB_TOKEN=$PKGPOOL_GITHUB_TOKEN" \
-            --env "GNUPGHOME=/var/lib/ahriman/.gnupg" \
-            --mount "type=bind,src=$PKGPOOL_VALIDATION_GNUPGHOME,dst=/var/lib/ahriman/.gnupg" \
+            --env "GNUPGHOME=/run/ahriman-gnupg" \
+            --env "PATH=/run/ahriman-gnupg/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin" \
+            --mount "type=bind,src=$PKGPOOL_VALIDATION_GNUPGHOME,dst=/run/ahriman-gnupg" \
             --mount "type=bind,src=$PKGPOOL_VALIDATION_STATE,dst=/var/lib/ahriman" \
             --mount "type=bind,src=$PWD/config/ahriman/pkgpool-publish.ini.example,dst=/etc/ahriman.ini.d/10-pkgpool.ini,readonly" \
             "$PKGPOOL_AHRIMAN_IMAGE" --log-handler console -a "$PKGPOOL_ARCHITECTURE" -r "$PKGPOOL_REPOSITORY" repo-sign
@@ -155,8 +159,9 @@ jobs:
           [[ -s "$database" && -s "$database_signature" ]]
           docker run --rm --init --user 643:643 \
             --entrypoint gpg \
-            --env "GNUPGHOME=/run/ahriman/gnupg" \
-            --mount "type=bind,src=$PKGPOOL_VALIDATION_GNUPGHOME,dst=/run/ahriman/gnupg" \
+            --env "GNUPGHOME=/run/ahriman-gnupg" \
+            --env "PATH=/run/ahriman-gnupg/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin" \
+            --mount "type=bind,src=$PKGPOOL_VALIDATION_GNUPGHOME,dst=/run/ahriman-gnupg" \
             --mount "type=bind,src=$PKGPOOL_VALIDATION_STATE,dst=/var/lib/ahriman,readonly" \
             "$PKGPOOL_AHRIMAN_IMAGE" --batch --verify \
             "/var/lib/ahriman/repository/$PKGPOOL_REPOSITORY/$PKGPOOL_ARCHITECTURE/$PKGPOOL_REPOSITORY.db.tar.gz.sig" \
