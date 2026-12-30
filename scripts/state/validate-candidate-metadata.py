@@ -33,7 +33,6 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("metadata", type=Path)
     parser.add_argument("--run-id", required=True)
-    parser.add_argument("--run-attempt", required=True)
     parser.add_argument("--head-sha", required=True)
     args = parser.parse_args()
 
@@ -54,13 +53,16 @@ def main() -> None:
 
     for field, expected in (
         ("run_id", args.run_id),
-        ("run_attempt", args.run_attempt),
         ("head_sha", args.head_sha),
     ):
         if not isinstance(data.get(field), str) or data[field] != expected:
             fail(f"{field} does not match the triggering workflow")
-    if not DECIMAL.fullmatch(args.run_id) or not DECIMAL.fullmatch(args.run_attempt) or int(args.run_id) <= 0 or int(args.run_attempt) <= 0:
-        fail("workflow run ID and attempt must be decimal integers")
+    run_attempt = data.get("run_attempt")
+    if (not isinstance(run_attempt, str) or not DECIMAL.fullmatch(run_attempt)
+            or int(run_attempt) <= 0):
+        fail("run_attempt must be a positive decimal integer")
+    if not DECIMAL.fullmatch(args.run_id) or int(args.run_id) <= 0:
+        fail("workflow run ID must be a positive decimal integer")
     if not GIT_SHA.fullmatch(args.head_sha):
         fail("triggering head SHA is invalid")
 
@@ -92,6 +94,7 @@ def main() -> None:
     print(f"resolved_package_bases={' '.join(resolved)}")
     print(f"removed_package_bases={' '.join(removed)}")
     print(f"source_commit={source_commit}")
+    print(f"workflow_run_attempt={run_attempt}")
 
 
 if __name__ == "__main__":

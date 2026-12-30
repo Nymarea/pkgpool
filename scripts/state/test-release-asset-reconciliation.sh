@@ -28,7 +28,20 @@ if [[ "$1" == api && "$*" == *"releases/tags/"* ]]; then
 elif [[ "$1" == api && "$*" == *"/assets"* && "$*" != *"--method DELETE"* ]]; then
   cat "$PKGPOOL_TEST_REMOTE_ASSETS"
 elif [[ "$1" == api && "$*" == *"--method DELETE"* ]]; then
-  printf '%s\n' "${*: -1}" >> "$PKGPOOL_TEST_DELETED_ASSETS"
+  asset_id="${*: -1}"
+  asset_id="${asset_id##*/}"
+  delete_count=0
+  [[ ! -s "$PKGPOOL_TEST_DELETE_COUNT" ]] || delete_count="$(cat "$PKGPOOL_TEST_DELETE_COUNT")"
+  delete_count=$((delete_count + 1))
+  printf '%s\n' "$delete_count" > "$PKGPOOL_TEST_DELETE_COUNT"
+  if [[ "${PKGPOOL_TEST_FAIL_DELETE_AT:-0}" == "$delete_count" ]]; then
+    printf 'simulated GitHub API failure deleting asset %s\n' "$asset_id" >&2
+    exit 1
+  fi
+  tmp_assets="$PKGPOOL_TEST_REMOTE_ASSETS.tmp"
+  awk -F '\t' -v id="$asset_id" '$1 != id' "$PKGPOOL_TEST_REMOTE_ASSETS" > "$tmp_assets"
+  mv "$tmp_assets" "$PKGPOOL_TEST_REMOTE_ASSETS"
+  printf '%s\n' "$asset_id" >> "$PKGPOOL_TEST_DELETED_ASSETS"
 else
   printf 'unexpected gh invocation: %s\n' "$*" >&2
   exit 2
@@ -45,6 +58,7 @@ export PKGPOOL_GITHUB_REPOSITORY=Nymarea/pkgpool
 export PKGPOOL_GITHUB_TOKEN=test-token
 export PKGPOOL_TEST_REMOTE_ASSETS="$tmp/remote-assets.tsv"
 export PKGPOOL_TEST_DELETED_ASSETS="$tmp/deleted-assets.log"
+export PKGPOOL_TEST_DELETE_COUNT="$tmp/delete-count"
 
 cat > "$PKGPOOL_TEST_REMOTE_ASSETS" <<'ASSETS'
 1	nymarea-stable.db
@@ -56,11 +70,24 @@ cat > "$PKGPOOL_TEST_REMOTE_ASSETS" <<'ASSETS'
 7	nymarea-stable.db.tar.gz.old
 ASSETS
 
+# A failure after one successful deletion leaves a partially reconciled
+# Release. A fresh invocation must re-list the assets and finish safely.
+export PKGPOOL_TEST_FAIL_DELETE_AT=2
+if output="$(bash "$ROOT_DIR/scripts/reconcile-release-assets.sh" 2>&1)"; then
+  printf 'error: simulated mid-reconciliation API failure was ignored\n' >&2
+  exit 1
+fi
+grep -Fq 'simulated GitHub API failure' <<<"$output"
+[[ "$(wc -l < "$PKGPOOL_TEST_DELETED_ASSETS")" -eq 1 ]]
+[[ "$(wc -l < "$PKGPOOL_TEST_REMOTE_ASSETS")" -eq 6 ]]
+
+export PKGPOOL_TEST_FAIL_DELETE_AT=0
 bash "$ROOT_DIR/scripts/reconcile-release-assets.sh"
 [[ "$(wc -l < "$PKGPOOL_TEST_DELETED_ASSETS")" -eq 3 ]]
-grep -Fq '/releases/assets/5' "$PKGPOOL_TEST_DELETED_ASSETS"
-grep -Fq '/releases/assets/6' "$PKGPOOL_TEST_DELETED_ASSETS"
-grep -Fq '/releases/assets/7' "$PKGPOOL_TEST_DELETED_ASSETS"
+grep -Fxq '5' "$PKGPOOL_TEST_DELETED_ASSETS"
+grep -Fxq '6' "$PKGPOOL_TEST_DELETED_ASSETS"
+grep -Fxq '7' "$PKGPOOL_TEST_DELETED_ASSETS"
+[[ "$(wc -l < "$PKGPOOL_TEST_REMOTE_ASSETS")" -eq 4 ]]
 
 # Unknown extras must be rejected before the first deletion.
 : > "$PKGPOOL_TEST_DELETED_ASSETS"

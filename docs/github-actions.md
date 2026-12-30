@@ -103,7 +103,7 @@ For a manual run, `package_bases=all` builds every current package base, applies
 
 The Build job has no signing key, GHCR write permission, or GitHub Release write permission. The Ahriman container receives neither the GHCR login token nor the GitHub Release token. After a successful Build run, the separate trusted publisher validates the artifact identity and contents, then the `pkgpool-state` staging job publishes the State candidate and optional Cache candidate. The `pkgpool-publish` job signs and publishes the repository.
 
-The trusted reusable `Publish Stable x86_64 repository` workflow, called only after the Build job succeeds on `main`, restores the State candidate, imports the explicitly passed repository Actions signing key, directly signs the canonical repository database and every package archive with GPG, cryptographically verifies all detached signatures, then runs only `repo-triggers ahriman.core.upload.UploadTrigger` with the publish profile. After upload, the trusted publisher removes stale package archives and recognized pacman database assets that are absent from the candidate. Unknown Release assets fail closed. It then verifies that the Release asset inventory exactly matches the local repository directory (no missing or stale extra assets) and compares GitHub's server-reported SHA-256 digest for every asset with the local candidate before State promotion. It intentionally does not run `repo-update`, because that command can initiate package builds. Only after Release verification does it publish a unique State snapshot and advance State `:main`. Cache promotion is best-effort and happens afterward.
+The trusted reusable `Publish Stable x86_64 repository` workflow, called only after the Build job succeeds on `main`, restores the State candidate and imports the explicitly passed repository Actions signing key into a temporary GnuPG home outside State. Nymarea's narrow signer signs the canonical package archives, Ahriman `repo-sign` signs the repository database, and the publisher cryptographically verifies all detached signatures before Ahriman `repo-sync` synchronizes the verified assets with GitHub Releases. It then removes stale package archives and recognized pacman database assets that are absent from the candidate. Unknown Release assets fail closed. It then verifies that the Release asset inventory exactly matches the local repository directory (no missing or stale extra assets) and compares GitHub's server-reported SHA-256 digest for every asset with the local candidate before State promotion. It intentionally does not run `repo-update`, because that command can initiate package builds. Only after Release verification does it publish a unique State snapshot and advance State `:main`. Cache promotion is best-effort and happens afterward.
 
 A reviewed deletion of `packages/<pkgbase>/PKGBUILD` is the explicit retirement signal. The unprivileged Build job invokes Ahriman's `package-remove` against its isolated candidate State; the trusted publisher then signs and publishes the updated database. Removing only a local source file does not retire a package. A full manual rebuild also applies pending retirements; a partial manual build leaves the source watermark unchanged.
 
@@ -112,14 +112,14 @@ A reviewed deletion of `packages/<pkgbase>/PKGBUILD` is the explicit retirement 
 State tags:
 
 - `:main`: current canonical published State;
-- `:candidate-<run-id>-<attempt>`: unsigned candidate awaiting publication;
-- `:snapshot-<run-id>-<attempt>`: unique post-publication State snapshot, or initial State.
+- `:candidate-<run-id>`: unsigned candidate awaiting publication. The image manifest records the producer attempt;
+- `:snapshot-<run-id>`: unique post-publication State snapshot, or initial State. A retry verifies and reuses an existing snapshot before advancing `:main`.
 
 Cache tags:
 
 - `:main`: last promoted compatible Cache;
-- `:candidate-<run-id>-<attempt>`: Cache created by the current build;
-- `:snapshot-<run-id>-<attempt>`: unique Cache snapshot promoted after successful State publication.
+- `:candidate-<run-id>`: Cache created by the current build. Its manifest records the producer attempt;
+- `:snapshot-<run-id>`: unique Cache snapshot promoted after successful State publication.
 
 Keep at least the current and previous known-good State snapshots. Candidate tags can be removed after the corresponding workflow has completed and the final State snapshot is verified. GHCR storage and bandwidth policies can change; review current GitHub Packages terms periodically.
 
@@ -128,6 +128,9 @@ Each independently copied State data layer has an 8 GiB safety ceiling, below GH
 ## Failure and recovery
 
 - **Build job fails:** canonical State `:main` is unchanged. Fix the package/build issue and rerun.
+- **Publication needs a retry:** choose **Re-run failed jobs**, not **Re-run all jobs**. GitHub preserves the outputs of successful jobs when only failed jobs are rerun, so the publisher reuses the original Build/Stage producer attempt. Artifact and candidate OCI tags are keyed by the stable workflow run ID; their metadata retains that producer attempt and the publisher validates it. A full rerun creates a new producer attempt and must not silently reuse an older published State snapshot; if a complete rebuild is intended, start a new workflow run.
+- **Release reconciliation fails during deletion:** each invocation fetches the complete current Release inventory before deleting. A retry therefore continues with only the stale assets that remain; unknown assets still stop reconciliation before any deletion.
+- **State snapshot exists but advancing `:main` failed:** rerun publication. The State publisher pulls the run-scoped snapshot, verifies its complete manifest provenance against the candidate run, source commit, Ahriman version, and image digest, then retries only the `:main` tag push. It refuses to promote a snapshot with mismatched metadata.
 - **Cache pull or validation fails:** the Cache is discarded and Ahriman prepares a fresh environment. State remains usable.
 - **Cache push or promotion fails:** repository publication may still succeed; the next run can use the previous Cache or rebuild it.
 - **Publish job fails before Release upload:** State `:main` is unchanged. Candidate tags remain available for diagnosis.

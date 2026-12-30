@@ -74,7 +74,9 @@ required_kib=$((2 * state_total_kib + 1024 * 1024))
 (( available_kib >= required_kib )) || die "insufficient runner disk headroom for Repository State image: need at least $((required_kib / 1024)) MiB free, have $((available_kib / 1024)) MiB"
 
 metadata_dir="$(mktemp -d "${RUNNER_TEMP:-/tmp}/pkgpool-state-meta.XXXXXX")"
+container_id=""
 cleanup() {
+  [[ -z "$container_id" ]] || docker rm -f "$container_id" >/dev/null 2>&1 || true
   rm -rf -- "$metadata_dir"
   if [[ -n "${tagged_image:-}" ]]; then
     docker image rm "$tagged_image" "$PKGPOOL_STATE_IMAGE:main" >/dev/null 2>&1 || true
@@ -107,6 +109,46 @@ jq -n \
   }' > "$metadata_dir/metadata/manifest.json"
 
 tagged_image="$PKGPOOL_STATE_IMAGE:$PKGPOOL_STATE_TAG"
+
+# A previous attempt may have pushed the immutable run-scoped snapshot but
+# failed while advancing :main. Reuse only that exact, provenance-matched image.
+# Treat registry/network errors as fatal; only a genuine missing manifest may
+# fall through to a fresh image build.
+if [[ "${PKGPOOL_UPDATE_MAIN:-false}" == "true" && "$PKGPOOL_STATE_STAGE" == "published" ]]; then
+  snapshot_pull_output=""
+  if snapshot_pull_output="$(docker pull "$tagged_image" 2>&1)"; then
+    printf '%s\n' "$snapshot_pull_output"
+    container_id="$(docker create "$tagged_image" /bin/true)"
+    recovered_manifest="$metadata_dir/recovered-manifest.json"
+    docker cp "$container_id:/metadata/manifest.json" "$recovered_manifest"
+    jq -e \
+      --arg version "$PKGPOOL_AHRIMAN_VERSION" \
+      --arg digest "$PKGPOOL_AHRIMAN_IMAGE_DIGEST" \
+      --arg commit "$PKGPOOL_SOURCE_COMMIT" \
+      --arg run_id "${PKGPOOL_WORKFLOW_RUN_ID:-${GITHUB_RUN_ID:-local}}" \
+      --arg attempt "${PKGPOOL_WORKFLOW_RUN_ATTEMPT:-${GITHUB_RUN_ATTEMPT:-1}}" \
+      --arg repository "$PKGPOOL_REPOSITORY" \
+      --arg architecture "$PKGPOOL_ARCHITECTURE" '
+        .schema_version == 2 and .kind == "state" and .stage == "published" and
+        .ahriman_version == $version and .ahriman_image_digest == $digest and
+        .repository_root == "/var/lib/ahriman" and .source_commit == $commit and
+        .workflow_run_id == $run_id and .workflow_run_attempt == $attempt and
+        .repositories == [{name: $repository, architecture: $architecture}]
+      ' "$recovered_manifest" >/dev/null || die "existing State snapshot has unexpected or mismatched provenance; refusing to advance :main"
+    docker rm "$container_id" >/dev/null
+    container_id=""
+    docker tag "$tagged_image" "$PKGPOOL_STATE_IMAGE:main"
+    docker push "$PKGPOOL_STATE_IMAGE:main"
+    printf 'Recovered State promotion from existing snapshot %s; :main now references the verified run snapshot.\n' "$tagged_image"
+    exit 0
+  fi
+  if ! grep -Eqi 'manifest unknown|manifest not found|not found: manifest|no such manifest' <<<"$snapshot_pull_output"; then
+    printf '%s\n' "$snapshot_pull_output" >&2
+    die "could not determine whether the run-scoped State snapshot exists; refusing to rebuild or advance :main"
+  fi
+  printf 'No prior State snapshot exists for this run; creating it before advancing :main.\n'
+fi
+
 # Stream selected authoritative paths into Docker. This avoids a second full
 # copy of the package archive on the runner's limited SSD.
 sudo tar -cf - \
