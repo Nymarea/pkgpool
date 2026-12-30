@@ -21,6 +21,7 @@ mkdir -p \
   "$state_dir/archive/repos" \
   "$state_dir/repository/nymarea-stable/x86_64" \
   "$state_dir/.config/ahriman/pacman.conf.d" \
+  "$state_dir/chroot" "$state_dir/cache" "$state_dir/pacman" \
   "$fake_bin"
 printf 'synthetic-state-db\\n' > "$state_dir/ahriman.db"
 chown -R 643:643 "$state_dir"
@@ -59,6 +60,10 @@ case "$command_name" in
       echo "State context is missing metadata/manifest.json" >&2
       exit 1
     }
+    if grep -Eq '(^|/)(chroot|cache|pacman)(/|$)' "$PKGPOOL_TEST_CONTEXT_LIST"; then
+      echo "Disposable Cache leaked into Repository State OCI context" >&2
+      exit 1
+    fi
     if grep -Fxq 'manifest.json' "$PKGPOOL_TEST_CONTEXT_LIST"; then
       echo "State manifest must not be placed at the context root" >&2
       exit 1
