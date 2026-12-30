@@ -46,7 +46,7 @@ On a trusted Arch Linux machine, generate a dedicated OpenPGP signing key. The h
 - Keep the private key offline and out of Git.
 - Restrict both GitHub Environments, `pkgpool-state` and `pkgpool-publish`, to `main`.
 - Put the unencrypted ASCII-armored private key in the `pkgpool-publish` Environment secret named `PKGPOOL_RELEASE_SIGNING_KEY`. Ahriman 2.24.0's non-interactive signing integration requires an unencrypted key.
-- Put the full uppercase 40-character primary-key fingerprint in the Actions variable `PKGPOOL_GPG_KEY`.
+- Set the full uppercase 40-character primary-key fingerprint in `config/pkgpool.toml` under `[signing].public_key_fingerprint`; no Actions variable is required.
 - Build your own `*-keyring` package with your public binary keyring, owner-trust file, and revoked-key file.
 - Update the package's install hook to call `pacman-key --populate <your-keyring-name>`.
 - Verify the package contents and fingerprint in CI.
@@ -62,7 +62,7 @@ See [key management](key-management.md) for the detailed signing and rotation mo
 In the fork's repository settings:
 
 1. Enable GitHub Actions.
-2. Create the `pkgpool-state` and `pkgpool-publish` Environments, restrict deployments to `main`, add `PKGPOOL_RELEASE_SIGNING_KEY` to `pkgpool-publish`, and add the `PKGPOOL_GPG_KEY` repository variable.
+2. Create the `pkgpool-state` and `pkgpool-publish` Environments, restrict deployments to `main`, and add `PKGPOOL_RELEASE_SIGNING_KEY` as an Environment secret in `pkgpool-publish`. Set the public fingerprint in `config/pkgpool.toml`; do not create a duplicate Actions variable.
 3. Ensure the workflow's `GITHUB_TOKEN` has the permissions declared in each job. Initialize the empty State once using the dedicated workflow before starting package builds.
 4. Allow Actions to publish packages to GHCR.
 5. After the first State and Cache package is created, open each package's settings and grant the fork repository Actions read/write access. Keep both images private.
