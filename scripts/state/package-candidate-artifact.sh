@@ -21,7 +21,7 @@ if [[ -d "$state_root/packages" ]]; then
   [[ -z "$queue_entry" ]] || die "Ahriman's transient package queue is not empty: $state_root/packages"
 fi
 
-python3 "$ROOT_DIR/scripts/state/validate-state-tree.py" --include-cache --permissions "$state_root"
+sudo python3 "$ROOT_DIR/scripts/state/validate-state-tree.py" --include-cache --permissions "$state_root"
 
 mkdir -p "$(dirname -- "$PKGPOOL_CANDIDATE_ARCHIVE")"
 temporary="${PKGPOOL_CANDIDATE_ARCHIVE}.tmp"
