@@ -6,7 +6,7 @@ ROOT_DIR="$(cd -- "$(dirname -- "$0")/../.." && pwd -P)"
 readonly ROOT_DIR
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 
-for command_name in bash realpath mktemp stat find grep awk; do
+for command_name in bash realpath mktemp stat find grep awk python3 chown; do
   command -v "$command_name" >/dev/null 2>&1 || die "$command_name is required"
 done
 (( EUID == 0 )) || die "this test must run as root"
@@ -19,10 +19,12 @@ state="$tmp/state"
 runner_temp="$tmp/runner-temp"
 fake_bin="$tmp/bin"
 mkdir -p "$state/archive/packages" "$state/archive/repos" \
-  "$state/repository/nymarea-stable/x86_64" "$runner_temp" "$fake_bin"
+  "$state/repository/nymarea-stable/x86_64" "$state/.config/ahriman/pacman.conf.d" \
+  "$runner_temp" "$fake_bin"
 printf 'synthetic Ahriman database\n' > "$state/ahriman.db"
 printf 'stale legacy database signature\n' > "$state/repository/nymarea-stable/x86_64/nymarea-stable.db.sig"
 printf 'stale archive database signature\n' > "$state/repository/nymarea-stable/x86_64/nymarea-stable.db.tar.gz.sig"
+chown -R 643:643 "$state"
 
 cat > "$fake_bin/sudo" <<'SUDO'
 #!/usr/bin/env bash
@@ -84,6 +86,7 @@ case "${1:-}" in
     if [[ " $* " == *" repo-sign "* ]]; then
       printf 'synthetic Ahriman database signature\n' \
         > "$PKGPOOL_STATE_DIR/repository/nymarea-stable/x86_64/nymarea-stable.db.tar.gz.sig"
+      chown 643:643 "$PKGPOOL_STATE_DIR/repository/nymarea-stable/x86_64/nymarea-stable.db.tar.gz.sig"
     fi
     ;;
   image)
@@ -159,6 +162,12 @@ database_archive_signature="$state/repository/nymarea-stable/x86_64/nymarea-stab
   die "pacman database signature symlink does not target Ahriman's archive signature"
 [[ "$(cat "$database_archive_signature")" == "synthetic Ahriman database signature" ]] ||
   die "publisher did not replace the stale Ahriman database signature"
+[[ "$(stat -c '%u:%g' "$database_signature")" == "643:643" ]] ||
+  die "canonical pacman database signature symlink is not owned by Ahriman"
+[[ "$(stat -c '%u:%g' "$database_archive_signature")" == "643:643" ]] ||
+  die "canonical database archive signature owner changed unexpectedly"
+python3 "$ROOT_DIR/scripts/state/validate-state-tree.py" --permissions "$state" ||
+  die "publisher output does not satisfy the complete State ownership validator"
 
 [[ ! -e "$state/.gnupg" && ! -L "$state/.gnupg" ]] ||
   die "publisher left a GnuPG home inside Repository State"
