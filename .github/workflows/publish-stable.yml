@@ -4,6 +4,9 @@ name: Publish Stable x86_64 repository
 # workflow runs in separate jobs/runners after PKGBUILD execution has finished.
 on:
   workflow_call:
+    secrets:
+      PKGPOOL_REPOSITORY_SIGNING_KEY:
+        required: true
 
 permissions:
   contents: read
@@ -29,11 +32,11 @@ jobs:
 
       - name: Validate signing secret and configured fingerprint
         env:
-          PKGPOOL_RELEASE_SIGNING_KEY: ${{ secrets.PKGPOOL_RELEASE_SIGNING_KEY }}
+          PKGPOOL_REPOSITORY_SIGNING_KEY: ${{ secrets.PKGPOOL_RELEASE_SIGNING_KEY }}
         shell: bash
         run: |
           set -Eeuo pipefail
-          : "${PKGPOOL_RELEASE_SIGNING_KEY:?PKGPOOL_RELEASE_SIGNING_KEY is missing from the pkgpool-publish Environment}"
+          : "${PKGPOOL_RELEASE_SIGNING_KEY:?PKGPOOL_RELEASE_SIGNING_KEY is was not passed by the trusted Build workflow}"
           [[ "$PKGPOOL_RELEASE_SIGNING_KEY" == *"-----BEGIN PGP PRIVATE KEY BLOCK-----"* ]] || {
             echo "::error::PKGPOOL_RELEASE_SIGNING_KEY must contain the complete ASCII-armored private key."
             exit 1
