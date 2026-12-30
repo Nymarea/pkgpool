@@ -64,19 +64,13 @@ ensure_repository_signature_link() {
   [[ "$actual_target" == "$expected_target" ]] || die "could not establish canonical repository signature link: $repository_signature"
 }
 
-# The database is a regular repository artifact, not an archive package link.
-database="$REPOSITORY_DIR/$PKGPOOL_REPOSITORY.db"
-[[ -f "$database" && -s "$database" ]] || die "repository database is missing: $database"
-printf 'Signing repository database %s\n' "$(basename -- "$database")"
-sign_detached "$database" "$database.sig"
+# Ahriman owns repository database signing; this script handles package archives only.
 
 mapfile -d '' -t packages < <(
   find "$REPOSITORY_DIR" -maxdepth 1 \
     \( -type f -o -type l \) \
     -name '*.pkg.tar.*' ! -name '*.sig' -print0 | sort -z
 )
-(("${#packages[@]}" > 0)) || die "no package archives found in $REPOSITORY_DIR"
-
 for package in "${packages[@]}"; do
   [[ -f "$package" && -s "$package" ]] || die "package archive is missing or not a regular file: $package"
   package_target="$(realpath -e -- "$package")" || die "package symlink is dangling: $package"

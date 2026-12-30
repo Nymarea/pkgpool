@@ -18,8 +18,11 @@ trap cleanup EXIT
 state="$tmp/state"
 runner_temp="$tmp/runner-temp"
 fake_bin="$tmp/bin"
-mkdir -p "$state/archive/packages" "$state/archive/repos" "$runner_temp" "$fake_bin"
+mkdir -p "$state/archive/packages" "$state/archive/repos" \
+  "$state/repository/nymarea-stable/x86_64" "$runner_temp" "$fake_bin"
 printf 'synthetic Ahriman database\n' > "$state/ahriman.db"
+printf 'stale legacy database signature\n' > "$state/repository/nymarea-stable/x86_64/nymarea-stable.db.sig"
+printf 'stale archive database signature\n' > "$state/repository/nymarea-stable/x86_64/nymarea-stable.db.tar.gz.sig"
 
 cat > "$fake_bin/sudo" <<'SUDO'
 #!/usr/bin/env bash
@@ -63,6 +66,10 @@ case "${1:-}" in
       done
       [[ -n "$fingerprint_argument" ]] || exit 96
       printf 'fpr:::::::::%s:\n' "$fingerprint_argument"
+    fi
+    if [[ " $* " == *" repo-sign "* ]]; then
+      printf 'synthetic Ahriman database signature\n' \
+        > "$PKGPOOL_STATE_DIR/repository/nymarea-stable/x86_64/nymarea-stable.db.tar.gz.sig"
     fi
     ;;
   image)
@@ -115,6 +122,30 @@ rm "$state/.gnupg"
 # The normal signing flow must use a fresh directory outside State and remove
 # it on exit, while all Docker consumers see only that external directory.
 bash "$ROOT_DIR/scripts/publish-repository.sh"
+
+line_for() {
+  awk -v needle="$1" 'index($0, needle) { print NR; exit }' "$PKGPOOL_TEST_DOCKER_LOG"
+}
+package_sign_line="$(line_for /tmp/sign-package-archives.sh)"
+repo_sign_line="$(line_for repo-sign)"
+verify_line="$(line_for /tmp/verify-repository-signatures.sh)"
+repo_sync_line="$(line_for repo-sync)"
+[[ -n "$package_sign_line" && -n "$repo_sign_line" && -n "$verify_line" && -n "$repo_sync_line" ]] ||
+  die "publisher did not invoke the complete Ahriman signing and synchronization flow"
+(( package_sign_line < repo_sign_line && repo_sign_line < verify_line && verify_line < repo_sync_line )) ||
+  die "publisher invoked signing, verification, or synchronization out of order"
+if grep -Fq 'repo-triggers' "$PKGPOOL_TEST_DOCKER_LOG"; then
+  die "publisher must use Ahriman repo-sync instead of direct repo-triggers"
+fi
+database_signature="$state/repository/nymarea-stable/x86_64/nymarea-stable.db.sig"
+database_archive_signature="$state/repository/nymarea-stable/x86_64/nymarea-stable.db.tar.gz.sig"
+[[ -L "$database_signature" && -s "$database_archive_signature" ]] ||
+  die "publisher did not create the canonical pacman database signature symlink"
+[[ "$(realpath -e -- "$database_signature")" == "$(realpath -e -- "$database_archive_signature")" ]] ||
+  die "pacman database signature symlink does not target Ahriman's archive signature"
+[[ "$(cat "$database_archive_signature")" == "synthetic Ahriman database signature" ]] ||
+  die "publisher did not replace the stale Ahriman database signature"
+
 [[ ! -e "$state/.gnupg" && ! -L "$state/.gnupg" ]] ||
   die "publisher left a GnuPG home inside Repository State"
 [[ ! -e "$state/archive/packages/private-key.asc" ]] ||

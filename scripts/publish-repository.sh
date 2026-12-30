@@ -83,10 +83,11 @@ docker run --rm --init \
   --mount "type=bind,src=$GNUPGHOME_DIR,dst=/var/lib/ahriman/.gnupg" \
   "$IMAGE" --log-handler console -a "$ARCHITECTURE" -r "$REPOSITORY" service-config-validate --exit-code
 
-# Do not call Ahriman repo-sign here: it runs configured build triggers,
-# including UploadTrigger. Sign every local artifact first, verify the whole
-# repository, and invoke UploadTrigger exactly once afterwards.
-printf 'Signing package archives with absolute repository paths...\n'
+# Package paths exposed by Ahriman's repository database are symlinks into
+# archive/packages. Keep Nymarea's narrow signer for package signatures so the
+# detached signatures live beside the canonical archive files, not beside the
+# repository symlinks.
+printf 'Signing canonical package archives...\n'
 docker run --rm --init --user 643:643 \
   --entrypoint bash \
   --env "PKGPOOL_REPOSITORY=$REPOSITORY" \
@@ -97,6 +98,63 @@ docker run --rm --init --user 643:643 \
   --mount "type=bind,src=$GNUPGHOME_DIR,dst=/var/lib/ahriman/.gnupg" \
   --mount "type=bind,src=$ROOT_DIR/scripts/sign-package-archives.sh,dst=/tmp/sign-package-archives.sh,readonly" \
   "$IMAGE" /tmp/sign-package-archives.sh
+
+# Ahriman 2.24.0 uses GPG without --yes for repository signatures. Remove only
+# the exact database signature so repo-sign can recreate it non-interactively.
+repository_dir="$PKGPOOL_STATE_DIR/repository/$REPOSITORY/$ARCHITECTURE"
+repository_dir_real="$(realpath -e -- "$repository_dir")"
+[[ "$repository_dir_real" == "$state_root/repository/$REPOSITORY/$ARCHITECTURE" ]] ||
+  die "repository directory resolves outside its expected State location: $repository_dir -> $repository_dir_real"
+
+# Ahriman 2.24.0 signs Repo.repo_path (<repo>.db.tar.gz). Remove both
+# the legacy flat signature and any previous archive signature before signing.
+database_signature="$repository_dir/$REPOSITORY.db.sig"
+database_archive_signature="$repository_dir/$REPOSITORY.db.tar.gz.sig"
+if [[ -L "$database_signature" ]]; then
+  expected_target="$(realpath -m -- "$database_archive_signature")"
+  actual_target="$(realpath -m -- "$database_signature")"
+  [[ "$actual_target" == "$expected_target" ]] ||
+    die "repository database signature symlink has an unexpected target: $database_signature -> $actual_target"
+fi
+for signature_path in "$database_signature" "$database_archive_signature"; do
+  [[ ! -L "$signature_path" || "$signature_path" == "$database_signature" ]] ||
+    die "repository archive database signature must not be a symlink: $signature_path"
+  [[ ! -e "$signature_path" || -f "$signature_path" ]] ||
+    die "repository database signature is not a regular file: $signature_path"
+  sudo rm -f -- "$signature_path"
+done
+
+printf 'Signing the repository database with Ahriman...\n'
+docker run --rm --init --user 643:643 \
+  --entrypoint ahriman \
+  --env "AHRIMAN_REPOSITORY=$REPOSITORY" \
+  --env "AHRIMAN_ARCHITECTURE=$ARCHITECTURE" \
+  --env "PKGPOOL_GITHUB_TOKEN=$PKGPOOL_GITHUB_TOKEN" \
+  --env "PKGPOOL_GPG_KEY=$PKGPOOL_GPG_KEY" \
+  --env GNUPGHOME=/var/lib/ahriman/.gnupg \
+  --mount "type=bind,src=$PKGPOOL_STATE_DIR,dst=/var/lib/ahriman" \
+  --mount "type=bind,src=$PKGPOOL_CONFIG_FILE,dst=/etc/ahriman.ini.d/10-pkgpool.ini,readonly" \
+  --mount "type=bind,src=$GNUPGHOME_DIR,dst=/var/lib/ahriman/.gnupg" \
+  "$IMAGE" --log-handler console -a "$ARCHITECTURE" -r "$REPOSITORY" repo-sign
+
+# ALPM's canonical database name is <repo>.db.sig, a symlink to the signature
+# of the compressed database. Ahriman signs the archive itself; create only
+# this compatibility link, atomically, without generating a second signature.
+[[ -s "$database_archive_signature" && ! -L "$database_archive_signature" ]] ||
+  die "Ahriman did not create the expected repository archive signature: $database_archive_signature"
+[[ ! -e "$database_signature" && ! -L "$database_signature" ]] ||
+  die "repository database signature path unexpectedly exists: $database_signature"
+temporary_signature_link="$(sudo mktemp "$repository_dir/.pkgpool-db-signature.XXXXXX")"
+sudo rm -f -- "$temporary_signature_link"
+if ! sudo ln -s -- "$REPOSITORY.db.tar.gz.sig" "$temporary_signature_link" ||
+   ! sudo mv -fT -- "$temporary_signature_link" "$database_signature"; then
+  sudo rm -f -- "$temporary_signature_link"
+  die "could not create the canonical pacman database signature symlink"
+fi
+[[ -L "$database_signature" ]] ||
+  die "canonical pacman database signature link was not created"
+[[ "$(realpath -e -- "$database_signature")" == "$(realpath -e -- "$database_archive_signature")" ]] ||
+  die "canonical pacman database signature link resolves to the wrong file"
 
 printf 'Verifying repository database and package signatures before upload...\n'
 docker run --rm --init --user 643:643 \
@@ -109,18 +167,17 @@ docker run --rm --init --user 643:643 \
   --mount "type=bind,src=$ROOT_DIR/scripts/verify-repository-signatures.sh,dst=/tmp/verify-repository-signatures.sh,readonly" \
   "$IMAGE" /tmp/verify-repository-signatures.sh
 
-printf 'Uploading the already-built repository assets to GitHub Releases...\n'
-docker run --rm --init \
+printf 'Synchronizing the verified repository with GitHub Releases...\n'
+docker run --rm --init --user 643:643 \
   --entrypoint ahriman \
   --env "AHRIMAN_REPOSITORY=$REPOSITORY" \
   --env "AHRIMAN_ARCHITECTURE=$ARCHITECTURE" \
   --env "PKGPOOL_GITHUB_TOKEN=$PKGPOOL_GITHUB_TOKEN" \
-  --env "PKGPOOL_GPG_KEY=$PKGPOOL_GPG_KEY" \
   --env GNUPGHOME=/var/lib/ahriman/.gnupg \
   --mount "type=bind,src=$PKGPOOL_STATE_DIR,dst=/var/lib/ahriman" \
   --mount "type=bind,src=$PKGPOOL_CONFIG_FILE,dst=/etc/ahriman.ini.d/10-pkgpool.ini,readonly" \
   --mount "type=bind,src=$GNUPGHOME_DIR,dst=/var/lib/ahriman/.gnupg" \
-  "$IMAGE" --log-handler console -a "$ARCHITECTURE" -r "$REPOSITORY" repo-triggers ahriman.core.upload.UploadTrigger
+  "$IMAGE" --log-handler console -a "$ARCHITECTURE" -r "$REPOSITORY" repo-sync
 
 [[ -s "$PKGPOOL_STATE_DIR/ahriman.db" ]] || die "Ahriman state disappeared after repository update"
 docker image rm "$IMAGE" >/dev/null 2>&1 || true

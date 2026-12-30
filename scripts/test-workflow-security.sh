@@ -174,11 +174,12 @@ require("docker system prune" not in initialize,
 # maintenance tests belong to validation, never to package or bootc builds.
 build_push = section(build, "push", "workflow_dispatch")
 require('"packages/**"' in build_push and
-        '"config/ahriman/**"' in build_push and
+        '"config/ahriman/pkgpool-build.ini.example"' in build_push and
+        '"config/ahriman/**"' not in build_push and
         '"oci/**"' in build_push and
         '"config/pkgpool.toml"' in build_push and
         '"scripts/state/pull.sh"' in build_push,
-        "Stable build trigger must retain package, Ahriman, shared identity, OCI, and State-restore integration paths")
+        "Stable build trigger must include build-profile changes but exclude publish-only Ahriman profile changes")
 require('"docs/**"' not in build_push and
         '"README.md"' not in build_push and
         '"scripts/**"' not in build_push and
@@ -188,6 +189,10 @@ require('"docs/**"' not in build_push and
         "documentation and broad script changes must not trigger the Stable build")
 require('"docs/**"' in validation,
         "documentation changes must still receive ordinary CI validation")
+require('Exercise Ahriman native repository signing without upload' in validation and
+        'repo-sign' in validation and
+        '$PKGPOOL_REPOSITORY.db.tar.gz.sig' in validation,
+        "validation must exercise Ahriman's native repository archive signing without publishing")
 
 bootc_pull_request = section(bootc_validation, "pull_request", "push")
 bootc_push = section(bootc_validation, "push", "workflow_dispatch")

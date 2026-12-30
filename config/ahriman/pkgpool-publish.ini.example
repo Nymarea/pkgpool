@@ -3,9 +3,15 @@
 # Never put literal credentials or private keys in this file.
 
 [build]
-# Reset inherited defaults; the publisher invokes UploadTrigger explicitly.
+# repo-sign invokes build-result triggers; keep this list empty so signing
+# cannot publish before Nymarea verifies every detached signature.
 triggers =
-triggers[] = ahriman.core.upload.UploadTrigger
+
+[sign]
+# Ahriman owns repository database signing. Package signatures are handled by
+# Nymarea because package paths in the repository are symlinks into the archive.
+target = repository
+key = $PKGPOOL_GPG_KEY
 
 [upload]
 target = github
