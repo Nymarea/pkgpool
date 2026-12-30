@@ -15,24 +15,21 @@ See [signing keys and pacman keyring](key-management.md) for key generation, Git
 
 ## Required GitHub Environments
 
-Create both GitHub Environments under **Settings → Environments** and restrict deployments to the `main` branch only.
+Create the `pkgpool-state` GitHub Environment under **Settings → Environments** and restrict deployments to the `main` branch only. It gates candidate State staging and manual State initialization.
 
-| Environment | Used by | Required configuration |
-| --- | --- | --- |
-| `pkgpool-state` | Candidate State staging and manual State initialization | Deployment branch restriction: `main` |
-| `pkgpool-publish` | Signed Release publication | Deployment branch restriction: `main`; environment secret below |
-
-Add this Environment secret to **`pkgpool-publish`**:
+Store the signing key as a **Repository secret** under **Settings → Secrets and variables → Actions → Repository secrets**:
 
 | Type | Name | Value |
 | --- | --- | --- |
-| Environment secret | `PKGPOOL_RELEASE_SIGNING_KEY` | Complete ASCII-armored private key, including BEGIN/END lines |
+| Repository secret | `PKGPOOL_RELEASE_SIGNING_KEY` | Complete ASCII-armored private key, including BEGIN/END lines |
+
+Do not create a `pkgpool-publish` Environment secret with the same name. The trusted reusable workflow receives this repository secret through an explicit `workflow_call` secret mapping from the main-only caller; it does not rely on Environment secret lookup. This avoids ambiguity between caller and called-workflow secret scopes. The caller passes the key only to the reusable publisher, never to the PKGBUILD build job.
 
 The public fingerprint is read from `config/pkgpool.toml` (`[signing].public_key_fingerprint`), which is the single source of truth. Keep it synchronized with the public keyring package and `fingerprint.txt`; no GitHub Actions variable is required.
 
-After confirming the Environment secret is present, remove the legacy repository secret `PKGPOOL_GPG_PRIVATE_KEY`. Never duplicate private key material in a repository-level secret. Do not paste it into issues, PRs, chat, logs, or repository files.
+After confirming the repository secret is present and the new signing preflight succeeds, delete the obsolete Environment secret from `pkgpool-publish` (if present) and the legacy repository secret `PKGPOOL_GPG_PRIVATE_KEY` (if present). Do not paste private key material into issues, PRs, chat, logs, or repository files.
 
-The private key is consumed only by the protected Publish job. Ahriman 2.24.0 requires an unencrypted exported key for non-interactive signing; use a dedicated repository key and keep an encrypted offline backup.
+The private key is passed only to the protected reusable Publish workflow. Ahriman 2.24.0 requires an unencrypted exported key for non-interactive signing; use a dedicated repository key and keep an encrypted offline backup.
 
 The workflows use the automatically provided `GITHUB_TOKEN`; no personal access token is required. Job permissions are scoped:
 
@@ -42,7 +39,7 @@ The workflows use the automatically provided `GITHUB_TOKEN`; no personal access 
 - publish: `contents: write`, `packages: write`;
 - initialization: `contents: read`, `packages: write`.
 
-The Build job never receives signing material or GHCR write access. After it succeeds, the Build workflow calls the trusted reusable Publish workflow in the same workflow run. The reusable workflow first runs `signing-preflight` in `pkgpool-publish`, validating that the environment-scoped private-key secret is present, imports successfully, matches the configured public fingerprint, and can create and verify a non-interactive test signature. This happens before candidate State staging, so a missing secret fails early without publishing a candidate. The preflight never prints or exports the key. Publish runs on separate ephemeral jobs/runners, checks out the exact caller commit, validates the candidate artifact, and never executes PKGBUILD build functions.
+The Build job never receives signing material or GHCR write access. After it succeeds, the Build workflow calls the trusted reusable Publish workflow in the same workflow run. The reusable workflow first runs `signing-preflight` in the trusted reusable publisher, validating that the explicitly passed repository secret is present, imports successfully, matches the configured public fingerprint, and can create and verify a non-interactive test signature. This happens before candidate State staging, so a missing secret fails early without publishing a candidate. The preflight never prints or exports the key. Publish runs on separate ephemeral jobs/runners, checks out the exact caller commit, validates the candidate artifact, and never executes PKGBUILD build functions.
 
 The top-level Build workflow holds the `pkgpool-ahriman-state` concurrency group from State restore through its reusable Publish job. Initialization uses the same group. Both use `queue: max` and `cancel-in-progress: false`, retaining up to 100 pending workflow runs rather than replacing an earlier pending run. Because Build and Publish are one workflow run, the lock cannot be released between candidate creation and publication. GitHub orders runs by when they enter the queue, not necessarily by event dispatch time. If the queue reaches its limit, additional runs are rejected and must be investigated and deliberately rerun. Do not start overlapping manual initialization or package builds.
 
@@ -131,7 +128,7 @@ Each independently copied State data layer has an 8 GiB safety ceiling, below GH
 - **Publish job fails before Release upload:** State `:main` is unchanged. Candidate tags remain available for diagnosis.
 - **Release upload succeeds but State snapshot fails:** the public Release may be newer than canonical State. Reconcile the Ahriman database, package archive, and Release assets before retrying or advancing `:main`.
 - **State pull fails:** check package visibility, repository Actions access, and `packages: read` permission.
-- **Signing preflight fails:** verify `PKGPOOL_RELEASE_SIGNING_KEY` exists as a secret in the exact `pkgpool-publish` Environment (not only as a repository secret), contains the complete ASCII-armored private key, and that `config/pkgpool.toml` contains the matching full fingerprint.
+- **Signing preflight fails:** verify `PKGPOOL_RELEASE_SIGNING_KEY` exists as a secret in Repository secret under Settings → Secrets and variables → Actions, contains the complete ASCII-armored private key, and that `config/pkgpool.toml` contains the matching full fingerprint.
 - **GPG import or signature fails:** verify the private key corresponds to `config/pkgpool.toml` `[signing].public_key_fingerprint` and is usable for non-interactive signing.
 - **Release verification fails:** compare the complete Release asset list with the local Ahriman repository directory. Resolve missing assets, unknown extras, duplicate names, or digest mismatches before promotion. Recognized stale pacman assets are reconciled automatically; unknown assets are never deleted automatically.
 - **State exceeds a size guard:** do not remove Ahriman directories arbitrarily. Inspect State composition and plan a deliberate storage redesign.
