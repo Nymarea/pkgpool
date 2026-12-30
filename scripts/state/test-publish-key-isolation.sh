@@ -55,7 +55,14 @@ case "${1:-}" in
       esac
     done
     if [[ " $* " == *" --list-secret-keys "* ]]; then
-      printf 'fpr:::::::::%s:\n' "$PKGPOOL_GPG_KEY"
+      fingerprint_argument=""
+      for argument in "$@"; do
+        if [[ "$argument" =~ ^[A-F0-9]{40}$ ]]; then
+          fingerprint_argument="$argument"
+        fi
+      done
+      [[ -n "$fingerprint_argument" ]] || exit 96
+      printf 'fpr:::::::::%s:\n' "$fingerprint_argument"
     fi
     ;;
   image)
@@ -71,8 +78,6 @@ chmod 755 "$fake_bin/sudo" "$fake_bin/docker"
 export PATH="$fake_bin:$PATH"
 export PKGPOOL_STATE_DIR="$state"
 export PKGPOOL_CONFIG_FILE="$ROOT_DIR/config/ahriman/pkgpool-publish.ini.example"
-PKGPOOL_GPG_KEY="$(python "$ROOT_DIR/scripts/pkgpool-config.py" signing.public_key_fingerprint)"
-export PKGPOOL_GPG_KEY
 export PKGPOOL_RELEASE_SIGNING_KEY=synthetic-private-key-material
 export PKGPOOL_GITHUB_TOKEN=validation-token
 export PKGPOOL_AHRIMAN_IMAGE=ghcr.io/arcan1s/ahriman@sha256:2a0f935c3e4638097e63d19a156b2b19456f4fe1f21f6303648272f3fc38b7ba
