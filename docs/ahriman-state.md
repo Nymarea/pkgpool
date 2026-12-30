@@ -30,7 +30,7 @@ Ahriman runs as UID/GID `643:643`. The State root, SQLite database, archive, rep
 
 Repository symlinks are constrained to the repository architecture directory:
 
-- Package and package-signature links must resolve to the same-named file directly under `archive/packages`.
+- Package and package-signature links must resolve to the same-named file in Ahriman’s canonical `archive/packages/{first-letter}/{package-base}/` tree.
 - The `.db`, `.files`, and `.db.sig` compatibility aliases may point only to their corresponding canonical `.tar.gz` files in the same repository directory.
 - No other repository symlink, nested repository directory, special file, or unexpected repository asset is accepted.
 - Symlinks are not permitted in `archive` or generated configuration. Cache symlinks must remain inside their own Cache root; absolute symlinks are permitted only inside the devtools chroot, where they are interpreted after chroot.
