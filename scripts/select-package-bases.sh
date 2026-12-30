@@ -12,6 +12,7 @@ die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 
 last_commit="$(jq -r '.source_commit // empty' "$PKGPOOL_STATE_MANIFEST")"
 [[ "$last_commit" =~ ^[0-9a-f]{40}$ ]] || die "Repository State has an invalid source commit"
+state_stage="$(jq -r '.stage // empty' "$PKGPOOL_STATE_MANIFEST")"
 git cat-file -e "${last_commit}^{commit}" 2>/dev/null ||
   die "State source commit is not available in this checkout; refusing to guess package retirements"
 
@@ -37,7 +38,14 @@ collect_retirements() {
   fi
 }
 
-if [[ "$EVENT_NAME" == workflow_dispatch ]]; then
+# The initialized State has no package inventory yet. The first Build
+# must therefore enqueue the complete current source inventory even when the
+# initial watermark equals this checkout's HEAD (or a manual subset was asked).
+if [[ "$state_stage" == initialized ]]; then
+  package_bases=all
+  source_commit="$GITHUB_SHA"
+  printf 'Initial State detected: selecting every current package base for bootstrap.\\n'
+elif [[ "$EVENT_NAME" == workflow_dispatch ]]; then
   requested="${REQUESTED_BASES:-}"
   [[ -n "$requested" ]] || die "No package bases were specified."
   [[ "$requested" != *$'\n'* && "$requested" != *$'\r'* ]] ||
