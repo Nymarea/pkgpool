@@ -60,11 +60,11 @@ The Build workflow emits a short-lived transfer envelope containing the authorit
 Before extraction and publication:
 
 1. Candidate metadata must match the triggering workflow run, attempt, and head SHA.
-2. Package-base selections must use valid tokens, contain no duplicates, and have no overlap between updates and retirements. `all` is allowed as the sole update token alongside explicit retirements.
+2. Package-base selections must use valid tokens, contain no duplicates, and have no overlap between updates and retirements. The Build job records both the requested selection and its expanded package-base list; `all` is allowed as the sole requested update token alongside explicit retirements.
 3. The tar archive must contain only the approved State/Cache roots, with required directories and a non-empty regular SQLite database.
 4. Absolute/traversing paths, duplicate members, hard links, special files, symlink-parent traversal, non-canonical repository links, and links escaping their own Cache root are rejected.
 5. SQLite journal/WAL/SHM sidecars, the GnuPG home, non-empty transient package queues, and unexpected top-level or repository assets are rejected.
-6. State ownership and write/search permissions must satisfy UID/GID `643:643` before a candidate State image can be published.
+6. The expanded update list must match actual package archives and repository links; retired package bases must no longer have repository links. State ownership and write/search permissions must satisfy UID/GID `643:643` before a candidate State image can be published.
 7. No GitHub token or private-key material may be present.
 8. Each OCI data layer and transfer artifact must remain below the 8 GiB safety guard.
 
