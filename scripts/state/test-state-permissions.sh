@@ -6,7 +6,7 @@ ROOT_DIR="$(cd -- "$(dirname -- "$0")/../.." && pwd -P)"
 readonly ROOT_DIR
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 
-for command_name in chown chmod stat cp; do
+for command_name in chown chmod stat cp setpriv; do
   command -v "$command_name" >/dev/null 2>&1 || die "$command_name is required"
 done
 
@@ -106,6 +106,10 @@ for required_dir in \
   permissions="$(stat -c '%A' "$required_dir")"
   [[ "${permissions:1:3}" == "rwx" ]] || die "restored mutable directory lacks owner rwx permissions: $required_dir ($permissions)"
 done
+# Exercise the exact operation that previously failed during package signing:
+# Ahriman UID 643 must be able to create/rotate an entry in a nested archive dir.
+setpriv --reuid=643 --regid=643 --clear-groups \
+  touch "$restored_state/archive/packages/b/bootc/.permission-regression"
 root_permissions="$(stat -c '%A' "$restored_state")"
 database_permissions="$(stat -c '%A' "$restored_state/ahriman.db")"
 [[ "${root_permissions:1:3}" == "rwx" ]] || die "restored State root lacks owner rwx permissions: $root_permissions"
