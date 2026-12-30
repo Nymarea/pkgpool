@@ -76,7 +76,6 @@ case "$http_status" in
 esac
 
 export PKGPOOL_STATE_ALREADY_PULLED=true
-export PKGPOOL_SOURCE_COMMIT=0000000000000000000000000000000000000000
 export PKGPOOL_STATE_STAGE=initialized
 export PKGPOOL_UPDATE_MAIN=true
 bash "$ROOT_DIR/scripts/setup-ahriman.sh"
