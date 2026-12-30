@@ -133,7 +133,7 @@ require("scripts/state/extract-candidate-artifact.sh" in stager and
         "package-add" not in stager,
         "trusted staging must safely extract artifacts without executing package builds")
 require("name: pkgpool-publish" in preflight and
-        "PKGPOOL_RELEASE_SIGNING_KEY" in preflight and
+        "PKGPOOL_REPOSITORY_SIGNING_KEY" in preflight and
         "BEGIN PGP PRIVATE KEY BLOCK" in preflight and
         "signing.public_key_fingerprint" in preflight and
         "gpg --homedir" in preflight and
@@ -143,9 +143,9 @@ require("name: pkgpool-publish" in preflight and
         "signing preflight must validate the protected environment secret and central fingerprint before staging")
 require("needs: signing-preflight" in stager and
         "name: pkgpool-publish" in publisher and
-        "PKGPOOL_RELEASE_SIGNING_KEY" in publisher and
+        "PKGPOOL_REPOSITORY_SIGNING_KEY" in publisher and
         "${{ secrets.PKGPOOL_GPG_PRIVATE_KEY }}" not in publisher,
-        "candidate staging must wait for preflight and Release publishing must use the protected environment signing secret")
+        "candidate staging must wait for preflight and Release publishing must use the explicitly passed Actions signing secret")
 require("vars.PKGPOOL_GPG_KEY" not in publisher_workflow and
         "pkgpool_config_value signing.public_key_fingerprint" in publish_script,
         "the signing fingerprint must come from central config, not a duplicated Actions variable")
