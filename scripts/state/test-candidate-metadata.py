@@ -49,6 +49,7 @@ invalid_cases = {
     "invalid source SHA": {**base, "source_commit": "0" * 39},
     "wrong workflow run": {**base, "run_id": "99999"},
     "empty selection": {**base, "package_bases": "", "removed_package_bases": ""},
+    "unexpected metadata field": {**base, "extra": "not-allowed"},
 }
 for name, data in invalid_cases.items():
     result = run(data)
