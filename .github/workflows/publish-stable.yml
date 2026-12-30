@@ -35,7 +35,7 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
-          : "${PKGPOOL_RELEASE_SIGNING_KEY:?PKGPOOL_RELEASE_SIGNING_KEY is missing from the pkgpool-publish Environment}"
+          : "${PKGPOOL_RELEASE_SIGNING_KEY:?PKGPOOL_RELEASE_SIGNING_KEY was not passed to the reusable publisher}"
           [[ "$PKGPOOL_RELEASE_SIGNING_KEY" == *"-----BEGIN PGP PRIVATE KEY BLOCK-----"* ]] || {
             echo "::error::PKGPOOL_RELEASE_SIGNING_KEY must contain the complete ASCII-armored private key."
             exit 1
