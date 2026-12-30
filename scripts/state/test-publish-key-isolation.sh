@@ -53,10 +53,16 @@ case "${1:-}" in
           [[ "$(stat -c '%a' "$source_real")" == 700 ]] || exit 93
           [[ -s "$source_real/private-key.asc" ]] || exit 94
           [[ "$(stat -c '%a' "$source_real/private-key.asc")" == 600 ]] || exit 95
+          [[ -x "$source_real/bin/gpg" ]] || exit 98
+          grep -Fq -- "--homedir /run/ahriman-gnupg" "$source_real/bin/gpg" || exit 99
           printf '%s\n' "$source_real" >> "$PKGPOOL_TEST_GNUPG_PATHS"
           ;;
       esac
     done
+    [[ " $* " == *"PATH=/run/ahriman-gnupg/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin"* ]] || {
+      printf 'Docker command did not expose the isolated GPG wrapper through PATH\n' >&2
+      exit 100
+    }
     [[ " $* " == *"GNUPGHOME=/run/ahriman-gnupg"* ]] || {
       printf 'Docker command did not set the external GNUPGHOME path\n' >&2
       exit 96
