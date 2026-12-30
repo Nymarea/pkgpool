@@ -10,7 +10,47 @@ permissions:
   actions: read
 
 jobs:
+  signing-preflight:
+    name: Validate protected signing configuration
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    environment:
+      name: pkgpool-publish
+    permissions:
+      contents: read
+
+    steps:
+      - name: Check out trusted source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Validate signing secret and configured fingerprint
+        env:
+          PKGPOOL_RELEASE_SIGNING_KEY: ${{ secrets.PKGPOOL_RELEASE_SIGNING_KEY }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          : "${PKGPOOL_RELEASE_SIGNING_KEY:?PKGPOOL_RELEASE_SIGNING_KEY is missing from the pkgpool-publish Environment}"
+          [[ "$PKGPOOL_RELEASE_SIGNING_KEY" == *"-----BEGIN PGP PRIVATE KEY BLOCK-----"* ]] || {
+            echo "::error::PKGPOOL_RELEASE_SIGNING_KEY must contain the complete ASCII-armored private key."
+            exit 1
+          }
+          [[ "$PKGPOOL_RELEASE_SIGNING_KEY" == *"-----END PGP PRIVATE KEY BLOCK-----"* ]] || {
+            echo "::error::PKGPOOL_RELEASE_SIGNING_KEY is missing its ASCII armor end marker."
+            exit 1
+          }
+          fingerprint="$(python scripts/pkgpool-config.py signing.public_key_fingerprint)"
+          [[ "$fingerprint" =~ ^[A-F0-9]{40}$ ]] || {
+            echo "::error::config/pkgpool.toml signing.public_key_fingerprint must be a full uppercase 40-character fingerprint."
+            exit 1
+          }
+          printf 'Signing configuration preflight passed; private key value was not displayed.\n'
+
   stage-candidate:
+    needs: signing-preflight
     name: Validate and stage the untrusted build artifact
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
@@ -185,7 +225,6 @@ jobs:
           PKGPOOL_STATE_DIR: ${{ runner.temp }}/ahriman-state
           PKGPOOL_CONFIG_FILE: ${{ github.workspace }}/config/ahriman/pkgpool-publish.ini.example
           PKGPOOL_AHRIMAN_IMAGE: ghcr.io/arcan1s/ahriman@sha256:2a0f935c3e4638097e63d19a156b2b19456f4fe1f21f6303648272f3fc38b7ba
-          PKGPOOL_GPG_KEY: ${{ vars.PKGPOOL_GPG_KEY }}
           PKGPOOL_RELEASE_SIGNING_KEY: ${{ secrets.PKGPOOL_RELEASE_SIGNING_KEY }}
           PKGPOOL_GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: bash scripts/publish-repository.sh
