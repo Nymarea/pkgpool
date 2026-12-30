@@ -161,7 +161,7 @@ jobs:
           PKGPOOL_STATE_DIR: ${{ runner.temp }}/ahriman-state
           PKGPOOL_SOURCE_COMMIT: ${{ steps.metadata.outputs.source_commit }}
           PKGPOOL_WORKFLOW_RUN_ID: ${{ github.run_id }}
-          PKGPOOL_WORKFLOW_RUN_ATTEMPT: ${{ steps.metadata.outputs.workflow_run_attempt }}
+          PKGPOOL_WORKFLOW_RUN_ATTEMPT: ${{ needs.stage-candidate.outputs.producer_run_attempt }}
           PKGPOOL_AHRIMAN_VERSION: "2.24.0"
           PKGPOOL_AHRIMAN_IMAGE_DIGEST: "sha256:2a0f935c3e4638097e63d19a156b2b19456f4fe1f21f6303648272f3fc38b7ba"
           PKGPOOL_UPDATE_MAIN: "false"
@@ -178,7 +178,7 @@ jobs:
           PKGPOOL_STATE_DIR: ${{ runner.temp }}/ahriman-state
           PKGPOOL_SOURCE_COMMIT: ${{ steps.metadata.outputs.source_commit }}
           PKGPOOL_WORKFLOW_RUN_ID: ${{ github.run_id }}
-          PKGPOOL_WORKFLOW_RUN_ATTEMPT: ${{ steps.metadata.outputs.workflow_run_attempt }}
+          PKGPOOL_WORKFLOW_RUN_ATTEMPT: ${{ needs.stage-candidate.outputs.producer_run_attempt }}
           PKGPOOL_AHRIMAN_VERSION: "2.24.0"
           PKGPOOL_AHRIMAN_IMAGE_DIGEST: "sha256:2a0f935c3e4638097e63d19a156b2b19456f4fe1f21f6303648272f3fc38b7ba"
         run: bash scripts/state/publish-cache.sh
@@ -270,7 +270,7 @@ jobs:
           PKGPOOL_STATE_DIR: ${{ runner.temp }}/ahriman-state
           PKGPOOL_SOURCE_COMMIT: ${{ needs.stage-candidate.outputs.source_commit }}
           PKGPOOL_WORKFLOW_RUN_ID: ${{ github.run_id }}
-          PKGPOOL_WORKFLOW_RUN_ATTEMPT: ${{ steps.metadata.outputs.workflow_run_attempt }}
+          PKGPOOL_WORKFLOW_RUN_ATTEMPT: ${{ needs.stage-candidate.outputs.producer_run_attempt }}
           PKGPOOL_AHRIMAN_VERSION: "2.24.0"
           PKGPOOL_AHRIMAN_IMAGE_DIGEST: "sha256:2a0f935c3e4638097e63d19a156b2b19456f4fe1f21f6303648272f3fc38b7ba"
           PKGPOOL_UPDATE_MAIN: "true"
@@ -288,5 +288,5 @@ jobs:
           PKGPOOL_AHRIMAN_IMAGE_DIGEST: "sha256:2a0f935c3e4638097e63d19a156b2b19456f4fe1f21f6303648272f3fc38b7ba"
           PKGPOOL_SOURCE_COMMIT: ${{ needs.stage-candidate.outputs.source_commit }}
           PKGPOOL_WORKFLOW_RUN_ID: ${{ github.run_id }}
-          PKGPOOL_WORKFLOW_RUN_ATTEMPT: ${{ steps.metadata.outputs.workflow_run_attempt }}
+          PKGPOOL_WORKFLOW_RUN_ATTEMPT: ${{ needs.stage-candidate.outputs.producer_run_attempt }}
         run: bash scripts/state/promote-cache.sh
