@@ -28,11 +28,7 @@ Add this Environment secret to **`pkgpool-publish`**:
 | --- | --- | --- |
 | Environment secret | `PKGPOOL_RELEASE_SIGNING_KEY` | Complete ASCII-armored private key, including BEGIN/END lines |
 
-Keep the public fingerprint as a repository variable:
-
-| Type | Name | Value |
-| --- | --- | --- |
-| Repository variable | `PKGPOOL_GPG_KEY` | Full 40-character primary-key fingerprint |
+The public fingerprint is read from `config/pkgpool.toml` (`[signing].public_key_fingerprint`), which is the single source of truth. Keep it synchronized with the public keyring package and `fingerprint.txt`; no GitHub Actions variable is required.
 
 After confirming the Environment secret is present, remove the legacy repository secret `PKGPOOL_GPG_PRIVATE_KEY`. Never duplicate private key material in a repository-level secret. Do not paste it into issues, PRs, chat, logs, or repository files.
 
@@ -46,7 +42,7 @@ The workflows use the automatically provided `GITHUB_TOKEN`; no personal access 
 - publish: `contents: write`, `packages: write`;
 - initialization: `contents: read`, `packages: write`.
 
-The Build job never receives signing material or GHCR write access. After it succeeds, the Build workflow calls the trusted reusable Publish workflow in the same workflow run. Publish runs on separate ephemeral jobs/runners, checks out the exact caller commit, validates the candidate artifact, and never executes PKGBUILD build functions.
+The Build job never receives signing material or GHCR write access. After it succeeds, the Build workflow calls the trusted reusable Publish workflow in the same workflow run. The reusable workflow first runs `signing-preflight` in `pkgpool-publish`, validating that the environment-scoped private-key secret is present and correctly armored and that the configured public fingerprint is valid. This happens before candidate State staging, so a missing secret fails early without publishing a candidate. The preflight never prints or exports the key. Publish runs on separate ephemeral jobs/runners, checks out the exact caller commit, validates the candidate artifact, and never executes PKGBUILD build functions.
 
 The top-level Build workflow holds the `pkgpool-ahriman-state` concurrency group from State restore through its reusable Publish job. Initialization uses the same group. Both use `queue: max` and `cancel-in-progress: false`, retaining up to 100 pending workflow runs rather than replacing an earlier pending run. Because Build and Publish are one workflow run, the lock cannot be released between candidate creation and publication. GitHub orders runs by when they enter the queue, not necessarily by event dispatch time. If the queue reaches its limit, additional runs are rejected and must be investigated and deliberately rerun. Do not start overlapping manual initialization or package builds.
 
@@ -135,7 +131,8 @@ Each independently copied State data layer has an 8 GiB safety ceiling, below GH
 - **Publish job fails before Release upload:** State `:main` is unchanged. Candidate tags remain available for diagnosis.
 - **Release upload succeeds but State snapshot fails:** the public Release may be newer than canonical State. Reconcile the Ahriman database, package archive, and Release assets before retrying or advancing `:main`.
 - **State pull fails:** check package visibility, repository Actions access, and `packages: read` permission.
-- **GPG import or signature fails:** verify the secret contains complete private-key armor and `PKGPOOL_GPG_KEY` is the matching full fingerprint.
+- **Signing preflight fails:** verify `PKGPOOL_RELEASE_SIGNING_KEY` exists as a secret in the exact `pkgpool-publish` Environment (not only as a repository secret), contains the complete ASCII-armored private key, and that `config/pkgpool.toml` contains the matching full fingerprint.
+- **GPG import or signature fails:** verify the private key corresponds to `config/pkgpool.toml` `[signing].public_key_fingerprint` and is usable for non-interactive signing.
 - **Release verification fails:** compare the complete Release asset list with the local Ahriman repository directory. Resolve missing assets, unknown extras, duplicate names, or digest mismatches before promotion. Recognized stale pacman assets are reconciled automatically; unknown assets are never deleted automatically.
 - **State exceeds a size guard:** do not remove Ahriman directories arbitrarily. Inspect State composition and plan a deliberate storage redesign.
 
