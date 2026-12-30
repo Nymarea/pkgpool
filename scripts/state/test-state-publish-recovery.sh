@@ -46,7 +46,7 @@ case "$command_name" in
     printf 'recovery-container\n'
     ;;
   cp)
-    cp "$PKGPOOL_TEST_RECOVERED_MANIFEST" "$3"
+    cp "$PKGPOOL_TEST_RECOVERED_MANIFEST" "$2"
     ;;
   rm|tag|push|image)
     exit 0

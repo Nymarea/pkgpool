@@ -20,7 +20,7 @@ def run(data):
         path.write_text(json.dumps(data), encoding="utf-8")
         return subprocess.run(
             [sys.executable, str(VALIDATOR), str(path),
-             "--run-id", RUN_ID, "--run-attempt", ATTEMPT, "--head-sha", HEAD],
+             "--run-id", RUN_ID, "--head-sha", HEAD],
             capture_output=True, text=True, check=False,
         )
 
@@ -39,7 +39,10 @@ base = {
 valid = run(base)
 if valid.returncode != 0:
     raise SystemExit("valid full-rebuild-plus-retirement metadata was rejected: " + valid.stderr)
-if "package_bases=all" not in valid.stdout or "resolved_package_bases=bootc nymarea-keyring" not in valid.stdout or "removed_package_bases=retired-package" not in valid.stdout:
+if ("package_bases=all" not in valid.stdout or
+        "resolved_package_bases=bootc nymarea-keyring" not in valid.stdout or
+        "removed_package_bases=retired-package" not in valid.stdout or
+        f"workflow_run_attempt={ATTEMPT}" not in valid.stdout):
     raise SystemExit("validated metadata outputs are incomplete")
 
 invalid_cases = {
@@ -52,6 +55,9 @@ invalid_cases = {
     "invalid package token": {**base, "package_bases": "bootc\n::warning::injected"},
     "invalid source SHA": {**base, "source_commit": "0" * 39},
     "wrong workflow run": {**base, "run_id": "99999"},
+    "invalid producer attempt": {**base, "run_attempt": "attempt-two"},
+    "non-string producer attempt": {**base, "run_attempt": 2},
+    "zero producer attempt": {**base, "run_attempt": "0"},
     "empty selection": {**base, "package_bases": "", "removed_package_bases": ""},
     "unexpected metadata field": {**base, "extra": "not-allowed"},
 }
