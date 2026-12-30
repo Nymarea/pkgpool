@@ -14,7 +14,8 @@ python3 - "$ROOT_DIR/.github/workflows/build-stable.yml" \
   "$ROOT_DIR/scripts/state/publish.sh" \
   "$ROOT_DIR/scripts/verify-release.sh" \
   "$ROOT_DIR/scripts/setup-ahriman.sh" \
-  "$ROOT_DIR/scripts/restore-or-initialize-state.sh" <<'PY'
+  "$ROOT_DIR/scripts/restore-or-initialize-state.sh" \
+  "$ROOT_DIR/scripts/setup-dev.sh" <<'PY'
 from pathlib import Path
 import re
 import sys
@@ -31,6 +32,7 @@ import sys
     release_verify_path,
     setup_ahriman_path,
     restore_or_initialize_path,
+    setup_dev_path,
 ) = map(Path, sys.argv[1:])
 build = build_path.read_text(encoding="utf-8")
 publisher_workflow = publisher_path.read_text(encoding="utf-8")
@@ -43,6 +45,7 @@ state_publish = state_publish_path.read_text(encoding="utf-8")
 release_verify = release_verify_path.read_text(encoding="utf-8")
 setup_ahriman = setup_ahriman_path.read_text(encoding="utf-8")
 restore_or_initialize = restore_or_initialize_path.read_text(encoding="utf-8")
+setup_dev = setup_dev_path.read_text(encoding="utf-8")
 
 
 def job_block(source: str, name: str) -> str:
@@ -125,6 +128,18 @@ require(re.search(r"^  queue: max$", build, re.MULTILINE) is not None and
 require("scripts/check.sh" in validation and
         'unexpected key "queue" for "concurrency" section' in check_script,
         "the shared validation entry point must own the narrowly scoped actionlint concurrency.queue suppression")
+
+require("--privileged" not in validation and "service-setup --build-as-user ahriman" in validation,
+        "Ahriman setup validation must use the image's service account without privileged container mode")
+require("run_privileged()" in check_script and "sudo -v" in check_script and
+        "run_privileged bash scripts/state/test-state-context.sh" in check_script and
+        "run_privileged bash scripts/state/test-candidate-artifact.sh" in check_script and
+        "run_privileged bash scripts/state/test-package-signing.sh" in check_script and
+        "run_privileged bash scripts/test-keyring-package.sh" in check_script,
+        "the local suite must elevate only tests that require privileged ownership or unprivileged package builds")
+require('exec sudo -- bash "$0"' not in setup_dev and "sudo pacman -Syu" in setup_dev and
+        "scripts/check.sh" in setup_dev,
+        "development setup must install packages with sudo but run the validation suite as the invoking user")
 require("if: github.ref == 'refs/heads/main'" in stager and
         "pkgpool-candidate-${{ github.run_id }}" in stager and
         "candidate-${{ github.run_id }}" in stager and

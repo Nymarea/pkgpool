@@ -50,7 +50,7 @@ jobs:
     timeout-minutes: 30
     steps:
       - name: Install validation tools
-        run: pacman -Syu --noconfirm --needed git namcap shellcheck actionlint util-linux gnupg libarchive jq python
+        run: pacman -Syu --noconfirm --needed git namcap shellcheck actionlint util-linux gnupg libarchive jq python sudo
 
       - name: Check out source
         uses: actions/checkout@v4
@@ -85,7 +85,7 @@ jobs:
           set -Eeuo pipefail
           mkdir -p "$PKGPOOL_VALIDATION_STATE"
           sudo chown -R 643:643 "$PKGPOOL_VALIDATION_STATE"
-          docker run --rm --privileged --init \
+          docker run --rm --init \
             --entrypoint ahriman \
             --env "AHRIMAN_REPOSITORY=$PKGPOOL_REPOSITORY" \
             --env "AHRIMAN_ARCHITECTURE=$PKGPOOL_ARCHITECTURE" \
