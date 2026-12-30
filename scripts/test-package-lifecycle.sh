@@ -44,4 +44,15 @@ if grep -Fq 'package-add' "$PKGPOOL_DOCKER_LOG"; then
   exit 1
 fi
 
+# A full rebuild and pending retirements are independent operations in
+# one candidate. Ahriman must retire first, then receive every current source.
+: > "$PKGPOOL_DOCKER_LOG"
+PKGPOOL_REMOVED_PACKAGE_BASES=retired \
+  bash "$ROOT_DIR/scripts/build-repository.sh" all
+grep -Fq 'package-remove retired' "$PKGPOOL_DOCKER_LOG"
+grep -Fq 'package-add --source local --no-changes --no-increment --refresh --now' "$PKGPOOL_DOCKER_LOG"
+remove_line="$(grep -nF 'package-remove retired' "$PKGPOOL_DOCKER_LOG" | cut -d: -f1)"
+add_line="$(grep -nF 'package-add --source local' "$PKGPOOL_DOCKER_LOG" | cut -d: -f1)"
+(( remove_line < add_line ))
+
 printf 'Package retirement/build command tests passed.\n'

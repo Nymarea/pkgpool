@@ -43,7 +43,7 @@ if (("${#package_bases[@]}" == 0 && "${#removed_package_bases[@]}" == 0)); then
 fi
 
 if (("${#package_bases[@]}" == 1)) && [[ "${package_bases[0]}" == all ]]; then
-  (("${#removed_package_bases[@]}" == 0)) || die "'all' cannot be combined with package retirements"
+  # Expand the complete source inventory independently of pending retirements.
   mapfile -t package_bases < <(find "$PACKAGES_DIR" -mindepth 2 -maxdepth 2 -type f -name PKGBUILD -printf '%h\n' | sed "s#^$PACKAGES_DIR/##" | sort -u)
 elif [[ " ${package_bases[*]} " == *" all "* ]]; then
   die "'all' cannot be combined with explicit package bases"

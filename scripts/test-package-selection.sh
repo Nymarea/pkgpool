@@ -50,6 +50,31 @@ grep -Fx "package_bases=alpha beta" "$tmp/push"
 grep -Fx "removed_package_bases=" "$tmp/push"
 grep -Fx "source_commit=$head" "$tmp/push"
 
+# An initialized State contains no package inventory. Even though its
+# watermark is already the current HEAD, the first build must enqueue all
+# current PKGBUILDs rather than report an empty diff.
+printf '{"source_commit":"%s","stage":"initialized"}\n' "$head" > "$tmp/state-initialized.json"
+(
+  cd "$repo"
+  EVENT_NAME=push PKGPOOL_STATE_MANIFEST="$tmp/state-initialized.json" \
+    GITHUB_SHA="$head" GITHUB_RUN_ID=126 GITHUB_RUN_ATTEMPT=1 \
+    GITHUB_OUTPUT="$tmp/initialized" bash "$ROOT_DIR/scripts/select-package-bases.sh"
+)
+grep -Fx "package_bases=all" "$tmp/initialized"
+grep -Fx "removed_package_bases=" "$tmp/initialized"
+grep -Fx "source_commit=$head" "$tmp/initialized"
+
+# Initialization must also override a manual partial request: bootstrap is
+# incomplete until every source package has been imported into Ahriman.
+(
+  cd "$repo"
+  EVENT_NAME=workflow_dispatch REQUESTED_BASES=alpha PKGPOOL_STATE_MANIFEST="$tmp/state-initialized.json" \
+    GITHUB_SHA="$head" GITHUB_RUN_ID=127 GITHUB_RUN_ATTEMPT=1 \
+    GITHUB_OUTPUT="$tmp/initialized-manual" bash "$ROOT_DIR/scripts/select-package-bases.sh"
+)
+grep -Fx "package_bases=all" "$tmp/initialized-manual"
+grep -Fx "source_commit=$head" "$tmp/initialized-manual"
+
 # Deleting a PKGBUILD is an explicit retirement. Deleting only a source file
 # must not retire the package while its PKGBUILD remains.
 git -C "$repo" rm -q packages/beta/PKGBUILD

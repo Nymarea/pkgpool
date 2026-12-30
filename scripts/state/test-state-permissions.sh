@@ -6,7 +6,7 @@ ROOT_DIR="$(cd -- "$(dirname -- "$0")/../.." && pwd -P)"
 readonly ROOT_DIR
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 
-for command_name in chown chmod stat cp; do
+for command_name in chown chmod stat cp setpriv; do
   command -v "$command_name" >/dev/null 2>&1 || die "$command_name is required"
 done
 
@@ -21,14 +21,15 @@ source_manifest="$tmp/source-manifest.json"
 manifest_out="$tmp/restored-manifest.json"
 fake_bin="$tmp/bin"
 mkdir -p \
-  "$source_state/archive/packages" \
+  "$source_state/archive/packages/b/bootc" \
   "$source_state/archive/repos" \
   "$source_state/repository/nymarea-stable/x86_64" \
   "$restored_state" "$fake_bin"
 printf 'synthetic-sqlite-database\n' > "$source_state/ahriman.db"
 printf '{"schema_version":2,"kind":"state"}\n' > "$source_manifest"
 chown -R 643:643 "$source_state"
-chmod 555 "$source_state" "$source_state/archive" "$source_state/archive/packages" "$source_state/archive/repos" \
+chmod 555 "$source_state" "$source_state/archive" "$source_state/archive/packages" \
+  "$source_state/archive/packages/b" "$source_state/archive/packages/b/bootc" "$source_state/archive/repos" \
   "$source_state/repository" "$source_state/repository/nymarea-stable" "$source_state/repository/nymarea-stable/x86_64"
 chmod 444 "$source_state/ahriman.db"
 
@@ -95,6 +96,8 @@ bash "$ROOT_DIR/scripts/state/pull.sh"
 for required_dir in \
   "$restored_state/archive" \
   "$restored_state/archive/packages" \
+  "$restored_state/archive/packages/b" \
+  "$restored_state/archive/packages/b/bootc" \
   "$restored_state/archive/repos" \
   "$restored_state/repository" \
   "$restored_state/repository/nymarea-stable" \
@@ -103,6 +106,10 @@ for required_dir in \
   permissions="$(stat -c '%A' "$required_dir")"
   [[ "${permissions:1:3}" == "rwx" ]] || die "restored mutable directory lacks owner rwx permissions: $required_dir ($permissions)"
 done
+# Exercise the exact operation that previously failed during package signing:
+# Ahriman UID 643 must be able to create/rotate an entry in a nested archive dir.
+setpriv --reuid=643 --regid=643 --clear-groups \
+  touch "$restored_state/archive/packages/b/bootc/.permission-regression"
 root_permissions="$(stat -c '%A' "$restored_state")"
 database_permissions="$(stat -c '%A' "$restored_state/ahriman.db")"
 [[ "${root_permissions:1:3}" == "rwx" ]] || die "restored State root lacks owner rwx permissions: $root_permissions"
