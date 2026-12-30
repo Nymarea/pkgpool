@@ -106,18 +106,22 @@ repository_dir_real="$(realpath -e -- "$repository_dir")"
 [[ "$repository_dir_real" == "$state_root/repository/$REPOSITORY/$ARCHITECTURE" ]] ||
   die "repository directory resolves outside its expected State location: $repository_dir -> $repository_dir_real"
 
-# Ahriman 2.24.0 signs Repo.repo_path, which is <repo>.db.tar.gz. Also
-# remove the legacy <repo>.db.sig produced by the previous Nymarea signer so
-# no stale database signature is uploaded beside the native archive signature.
-database_signatures=(
-  "$repository_dir/$REPOSITORY.db.sig"
-  "$repository_dir/$REPOSITORY.db.tar.gz.sig"
-)
-for database_signature in "${database_signatures[@]}"; do
-  [[ ! -L "$database_signature" ]] || die "repository database signature must not be a symlink: $database_signature"
-  [[ ! -e "$database_signature" || -f "$database_signature" ]] ||
-    die "repository database signature is not a regular file: $database_signature"
-  sudo rm -f -- "$database_signature"
+# Ahriman 2.24.0 signs Repo.repo_path (<repo>.db.tar.gz). Remove both
+# the legacy flat signature and any previous archive signature before signing.
+database_signature="$repository_dir/$REPOSITORY.db.sig"
+database_archive_signature="$repository_dir/$REPOSITORY.db.tar.gz.sig"
+if [[ -L "$database_signature" ]]; then
+  expected_target="$(realpath -m -- "$database_archive_signature")"
+  actual_target="$(realpath -m -- "$database_signature")"
+  [[ "$actual_target" == "$expected_target" ]] ||
+    die "repository database signature symlink has an unexpected target: $database_signature -> $actual_target"
+fi
+for signature_path in "$database_signature" "$database_archive_signature"; do
+  [[ ! -L "$signature_path" || "$signature_path" == "$database_signature" ]] ||
+    die "repository archive database signature must not be a symlink: $signature_path"
+  [[ ! -e "$signature_path" || -f "$signature_path" ]] ||
+    die "repository database signature is not a regular file: $signature_path"
+  sudo rm -f -- "$signature_path"
 done
 
 printf 'Signing the repository database with Ahriman...\n'
@@ -132,6 +136,25 @@ docker run --rm --init --user 643:643 \
   --mount "type=bind,src=$PKGPOOL_CONFIG_FILE,dst=/etc/ahriman.ini.d/10-pkgpool.ini,readonly" \
   --mount "type=bind,src=$GNUPGHOME_DIR,dst=/var/lib/ahriman/.gnupg" \
   "$IMAGE" --log-handler console -a "$ARCHITECTURE" -r "$REPOSITORY" repo-sign
+
+# ALPM's canonical database name is <repo>.db.sig, a symlink to the signature
+# of the compressed database. Ahriman signs the archive itself; create only
+# this compatibility link, atomically, without generating a second signature.
+[[ -s "$database_archive_signature" && ! -L "$database_archive_signature" ]] ||
+  die "Ahriman did not create the expected repository archive signature: $database_archive_signature"
+[[ ! -e "$database_signature" && ! -L "$database_signature" ]] ||
+  die "repository database signature path unexpectedly exists: $database_signature"
+temporary_signature_link="$(sudo mktemp "$repository_dir/.pkgpool-db-signature.XXXXXX")"
+sudo rm -f -- "$temporary_signature_link"
+if ! sudo ln -s -- "$REPOSITORY.db.tar.gz.sig" "$temporary_signature_link" ||
+   ! sudo mv -fT -- "$temporary_signature_link" "$database_signature"; then
+  sudo rm -f -- "$temporary_signature_link"
+  die "could not create the canonical pacman database signature symlink"
+fi
+[[ -L "$database_signature" ]] ||
+  die "canonical pacman database signature link was not created"
+[[ "$(realpath -e -- "$database_signature")" == "$(realpath -e -- "$database_archive_signature")" ]] ||
+  die "canonical pacman database signature link resolves to the wrong file"
 
 printf 'Verifying repository database and package signatures before upload...\n'
 docker run --rm --init --user 643:643 \
