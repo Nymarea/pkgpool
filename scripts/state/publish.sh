@@ -31,6 +31,7 @@ command -v docker >/dev/null 2>&1 || die "Docker is required"
 command -v jq >/dev/null 2>&1 || die "jq is required"
 command -v tar >/dev/null 2>&1 || die "tar is required"
 command -v sudo >/dev/null 2>&1 || die "sudo is required"
+command -v python3 >/dev/null 2>&1 || die "Python 3 is required"
 
 queue="$PKGPOOL_STATE_DIR/packages/$PKGPOOL_REPOSITORY/$PKGPOOL_ARCHITECTURE"
 if [[ -d "$queue" ]]; then
@@ -47,13 +48,9 @@ fi
 sudo install -d -o 643 -g 643 "$PKGPOOL_STATE_DIR/archive/repos"
 
 state_root="$(sudo realpath -e -- "$PKGPOOL_STATE_DIR")"
-while IFS= read -r -d '' link; do
-  resolved="$(sudo realpath -e -- "$link")" || die "dangling repository symlink: $link"
-  case "$resolved" in
-    "$state_root"/*) ;;
-    *) die "repository symlink escapes the State directory: $link -> $resolved" ;;
-  esac
-done < <(sudo find "$PKGPOOL_STATE_DIR/repository/$PKGPOOL_REPOSITORY/$PKGPOOL_ARCHITECTURE" -type l -print0)
+# Enforce the same canonical link and ownership contract used by restore and
+# candidate extraction. Optional Cache roots are validated here but omitted from the State OCI allowlist.
+sudo python3 "$ROOT_DIR/scripts/state/validate-state-tree.py" --allow-cache --permissions "$state_root"
 
 # The State image is built from an explicit allowlist. The GPG home and
 # GitHub credentials are mounted only outside this tree in the Publish job.

@@ -23,6 +23,8 @@ run bash scripts/test-pkgpool-runtime-config.sh
 run bash scripts/test-repository-installer.sh
 run bash scripts/test-ahriman-profiles.sh
 run bash scripts/test-workflow-security.sh
+run python scripts/state/test-candidate-metadata.py
+run python scripts/state/test-candidate-state.py
 run bash scripts/state/test-candidate-artifact.sh
 run bash scripts/state/test-pull-safety.sh
 run bash scripts/state/test-pull-atomicity.sh

@@ -22,6 +22,7 @@ mkdir -p \
   "$source_state/archive/packages" \
   "$source_state/archive/repos" \
   "$source_state/repository/nymarea-stable/x86_64" \
+  "$source_state/.config/ahriman/pacman.conf.d" \
   "$fake_bin"
 printf 'synthetic database\n' > "$source_state/ahriman.db"
 printf 'synthetic manifest\n' > "$tmp/source-manifest.json"

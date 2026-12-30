@@ -17,13 +17,15 @@ readonly PKGPOOL_REPOSITORY PKGPOOL_ARCHITECTURE
 [[ -s "$PKGPOOL_STATE_MANIFEST" ]] || die "state manifest is missing"
 command -v jq >/dev/null 2>&1 || die "jq is required"
 command -v sudo >/dev/null 2>&1 || die "sudo is required"
+command -v python3 >/dev/null 2>&1 || die "Python 3 is required"
 
 schema="$(jq -r '.schema_version // empty' "$PKGPOOL_STATE_MANIFEST")"
 case "$schema" in
   1)
     # Schema 1 is the existing monolithic State format. It is accepted only
     # to allow the one-time extraction of legacy cache directories.
-    jq -e '.repository_root == "/var/lib/ahriman" and (.repositories | type == "array")' \
+    jq -e '.repository_root == "/var/lib/ahriman" and (.repositories | type == "array" and length == 1) and
+      .repositories[0].name == "nymarea-stable" and .repositories[0].architecture == "x86_64"' \
       "$PKGPOOL_STATE_MANIFEST" >/dev/null || die "malformed legacy state manifest"
     ;;
   2)
@@ -32,7 +34,12 @@ case "$schema" in
       .kind == "state" and
       .repository_root == "/var/lib/ahriman" and
       .ahriman_image_digest == $digest and
-      (.repositories | type == "array")
+      (.repositories | type == "array" and length == 1) and
+      .repositories[0].name == "nymarea-stable" and
+      .repositories[0].architecture == "x86_64" and
+      (.stage | IN("candidate", "published", "initialized")) and
+      (.workflow_run_id | type == "string" and test("^[0-9]+$")) and
+      (.workflow_run_attempt | type == "string" and test("^[0-9]+$"))
     ' "$PKGPOOL_STATE_MANIFEST" >/dev/null || die "malformed or incompatible split Repository State manifest"
     ;;
   *) die "unsupported Repository State schema version: $schema" ;;
@@ -73,14 +80,7 @@ if [[ -n "${PKGPOOL_STATE_DIR:-}" ]]; then
     [[ -d "$PKGPOOL_STATE_DIR/repository/$PKGPOOL_REPOSITORY/$PKGPOOL_ARCHITECTURE" ]] || die "Repository State metadata directory is missing"
     [[ -d "$PKGPOOL_STATE_DIR/.config/ahriman" ]] || die "generated Ahriman service configuration is missing"
     [[ -d "$PKGPOOL_STATE_DIR/.config/ahriman/pacman.conf.d" ]] || die "Ahriman devtools pacman configuration directory is missing"
-    state_root="$(sudo realpath -e -- "$PKGPOOL_STATE_DIR")"
-    while IFS= read -r -d '' link; do
-      resolved="$(sudo realpath -e -- "$link")" || die "dangling repository symlink: $link"
-      case "$resolved" in
-        "$state_root"/*) ;;
-        *) die "repository symlink escapes the State directory: $link -> $resolved" ;;
-      esac
-    done < <(sudo find "$PKGPOOL_STATE_DIR/repository/$PKGPOOL_REPOSITORY/$PKGPOOL_ARCHITECTURE" -type l -print0)
+    sudo python3 "$ROOT_DIR/scripts/state/validate-state-tree.py" --permissions "$PKGPOOL_STATE_DIR"
   fi
 fi
 

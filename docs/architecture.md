@@ -70,6 +70,8 @@ It never contains the database, package archives, repository metadata, GPG home,
 
 The transient `packages/<repo>/<arch>` queue must be empty before a State candidate is created. Archive and repository trees are a consistency unit; preserve symlinks between them.
 
+A short-lived Actions transfer artifact may carry the three Cache roots beside Repository State so the trusted publisher can stage the optional Cache candidate. This transfer envelope is untrusted and is not persisted as State: the State publisher uses an explicit allowlist and copies only `ahriman.db`, `archive/packages`, `archive/repos`, `repository`, and `.config/ahriman` into the State OCI image. Cache remains a separate OCI package and a disposable optimization.
+
 State and Cache are separate private GHCR packages. State uses unique run-scoped snapshot tags plus the mutable `:main` promotion pointer. The scripts do not enforce registry-level tag immutability; operators must not repoint an existing snapshot tag. Cache uses equivalent candidate/snapshot/main tags but is always best-effort.
 
 ## Workflow trust boundaries
@@ -99,8 +101,9 @@ The `stage-candidate` job:
 
 - checks out the exact trusted caller commit with persisted credentials disabled;
 - downloads the candidate artifact from the same workflow run and binds its run ID, attempt, and head SHA;
-- validates run ID, attempt, head SHA, source commit format, and metadata schema;
-- safely extracts the State artifact, rejecting traversal, unsafe links, special files, and resource-limit violations;
+- validates candidate metadata schema, source commit, package-base syntax, duplicate selections, and disjoint update/retirement lists;
+- safely extracts the State/Cache transfer envelope, rejecting traversal, non-canonical repository symlinks, links escaping their own Cache root, symlink-parent traversal, hard links, special files, unexpected paths, and resource-limit violations;
+- validates the State tree and its UID/GID 643 permission contract before publishing the State OCI image; Cache roots are excluded from that image;
 - runs in the `pkgpool-state` Environment, restricted to `main`;
 - has `packages: write` only for publishing the candidate State and optional Cache to GHCR;
 - does not execute PKGBUILDs or build commands.
