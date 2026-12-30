@@ -36,6 +36,10 @@ shift || true
 printf '%s %s\n' "$command_name" "$*" >> "$PKGPOOL_TEST_DOCKER_LOG"
 case "$command_name" in
   pull)
+    if [[ "${PKGPOOL_TEST_PULL_ERROR:-}" != "" ]]; then
+      printf '%s\n' "$PKGPOOL_TEST_PULL_ERROR" >&2
+      exit 1
+    fi
     if [[ "${PKGPOOL_TEST_SNAPSHOT_EXISTS:-false}" == "true" ]]; then
       exit 0
     fi
@@ -48,12 +52,19 @@ case "$command_name" in
   cp)
     cp "$PKGPOOL_TEST_RECOVERED_MANIFEST" "$2"
     ;;
-  rm|tag|push|image)
+  push)
+    if [[ "$1" == ghcr.io/example/pkgpool-state:main &&
+          "${PKGPOOL_TEST_FAIL_MAIN_PUSH:-false}" == "true" ]]; then
+      printf 'simulated :main registry push failure\n' >&2
+      exit 1
+    fi
+    exit 0
+    ;;
+  rm|tag|image)
     exit 0
     ;;
   build)
-    printf 'unexpected State rebuild during recovery\n' >&2
-    exit 91
+    cat >/dev/null
     ;;
   *)
     printf 'unexpected Docker command: %s\n' "$command_name" >&2
@@ -95,9 +106,25 @@ write_manifest() {
   export PKGPOOL_TEST_RECOVERED_MANIFEST="$tmp/recovered-manifest.json"
 }
 
-# A valid existing snapshot must be promoted without rebuilding or pushing it again.
-export PKGPOOL_TEST_SNAPSHOT_EXISTS=true
+# Simulate the real partial-promotion failure: the immutable run snapshot
+# reaches GHCR, but the mutable :main push fails.
+export PKGPOOL_TEST_SNAPSHOT_EXISTS=false
+export PKGPOOL_TEST_FAIL_MAIN_PUSH=true
 write_manifest 1
+if bash "$ROOT_DIR/scripts/state/publish.sh" >/dev/null 2>&1; then
+  die "simulated :main push failure was ignored"
+fi
+grep -Fq 'push ghcr.io/example/pkgpool-state:snapshot-12345' "$PKGPOOL_TEST_DOCKER_LOG" ||
+  die "the run-scoped State snapshot was not pushed before :main"
+grep -Fq 'push ghcr.io/example/pkgpool-state:main' "$PKGPOOL_TEST_DOCKER_LOG" ||
+  die "the initial :main push was not attempted"
+grep -Fq 'build ' "$PKGPOOL_TEST_DOCKER_LOG" ||
+  die "the first publication did not build the run-scoped snapshot"
+
+# A retry must reuse the already-pushed snapshot and retry only :main.
+: > "$PKGPOOL_TEST_DOCKER_LOG"
+export PKGPOOL_TEST_SNAPSHOT_EXISTS=true
+export PKGPOOL_TEST_FAIL_MAIN_PUSH=false
 bash "$ROOT_DIR/scripts/state/publish.sh"
 grep -Fq 'tag ghcr.io/example/pkgpool-state:snapshot-12345 ghcr.io/example/pkgpool-state:main' "$PKGPOOL_TEST_DOCKER_LOG" ||
   die "verified snapshot was not tagged as :main"
@@ -117,4 +144,16 @@ if grep -Eq '^(tag|push) ' "$PKGPOOL_TEST_DOCKER_LOG"; then
   die "mismatched snapshot was tagged or pushed"
 fi
 
-printf 'State publication recovery test passed: exact snapshots are reused; mismatched provenance cannot advance :main.\n'
+# An authentication/network failure is not the same as a missing manifest.
+# The publisher must fail closed rather than silently rebuilding a new image.
+: > "$PKGPOOL_TEST_DOCKER_LOG"
+export PKGPOOL_TEST_SNAPSHOT_EXISTS=false
+export PKGPOOL_TEST_PULL_ERROR='denied: registry authentication failed'
+if bash "$ROOT_DIR/scripts/state/publish.sh" >/dev/null 2>&1; then
+  die "registry authentication failure was treated as a missing snapshot"
+fi
+if grep -Eq '^(build|tag|push) ' "$PKGPOOL_TEST_DOCKER_LOG"; then
+  die "publisher continued after an ambiguous registry pull failure"
+fi
+
+printf 'State publication recovery test passed: partial promotion resumes from the exact snapshot; mismatched and ambiguous registry states fail closed.\n'
