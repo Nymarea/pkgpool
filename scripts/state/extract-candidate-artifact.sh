@@ -7,8 +7,10 @@ readonly ROOT_DIR
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 : "${PKGPOOL_CANDIDATE_ARCHIVE:?PKGPOOL_CANDIDATE_ARCHIVE is required}"
 : "${PKGPOOL_STATE_DIR:?PKGPOOL_STATE_DIR is required}"
+: "${PKGPOOL_CANDIDATE_METADATA:?PKGPOOL_CANDIDATE_METADATA is required}"
 [[ -f "$PKGPOOL_CANDIDATE_ARCHIVE" && ! -L "$PKGPOOL_CANDIDATE_ARCHIVE" && -s "$PKGPOOL_CANDIDATE_ARCHIVE" ]] || die "candidate artifact archive must be a non-empty regular file"
 [[ ! -e "$PKGPOOL_STATE_DIR" && ! -L "$PKGPOOL_STATE_DIR" ]] || die "candidate extraction destination already exists"
+[[ -f "$PKGPOOL_CANDIDATE_METADATA" && ! -L "$PKGPOOL_CANDIDATE_METADATA" && -s "$PKGPOOL_CANDIDATE_METADATA" ]] || die "candidate metadata must be a non-empty regular file"
 for command_name in python3 sudo install; do
   command -v "$command_name" >/dev/null 2>&1 || die "$command_name is required"
 done
@@ -27,5 +29,10 @@ if ! sudo python3 "$ROOT_DIR/scripts/state/validate-state-tree.py" \
     --include-cache --permissions "$PKGPOOL_STATE_DIR"; then
   sudo rm -rf -- "$PKGPOOL_STATE_DIR"
   die "candidate artifact failed Repository State/Cache integrity validation"
+fi
+if ! sudo python3 "$ROOT_DIR/scripts/state/validate-candidate-state.py" \
+    "$PKGPOOL_STATE_DIR" "$PKGPOOL_CANDIDATE_METADATA"; then
+  sudo rm -rf -- "$PKGPOOL_STATE_DIR"
+  die "candidate State contents do not match the validated package selection"
 fi
 printf 'Candidate transfer safely extracted; Repository State and disposable Cache are valid.\n'
