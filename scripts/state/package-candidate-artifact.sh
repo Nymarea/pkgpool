@@ -10,6 +10,7 @@ die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 : "${PKGPOOL_CANDIDATE_ARCHIVE:?PKGPOOL_CANDIDATE_ARCHIVE is required}"
 [[ -d "$PKGPOOL_STATE_DIR" && ! -L "$PKGPOOL_STATE_DIR" ]] || die "Ahriman State root is missing or is a symlink"
 [[ ! -e "$PKGPOOL_CANDIDATE_ARCHIVE" ]] || die "candidate archive already exists"
+[[ ! -e "$PKGPOOL_STATE_DIR/ahriman.db-journal" && ! -e "$PKGPOOL_STATE_DIR/ahriman.db-wal" && ! -e "$PKGPOOL_STATE_DIR/ahriman.db-shm" ]] || die "SQLite journal/WAL/SHM sidecars remain; close Ahriman before packaging"
 for command_name in realpath sudo stat tar python3 find; do
   command -v "$command_name" >/dev/null 2>&1 || die "$command_name is required"
 done
