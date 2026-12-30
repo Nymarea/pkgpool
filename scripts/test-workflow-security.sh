@@ -140,7 +140,7 @@ require("name: pkgpool-publish" in preflight and
         "secret_fingerprint" in preflight and
         "--pinentry-mode error" in preflight and
         "--detach-sign" in preflight,
-        "signing preflight must validate the protected environment secret and central fingerprint before staging")
+        "signing preflight must validate the explicitly passed Actions secret and central fingerprint before staging")
 require("needs: signing-preflight" in stager and
         "name: pkgpool-publish" in publisher and
         "PKGPOOL_REPOSITORY_SIGNING_KEY" in publisher and
