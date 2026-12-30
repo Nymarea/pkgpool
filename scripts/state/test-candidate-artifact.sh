@@ -19,7 +19,7 @@ mkdir -p "$restored_dir"
 mkdir -p "$source/archive/packages/p/pkg" "$source/archive/repos" "$source/repository/nymarea-stable/x86_64" "$source/.config/ahriman/pacman.conf.d" "$source/chroot/root/usr" "$source/cache" "$source/pacman"
 printf 'database\n' > "$source/ahriman.db"
 printf 'package\n' > "$source/archive/packages/p/pkg/pkg.pkg.tar.zst"
-ln -s ../../../archive/packages/pkg.pkg.tar.zst \
+ln -s ../../../archive/packages/p/pkg/pkg.pkg.tar.zst \
   "$source/repository/nymarea-stable/x86_64/pkg.pkg.tar.zst"
 printf 'repository database\n' > "$source/repository/nymarea-stable/x86_64/nymarea-stable.db.tar.gz"
 printf 'repository files\n' > "$source/repository/nymarea-stable/x86_64/nymarea-stable.files.tar.gz"
