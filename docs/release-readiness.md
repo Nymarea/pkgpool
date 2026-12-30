@@ -67,7 +67,7 @@ Do not rerun initialization to repair a failed package build, a failed publicati
 
 ## 4. Trigger the supported build and publication flow
 
-A reviewed package-source change merged to `main` automatically triggers **Build Stable x86_64 repository**. The workflow watches package sources and a narrow set of build/State inputs; docs-only and ordinary CI/test changes do not trigger package builds.
+A reviewed package-source change merged to `main` automatically triggers **Build Stable x86_64 repository**. A change to `config/ahriman/pkgpool-build.ini.example` also triggers the workflow and selects every current package base, because a build-policy change can affect all package outputs. Other State/OCI maintenance triggers may run the restore/selection pass without a package build; docs-only and ordinary CI/test changes do not trigger package builds.
 
 For an intentional manual build, use **Actions → Build Stable x86_64 repository** and provide either:
 - `all` to process all package bases and pending retirements; or
