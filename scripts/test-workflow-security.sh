@@ -151,7 +151,7 @@ require("vars.PKGPOOL_GPG_KEY" not in publisher_workflow and
         "the signing fingerprint must come from central config, not a duplicated Actions variable")
 require("PKGPOOL_RELEASE_SIGNING_KEY" in publish_script and
         "PKGPOOL_GPG_PRIVATE_KEY" not in publish_script,
-        "publisher script must consume only the environment-scoped signing variable")
+        "publisher script must consume only the internal signing variable supplied by the trusted workflow")
 require("unexpected=()" in release_verify and
         "assets absent from the candidate State" in release_verify,
         "Release verification must reject assets absent from the candidate State")
