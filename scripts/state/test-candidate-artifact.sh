@@ -16,9 +16,9 @@ trap cleanup EXIT
 source="$tmp/source"
 restored_dir="$tmp/restored"
 mkdir -p "$restored_dir"
-mkdir -p "$source/archive/packages" "$source/archive/repos" "$source/repository/nymarea-stable/x86_64" "$source/.config/ahriman/pacman.conf.d" "$source/chroot/root/usr" "$source/cache" "$source/pacman"
+mkdir -p "$source/archive/packages/p/pkg" "$source/archive/repos" "$source/repository/nymarea-stable/x86_64" "$source/.config/ahriman/pacman.conf.d" "$source/chroot/root/usr" "$source/cache" "$source/pacman"
 printf 'database\n' > "$source/ahriman.db"
-printf 'package\n' > "$source/archive/packages/pkg.pkg.tar.zst"
+printf 'package\n' > "$source/archive/packages/p/pkg/pkg.pkg.tar.zst"
 ln -s ../../../archive/packages/pkg.pkg.tar.zst \
   "$source/repository/nymarea-stable/x86_64/pkg.pkg.tar.zst"
 printf 'repository database\n' > "$source/repository/nymarea-stable/x86_64/nymarea-stable.db.tar.gz"
@@ -52,7 +52,7 @@ python3 "$ROOT_DIR/scripts/state/extract-candidate-artifact.py" "$archive" "$res
 [[ "$(readlink "$restored_dir/chroot/root/usr/bin")" == /usr/bin ]] ||
   die "chroot absolute symlink was not preserved"
 [[ "$(realpath -e "$restored_dir/repository/nymarea-stable/x86_64/pkg.pkg.tar.zst")" == \
-   "$restored_dir/archive/packages/pkg.pkg.tar.zst" ]] || die "repository symlink target changed"
+   "$restored_dir/archive/packages/p/pkg/pkg.pkg.tar.zst" ]] || die "repository symlink target changed"
 [[ "$(readlink "$restored_dir/repository/nymarea-stable/x86_64/nymarea-stable.db")" == "nymarea-stable.db.tar.gz" ]] || die "database alias changed"
 [[ "$(readlink "$restored_dir/repository/nymarea-stable/x86_64/nymarea-stable.files")" == "nymarea-stable.files.tar.gz" ]] || die "files alias changed"
 
