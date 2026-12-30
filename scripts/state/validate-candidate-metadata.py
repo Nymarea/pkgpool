@@ -22,7 +22,7 @@ def package_list(value: object, field: str) -> list[str]:
     if len(items) != len(set(items)):
         fail(f"{field} contains duplicate package bases")
     for item in items:
-        if item != "all" and not PACKAGE_BASE.fullmatch(item):
+        if item in {".", ".."} or (item != "all" and not PACKAGE_BASE.fullmatch(item)):
             fail(f"{field} contains an invalid package base: {item!r}")
     if "all" in items and items != ["all"]:
         fail(f"{field}: 'all' must be the only selected package base")
@@ -37,12 +37,18 @@ def main() -> None:
     parser.add_argument("--head-sha", required=True)
     args = parser.parse_args()
 
+    if args.metadata.is_symlink() or not args.metadata.is_file() or args.metadata.stat().st_size > 65536:
+        fail("candidate.json must be a regular file no larger than 64 KiB")
     try:
         data = json.loads(args.metadata.read_text(encoding="utf-8"))
     except (OSError, UnicodeError, json.JSONDecodeError) as error:
         fail(f"cannot read candidate.json: {error}")
     if not isinstance(data, dict):
         fail("root value must be a JSON object")
+    expected_keys = {"schema_version", "kind", "package_bases", "removed_package_bases",
+                     "source_commit", "head_sha", "run_id", "run_attempt"}
+    if set(data) != expected_keys:
+        fail("candidate metadata contains missing or unexpected fields")
     if data.get("schema_version") != 1 or data.get("kind") != "candidate":
         fail("unsupported candidate metadata schema or kind")
 
@@ -53,7 +59,7 @@ def main() -> None:
     ):
         if not isinstance(data.get(field), str) or data[field] != expected:
             fail(f"{field} does not match the triggering workflow")
-    if not DECIMAL.fullmatch(args.run_id) or not DECIMAL.fullmatch(args.run_attempt):
+    if not DECIMAL.fullmatch(args.run_id) or not DECIMAL.fullmatch(args.run_attempt) or int(args.run_id) <= 0 or int(args.run_attempt) <= 0:
         fail("workflow run ID and attempt must be decimal integers")
     if not GIT_SHA.fullmatch(args.head_sha):
         fail("triggering head SHA is invalid")
