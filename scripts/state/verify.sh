@@ -34,7 +34,12 @@ case "$schema" in
       .kind == "state" and
       .repository_root == "/var/lib/ahriman" and
       .ahriman_image_digest == $digest and
-      (.repositories | type == "array")
+      (.repositories | type == "array" and length == 1) and
+      .repositories[0].name == "nymarea-stable" and
+      .repositories[0].architecture == "x86_64" and
+      (.stage | IN("candidate", "published", "initialized")) and
+      (.workflow_run_id | type == "string" and test("^[0-9]+$")) and
+      (.workflow_run_attempt | type == "string" and test("^[0-9]+$"))
     ' "$PKGPOOL_STATE_MANIFEST" >/dev/null || die "malformed or incompatible split Repository State manifest"
     ;;
   *) die "unsupported Repository State schema version: $schema" ;;
