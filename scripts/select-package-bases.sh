@@ -68,32 +68,50 @@ elif [[ "$EVENT_NAME" == workflow_dispatch ]]; then
     source_commit="$last_commit"
   fi
 else
-  declare -A selected=()
-  declare -A retired=()
-  while IFS=$'\t' read -r status path; do
-    [[ -n "$status" && -n "$path" ]] || continue
-    [[ "$path" == packages/* ]] || continue
-    relative="${path#packages/}"
-    package_base="${relative%%/*}"
-    [[ "$package_base" =~ ^[A-Za-z0-9][A-Za-z0-9@._+-]*$ ]] || continue
+  build_profile_changes="$(git diff --name-only "$last_commit" "$GITHUB_SHA" -- config/ahriman/pkgpool-build.ini.example)"
+  if [[ -n "$build_profile_changes" ]]; then
+    # Build-policy changes can alter every package output. Rebuild the complete
+    # current source inventory and apply any pending PKGBUILD retirements.
+    package_bases=all
+    collect_retirements
+    printf 'Ahriman build profile changed: selecting every current package base.\n'
+  else
+    declare -A selected=()
+    declare -A retired=()
+    while IFS=
 
-    if [[ "$status" == D* && "$relative" == "$package_base/PKGBUILD" &&
-          ! -f "packages/$package_base/PKGBUILD" ]]; then
-      retired["$package_base"]=1
-    elif [[ -f "packages/$package_base/PKGBUILD" ]]; then
-      selected["$package_base"]=1
+printf 'candidate_tag=%s\n' "$candidate_tag" >> "$GITHUB_OUTPUT"
+printf 'package_bases=%s\n' "$package_bases" >> "$GITHUB_OUTPUT"
+printf 'removed_package_bases=%s\n' "$removed_package_bases" >> "$GITHUB_OUTPUT"
+printf 'source_commit=%s\n' "$source_commit" >> "$GITHUB_OUTPUT"
+printf 'Selected package bases: %s\n' "${package_bases:-<none>}"
+printf 'Retired package bases: %s\n' "${removed_package_bases:-<none>}"
+printf 'Repository source watermark: %s\n' "$source_commit"
+\t' read -r status path; do
+      [[ -n "$status" && -n "$path" ]] || continue
+      [[ "$path" == packages/* ]] || continue
+      relative="${path#packages/}"
+      package_base="${relative%%/*}"
+      [[ "$package_base" =~ ^[A-Za-z0-9][A-Za-z0-9@._+-]*$ ]] || continue
+
+      if [[ "$status" == D* && "$relative" == "$package_base/PKGBUILD" &&
+            ! -f "packages/$package_base/PKGBUILD" ]]; then
+        retired["$package_base"]=1
+      elif [[ -f "packages/$package_base/PKGBUILD" ]]; then
+        selected["$package_base"]=1
+      fi
+    done < <(git diff --name-status --no-renames "$last_commit" "$GITHUB_SHA" -- packages/)
+
+    for package_base in "${!selected[@]}"; do
+      [[ -z "${retired[$package_base]+present}" ]] ||
+        die "package base '$package_base' cannot be updated and retired in the same candidate"
+    done
+    if (("${#selected[@]}" > 0)); then
+      package_bases="$(printf '%s\n' "${!selected[@]}" | sort | paste -sd ' ' -)"
     fi
-  done < <(git diff --name-status --no-renames "$last_commit" "$GITHUB_SHA" -- packages/)
-
-  for package_base in "${!selected[@]}"; do
-    [[ -z "${retired[$package_base]+present}" ]] ||
-      die "package base '$package_base' cannot be updated and retired in the same candidate"
-  done
-  if (("${#selected[@]}" > 0)); then
-    package_bases="$(printf '%s\n' "${!selected[@]}" | sort | paste -sd ' ' -)"
-  fi
-  if (("${#retired[@]}" > 0)); then
-    removed_package_bases="$(printf '%s\n' "${!retired[@]}" | sort | paste -sd ' ' -)"
+    if (("${#retired[@]}" > 0)); then
+      removed_package_bases="$(printf '%s\n' "${!retired[@]}" | sort | paste -sd ' ' -)"
+    fi
   fi
 fi
 

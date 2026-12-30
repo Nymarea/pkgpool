@@ -91,7 +91,7 @@ A trusted push to `main` that changes `packages/**`, the Ahriman build profile, 
 The build job:
 
 1. restores and verifies Repository State `:main`;
-2. selects package bases against the source commit recorded in the last successful State;
+2. selects package bases against the source commit recorded in the last successful State; a change to `config/ahriman/pkgpool-build.ini.example` selects every current package base and applies pending retirements, because build-policy changes can affect all package outputs;
 3. stops before downloading Cache when no package bases need building;
 4. restores the optional Cache `:main` only when a build is required;
 5. preserves legacy chroot/cache/pacman paths during the one-time schema-1 migration if no compatible split Cache is available;

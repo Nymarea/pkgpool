@@ -7,13 +7,14 @@ tmp="$(mktemp -d)"
 trap 'rm -rf -- "$tmp"' EXIT
 
 repo="$tmp/repo"
-mkdir -p "$repo/packages/alpha" "$repo/packages/beta"
+mkdir -p "$repo/packages/alpha" "$repo/packages/beta" "$repo/config/ahriman"
 git -C "$repo" init -q
 git -C "$repo" config user.name "pkgpool test"
 git -C "$repo" config user.email "pkgpool-test@example.invalid"
 printf 'pkgname=alpha\n' > "$repo/packages/alpha/PKGBUILD"
 printf 'pkgname=beta\n' > "$repo/packages/beta/PKGBUILD"
-git -C "$repo" add packages
+printf '[build]\ninclude_debug_packages = no\n' > "$repo/config/ahriman/pkgpool-build.ini.example"
+git -C "$repo" add packages config
 git -C "$repo" commit -qm "initial packages"
 base="$(git -C "$repo" rev-parse HEAD)"
 
@@ -49,6 +50,24 @@ run_selection push "" "$tmp/push"
 grep -Fx "package_bases=alpha beta" "$tmp/push"
 grep -Fx "removed_package_bases=" "$tmp/push"
 grep -Fx "source_commit=$head" "$tmp/push"
+
+# A build-profile change can affect every package output even when no PKGBUILD
+# changed. Automatic selection must therefore rebuild the complete inventory.
+printf '[build]\ninclude_debug_packages = yes\n' > "$repo/config/ahriman/pkgpool-build.ini.example"
+git -C "$repo" add config/ahriman/pkgpool-build.ini.example
+git -C "$repo" commit -qm "change Ahriman build profile"
+profile_head="$(git -C "$repo" rev-parse HEAD)"
+printf '{"source_commit":"%s"}\n' "$head" > "$tmp/state-profile.json"
+(
+  cd "$repo"
+  EVENT_NAME=push PKGPOOL_STATE_MANIFEST="$tmp/state-profile.json" \
+    GITHUB_SHA="$profile_head" GITHUB_RUN_ID=128 GITHUB_RUN_ATTEMPT=1 \
+    GITHUB_OUTPUT="$tmp/profile-change" bash "$ROOT_DIR/scripts/select-package-bases.sh"
+)
+grep -Fx "package_bases=all" "$tmp/profile-change"
+grep -Fx "removed_package_bases=" "$tmp/profile-change"
+grep -Fx "source_commit=$profile_head" "$tmp/profile-change"
+head="$profile_head"
 
 # An initialized State contains no package inventory. Even though its
 # watermark is already the current HEAD, the first build must enqueue all
