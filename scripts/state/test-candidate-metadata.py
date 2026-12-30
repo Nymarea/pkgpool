@@ -45,7 +45,7 @@ if "package_bases=all" not in valid.stdout or "resolved_package_bases=bootc nyma
 invalid_cases = {
     "duplicate package base": {**base, "package_bases": "bootc bootc"},
     "duplicate resolved package base": {**base, "resolved_package_bases": "bootc bootc"},
-    "mismatched resolved package list": {**base, "resolved_package_bases": "other-package"},
+    "mismatched resolved package list": {**base, "package_bases": "bootc", "resolved_package_bases": "other-package"},
     "resolved and removed overlap": {**base, "resolved_package_bases": "retired-package"},
     "overlapping update and retirement": {**base, "package_bases": "bootc", "removed_package_bases": "bootc"},
     "all mixed with explicit package": {**base, "package_bases": "all bootc"},
