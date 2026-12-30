@@ -42,7 +42,7 @@ Update affected documentation in the same branch and PR whenever code, configura
 - Trusted publisher: `.github/workflows/publish-stable.yml`; reusable via `workflow_call` only from the successful main-only Build workflow, checks out the exact caller commit, and does not execute PKGBUILD build functions.
 - Environments: `pkgpool-state` and `pkgpool-publish`, both restricted to `main`.
 - Private signing secret: `PKGPOOL_RELEASE_SIGNING_KEY`, scoped to `pkgpool-publish`.
-- Public fingerprint variable: `PKGPOOL_GPG_KEY`.
+- Public signing fingerprint: `config/pkgpool.toml` at `[signing].public_key_fingerprint`; do not duplicate it in GitHub Actions variables.
 - The trusted publisher consumes the environment-scoped private key through `PKGPOOL_RELEASE_SIGNING_KEY`; do not reintroduce the legacy `PKGPOOL_GPG_PRIVATE_KEY` runtime variable or repository secret.
 - Never reintroduce the legacy repository-level `PKGPOOL_GPG_PRIVATE_KEY`.
 - Never ask the user to paste a secret or private key into chat. Do not inspect or print secret values.
