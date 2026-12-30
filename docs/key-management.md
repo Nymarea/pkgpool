@@ -55,7 +55,7 @@ After confirming the Environment secret is configured and the signing preflight 
 
 Set the Environment secret through GitHub Environment settings or a carefully scoped administrative workflow. Do not expose its value in shell history, terminal output, logs, issues, pull requests, or chat.
 
-The signing key is consumed only by the trusted Publish job. A `signing-preflight` job first checks the protected Environment secret and central fingerprint before candidate State staging. The Build job receives neither the signing key nor GitHub Release write permission. The workflow uses the automatically provided `GITHUB_TOKEN`; no personal access token is required.
+The signing key is consumed only by the trusted Publish job. A `signing-preflight` job first imports the protected Environment secret, checks its fingerprint against central config, and verifies that it can sign without a passphrase before candidate State staging. The Build job receives neither the signing key nor GitHub Release write permission. The workflow uses the automatically provided `GITHUB_TOKEN`; no personal access token is required.
 
 ## Pacman keyring package
 
