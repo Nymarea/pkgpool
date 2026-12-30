@@ -4,6 +4,10 @@ name: Publish Stable x86_64 repository
 # workflow runs in separate jobs/runners after PKGBUILD execution has finished.
 on:
   workflow_call:
+    secrets:
+      PKGPOOL_RELEASE_SIGNING_KEY:
+        description: Environment-scoped private signing key forwarded by the trusted caller.
+        required: true
 
 permissions:
   contents: read
