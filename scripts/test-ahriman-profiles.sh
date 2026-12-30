@@ -71,9 +71,9 @@ require("UploadTrigger" not in publish_path.read_text(encoding="utf-8"),
 require("Ahriman owns repository database signing" in package_signer,
         "Nymarea's package signer must not duplicate Ahriman's repository database signing")
 require('repository_dir="$PKGPOOL_STATE_DIR/repository/' in publisher and
-        'database_signatures=(' in publisher and
-        '$REPOSITORY.db.tar.gz.sig' in publisher and
-        'sudo rm -f -- "$database_signature"' in publisher,
-        "publisher must safely remove legacy and native signatures before Ahriman repo-sign")
+        'database_archive_signature="$repository_dir/$REPOSITORY.db.tar.gz.sig"' in publisher and
+        'sudo rm -f -- "$signature_path"' in publisher and
+        'sudo ln -s -- "$REPOSITORY.db.tar.gz.sig" "$temporary_signature_link"' in publisher,
+        "publisher must safely replace stale signatures and expose Ahriman's archive signature under Pacman's canonical name")
 print("Ahriman profile regression test passed: signing and upload triggers are isolated and ordered safely.")
 PY
