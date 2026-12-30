@@ -129,8 +129,10 @@ require("if: github.ref == 'refs/heads/main'" in stager and
         "pkgpool-candidate-${{ github.run_id }}" in stager and
         "candidate-${{ github.run_id }}" in stager and
         "producer_run_attempt" in stager and
+        "needs.stage-candidate.outputs.producer_run_attempt" in publisher and
+        "snapshot-${{ github.run_id }}" in publisher and
         "github.event.workflow_run" not in publisher_workflow,
-        "candidate staging must use run-stable artifact/State identities and retain the producer attempt")
+        "candidate staging and publishing must use run-stable identities and retain the producer attempt")
 require("actions/download-artifact@v4" in stager and
         "github-token:" not in stager and "run-id:" not in stager and
         "--run-attempt" not in stager,

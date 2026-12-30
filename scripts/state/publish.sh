@@ -114,7 +114,7 @@ tagged_image="$PKGPOOL_STATE_IMAGE:$PKGPOOL_STATE_TAG"
 # failed while advancing :main. Reuse only that exact, provenance-matched image.
 # Treat registry/network errors as fatal; only a genuine missing manifest may
 # fall through to a fresh image build.
-if [[ "${PKGPOOL_UPDATE_MAIN:-false}" == "true" ]]; then
+if [[ "${PKGPOOL_UPDATE_MAIN:-false}" == "true" && "$PKGPOOL_STATE_STAGE" == "published" ]]; then
   snapshot_pull_output=""
   if snapshot_pull_output="$(docker pull "$tagged_image" 2>&1)"; then
     printf '%s\n' "$snapshot_pull_output"
