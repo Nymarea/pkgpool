@@ -16,11 +16,9 @@ for command_name in realpath sudo stat tar python3 find; do
 done
 
 state_root="$(realpath -e -- "$PKGPOOL_STATE_DIR")"
-if [[ -d "$state_root/packages" ]]; then
-  queue_entry="$(find "$state_root/packages" -mindepth 1 -print -quit)"
-  [[ -z "$queue_entry" ]] || die "Ahriman's transient package queue is not empty: $state_root/packages"
-fi
-
+# Ahriman normally keeps an empty packages/<repository>/<architecture>
+# staging directory. The shared State validator checks that exact layout and
+# rejects leftover queued package data without rejecting its empty dirs.
 sudo python3 "$ROOT_DIR/scripts/state/validate-state-tree.py" --include-cache --permissions "$state_root"
 
 mkdir -p "$(dirname -- "$PKGPOOL_CANDIDATE_ARCHIVE")"
