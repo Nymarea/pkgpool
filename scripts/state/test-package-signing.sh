@@ -45,7 +45,8 @@ printf 'synthetic archive: %s\n' "$legacy" > "$legacy_package"
 ln -s "../../../archive/packages/n/nymarea-keyring/$keyring" "$repository_dir/$keyring"
 ln -s "../../../archive/packages/b/bootc/$bootc" "$repository_dir/$bootc"
 ln -s "../../../archive/packages/l/legacy/$legacy" "$repository_dir/$legacy"
-printf 'synthetic repository database\n' > "$repository_dir/nymarea-stable.db"
+printf 'synthetic repository database\n' > "$repository_dir/nymarea-stable.db.tar.gz"
+ln -s nymarea-stable.db.tar.gz "$repository_dir/nymarea-stable.db"
 
 # A previous release left a root-owned signature in archive/packages/, with
 # Ahriman exposing it through a matching repository symlink.
@@ -60,15 +61,19 @@ printf 'legacy misplaced signature\n' > "$repository_dir/$legacy.sig"
 chmod 0444 "$repository_dir/$legacy.sig"
 
 # The database signature can also be stale and root-owned.
-printf 'stale database signature\n' > "$repository_dir/nymarea-stable.db.sig"
-chmod 0444 "$repository_dir/nymarea-stable.db.sig"
+printf 'stale legacy database signature\n' > "$repository_dir/nymarea-stable.db.sig"
+printf 'stale archive database signature\n' > "$repository_dir/nymarea-stable.db.tar.gz.sig"
+chmod 0444 "$repository_dir/nymarea-stable.db.sig" "$repository_dir/nymarea-stable.db.tar.gz.sig"
 
 database_signature="$repository_dir/nymarea-stable.db.sig"
+archive_database_signature="$repository_dir/nymarea-stable.db.tar.gz.sig"
 
-# The Nymarea helper must leave a pre-existing database signature untouched;
-# the publisher removes it before invoking Ahriman's repo-sign command.
-[[ -f "$database_signature" && "$(cat "$database_signature")" == "stale database signature" ]] ||
-  die "Nymarea package signer unexpectedly changed the repository database signature"
+# The Nymarea helper must leave both legacy and native database signatures
+# untouched; the publisher removes them before invoking Ahriman's repo-sign.
+[[ -f "$database_signature" && "$(cat "$database_signature")" == "stale legacy database signature" ]] ||
+  die "Nymarea package signer unexpectedly changed the legacy database signature"
+[[ -f "$archive_database_signature" && "$(cat "$archive_database_signature")" == "stale archive database signature" ]] ||
+  die "Nymarea package signer unexpectedly changed the Ahriman database signature"
 
 setpriv --reuid="$signing_uid" --regid="$signing_gid" --clear-groups \
   env GNUPGHOME="$gnupg_home" \
@@ -80,12 +85,12 @@ setpriv --reuid="$signing_uid" --regid="$signing_gid" --clear-groups \
 
 # Ahriman 2.24.0 signs the repository database through GPG. The publisher
 # first removes the old signature because Ahriman's GPG wrapper has no --yes.
-rm -f -- "$database_signature"
+rm -f -- "$database_signature" "$archive_database_signature"
 setpriv --reuid="$signing_uid" --regid="$signing_gid" --clear-groups \
   env GNUPGHOME="$gnupg_home" \
-    gpg --batch --local-user "$fingerprint" --detach-sign "$repository_dir/nymarea-stable.db"
+    gpg --batch --local-user "$fingerprint" --detach-sign "$repository_dir/nymarea-stable.db.tar.gz"
 
-[[ -s "$database_signature" ]] || die "Ahriman-style repository database signature is missing"
+[[ -s "$archive_database_signature" ]] || die "Ahriman-style repository archive signature is missing"
 setpriv --reuid="$signing_uid" --regid="$signing_gid" --clear-groups \
   env GNUPGHOME="$gnupg_home" \
     PKGPOOL_REPOSITORY=nymarea-stable \
@@ -93,9 +98,9 @@ setpriv --reuid="$signing_uid" --regid="$signing_gid" --clear-groups \
     PKGPOOL_STATE_ROOT="$state_root" \
     bash "$ROOT_DIR/scripts/verify-repository-signatures.sh"
 
-GNUPGHOME="$gnupg_home" gpg --batch --verify "$database_signature" "$repository_dir/nymarea-stable.db" >/dev/null 2>&1 ||
+GNUPGHOME="$gnupg_home" gpg --batch --verify "$archive_database_signature" "$repository_dir/nymarea-stable.db.tar.gz" >/dev/null 2>&1 ||
   die "repository database signature is invalid"
-[[ "$(stat -c '%u' "$database_signature")" == "$signing_uid" ]] ||
+[[ "$(stat -c '%u' "$archive_database_signature")" == "$signing_uid" ]] ||
   die "database signature was not created by the Ahriman owner"
 
 leftovers="$(find "$state_root" \( -name '.pkgpool-signature.*' -o -name '.pkgpool-link.*' \) -print -quit)"
