@@ -132,7 +132,8 @@ jobs:
             --entrypoint ahriman \
             --env "PKGPOOL_GPG_KEY=$PKGPOOL_GPG_KEY" \
             --env "PKGPOOL_GITHUB_TOKEN=$PKGPOOL_GITHUB_TOKEN" \
-            --env "GNUPGHOME=/run/ahriman/gnupg" \
+            --env "GNUPGHOME=/run/ahriman-gnupg" \\
+            --env "PATH=/run/ahriman-gnupg/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin" \\
             --mount "type=bind,src=$PKGPOOL_VALIDATION_GNUPGHOME,dst=/run/ahriman-gnupg" \
             --mount "type=bind,src=$PKGPOOL_VALIDATION_STATE,dst=/var/lib/ahriman" \
             --mount "type=bind,src=$PWD/config/ahriman/pkgpool-publish.ini.example,dst=/etc/ahriman.ini.d/10-pkgpool.ini,readonly" \
@@ -148,7 +149,8 @@ jobs:
             --entrypoint ahriman \
             --env "PKGPOOL_GPG_KEY=$PKGPOOL_GPG_KEY" \
             --env "PKGPOOL_GITHUB_TOKEN=$PKGPOOL_GITHUB_TOKEN" \
-            --env "GNUPGHOME=/run/ahriman-gnupg" \
+            --env "GNUPGHOME=/run/ahriman-gnupg" \\
+            --env "PATH=/run/ahriman-gnupg/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin" \\
             --mount "type=bind,src=$PKGPOOL_VALIDATION_GNUPGHOME,dst=/run/ahriman-gnupg" \
             --mount "type=bind,src=$PKGPOOL_VALIDATION_STATE,dst=/var/lib/ahriman" \
             --mount "type=bind,src=$PWD/config/ahriman/pkgpool-publish.ini.example,dst=/etc/ahriman.ini.d/10-pkgpool.ini,readonly" \
@@ -158,7 +160,8 @@ jobs:
           [[ -s "$database" && -s "$database_signature" ]]
           docker run --rm --init --user 643:643 \
             --entrypoint gpg \
-            --env "GNUPGHOME=/run/ahriman/gnupg" \
+            --env "GNUPGHOME=/run/ahriman-gnupg" \\
+            --env "PATH=/run/ahriman-gnupg/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin" \\
             --mount "type=bind,src=$PKGPOOL_VALIDATION_GNUPGHOME,dst=/run/ahriman-gnupg" \
             --mount "type=bind,src=$PKGPOOL_VALIDATION_STATE,dst=/var/lib/ahriman,readonly" \
             "$PKGPOOL_AHRIMAN_IMAGE" --batch --verify \
