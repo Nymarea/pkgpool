@@ -55,9 +55,9 @@ cat <<EOF
 
 Next steps:
   1. Back up the private key securely and keep the GNUPGHOME directory private.
-  2. In GitHub Settings -> Environments -> pkgpool-publish, create the Environment secret
-     named PKGPOOL_RELEASE_SIGNING_KEY and paste the complete contents of private-key.asc.
-     Do not create a repository-level signing secret or paste the key into chat/logs.
+  2. In GitHub Settings -> Secrets and variables -> Actions, create the repository secret
+     named PKGPOOL_REPOSITORY_SIGNING_KEY and paste the complete contents of private-key.asc.
+     The trusted Build workflow passes it only to the reusable publisher. Never paste the key into chat/logs.
   3. Update config/pkgpool.toml [signing].public_key_fingerprint to this fingerprint,
      then review and publish that change through the normal protected PR workflow.
      No GitHub Actions variable is required for the public fingerprint.
