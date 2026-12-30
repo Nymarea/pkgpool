@@ -49,7 +49,7 @@ def require_regular_file(root: Path, relative: str) -> Path:
     return path
 
 
-def check_owner(path: Path, *, directory: bool) -> None:
+def check_owner(path: Path, *, directory: bool, writable: bool = False) -> None:
     info = path.lstat()
     if (info.st_uid, info.st_gid) != (OWNER_UID, OWNER_GID):
         fail(f"wrong owner for {path}: {info.st_uid}:{info.st_gid}, expected 643:643")
@@ -57,6 +57,8 @@ def check_owner(path: Path, *, directory: bool) -> None:
         fail(f"directory is not owner-writable/searchable: {path}")
     if not directory and not (info.st_mode & stat.S_IRUSR):
         fail(f"file is not owner-readable: {path}")
+    if not directory and writable and not (info.st_mode & stat.S_IWUSR):
+        fail(f"file is not owner-writable: {path}")
 
 
 def walk_without_following(root: Path):
@@ -215,7 +217,7 @@ def main() -> None:
     if permissions:
         for path in (root, database, archive, packages, repos, repository, repo_name,
                      repo_dir, config, ahriman_config, ahriman_config / "pacman.conf.d"):
-            check_owner(path, directory=path.is_dir())
+            check_owner(path, directory=path.is_dir(), writable=path == database)
         for relative_root in ("archive/packages", "archive/repos", "repository", ".config/ahriman"):
             for path in walk_without_following(root / relative_root):
                 check_owner(path, directory=path.is_dir() and not path.is_symlink())
