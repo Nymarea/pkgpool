@@ -24,6 +24,19 @@ The archive and repository directories are one consistency unit. Repository pack
 
 Generated `.config/ahriman` files are created by Ahriman's `service-setup`. They are part of State because they describe the initialized service configuration.
 
+## Permission and symlink contract
+
+Ahriman runs as UID/GID `643:643`. The State root, SQLite database, archive, repository, and generated configuration are restored with that owner. All directories under `archive/packages`, `archive/repos`, `repository`, and `.config/ahriman` must be owner-writable/searchable; regular State files must remain owner-readable. Restore normalizes directory ownership and write/search bits without recursively changing package-file modes. Disposable Cache ownership is not rewritten by the State restore path.
+
+Repository symlinks are constrained to the repository architecture directory:
+
+- Package and package-signature links must resolve to the same-named file directly under `archive/packages`.
+- The `.db`, `.files`, and `.db.sig` compatibility aliases may point only to their corresponding canonical `.tar.gz` files in the same repository directory.
+- No other repository symlink, nested repository directory, special file, or unexpected repository asset is accepted.
+- Symlinks are not permitted in `archive` or generated configuration. Cache symlinks must remain inside their own Cache root; absolute symlinks are permitted only inside the devtools chroot, where they are interpreted after chroot.
+
+The shared `validate-state-tree.py` validator applies the same layout, inventory, link, and optional ownership checks to Restore, candidate packaging, and State snapshots.
+
 ## Excluded paths
 
 - `chroot/`: devtools build environment, stored in the separate Build Cache image.
@@ -42,18 +55,20 @@ The verifier temporarily accepts the existing schema-1 monolithic image to suppo
 
 ## Candidate checks
 
-Before a State candidate can be published:
+The Build workflow emits a short-lived transfer envelope containing the authoritative State paths plus the three optional Cache roots. This envelope is untrusted input, not a State image. The trusted staging job validates it before extraction and then publishes only the explicit Repository State allowlist; `chroot/`, `cache/`, and `pacman/` never enter the State OCI image.
 
-1. `ahriman.db` must exist.
-2. SQLite WAL/SHM sidecars must not remain.
-3. `archive/packages`, `archive/repos`, `repository/`, and generated configuration must be present.
-4. The transient package queue must be empty.
-5. Repository symlinks must not be dangling.
-6. The manifest must match schema, Ahriman version, repository, architecture, and expected stage.
+Before extraction and publication:
+
+1. Candidate metadata must match the triggering workflow run, attempt, and head SHA.
+2. Package-base selections must use valid tokens, contain no duplicates, and have no overlap between updates and retirements. `all` is allowed as the sole update token alongside explicit retirements.
+3. The tar archive must contain only the approved State/Cache roots, with required directories and a non-empty regular SQLite database.
+4. Absolute/traversing paths, duplicate members, hard links, special files, symlink-parent traversal, non-canonical repository links, and links escaping their own Cache root are rejected.
+5. SQLite journal/WAL/SHM sidecars, the GnuPG home, non-empty transient package queues, and unexpected top-level or repository assets are rejected.
+6. State ownership and write/search permissions must satisfy UID/GID `643:643` before a candidate State image can be published.
 7. No GitHub token or private-key material may be present.
-8. Each OCI data layer must remain below the 8 GiB safety guard.
+8. Each OCI data layer and transfer artifact must remain below the 8 GiB safety guard.
 
-The archive and repository are copied into separate OCI layers but are always restored and promoted as one State image.
+Restore extracts into a private sibling staging directory, normalizes only authoritative State ownership and directory permissions, validates the complete tree, and publishes the manifest and State directory only after validation succeeds. A failed extraction is discarded and the same destination can be retried. The archive and repository are copied into separate OCI layers but are always restored and promoted as one State image.
 
 ## Snapshot lifecycle
 
