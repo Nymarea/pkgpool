@@ -20,6 +20,7 @@ mkdir -p \
   "$state/archive/packages" \
   "$state/archive/repos" \
   "$state/repository/nymarea-stable/x86_64" \
+  "$state/packages/nymarea-stable/x86_64" \
   "$state/.config/ahriman/pacman.conf.d" \
   "$state/chroot" "$state/cache" "$state/pacman"
 printf 'synthetic database\n' > "$state/ahriman.db"
@@ -59,4 +60,15 @@ done
 bash "$ROOT_DIR/scripts/state/package-candidate-artifact.sh"
 [[ -s "$archive" ]] || die "clean State did not produce a candidate artifact"
 
-printf 'State snapshot safety test passed: rollback journal, WAL, and SHM sidecars are rejected; clean State remains packageable.\n'
+# The canonical empty Ahriman staging directory is valid, but leftover queue
+# content must fail closed before any candidate artifact is created.
+rm -f -- "$archive"
+printf 'stale package request\n' > "$state/packages/nymarea-stable/x86_64/stale.pkg.tar.zst"
+if output="$(bash "$ROOT_DIR/scripts/state/package-candidate-artifact.sh" 2>&1)"; then
+  die "candidate packaging accepted leftover Ahriman package staging data"
+fi
+grep -Fq 'transient package staging directory is not empty' <<<"$output" ||
+  die "candidate packaging rejected leftover staging data for an unexpected reason: $output"
+[[ ! -e "$archive" ]] || die "candidate archive was created with leftover Ahriman staging data"
+
+printf 'State snapshot safety test passed: SQLite sidecars and leftover Ahriman staging data are rejected; canonical empty staging directories remain packageable.\n'

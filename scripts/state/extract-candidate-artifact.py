@@ -15,7 +15,7 @@ metadata_aliases = {
 }
 allowed_roots = {
     "ahriman.db", "archive", "repository", ".config",
-    "chroot", "cache", "pacman", "packages",
+    "chroot", "cache", "pacman",
 }
 required_directories = {
     "archive", "archive/packages", "archive/repos",
@@ -143,9 +143,6 @@ with tarfile.open(archive, "r:*") as bundle:
         if sidecar in by_name:
             fail(f"candidate artifact contains forbidden State entry: {sidecar}")
 
-    queue = by_name.get("packages")
-    if queue is not None and (not queue.isdir() or any(name.startswith("packages/") for name in by_name)):
-        fail("transient Ahriman package queue must be an empty directory")
 
     for member, normalized in members:
         parents = PurePosixPath(normalized).parents

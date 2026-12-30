@@ -16,7 +16,7 @@ trap cleanup EXIT
 source="$tmp/source"
 restored_dir="$tmp/restored"
 mkdir -p "$restored_dir"
-mkdir -p "$source/archive/packages/p/pkg" "$source/archive/repos" "$source/repository/nymarea-stable/x86_64" "$source/.config/ahriman/pacman.conf.d" "$source/chroot/root/usr" "$source/cache" "$source/pacman"
+mkdir -p "$source/archive/packages/p/pkg" "$source/archive/repos" "$source/repository/nymarea-stable/x86_64" "$source/.config/ahriman/pacman.conf.d" "$source/chroot/root/usr" "$source/cache" "$source/pacman" "$source/packages/nymarea-stable/x86_64"
 printf 'database\n' > "$source/ahriman.db"
 printf 'package\n' > "$source/archive/packages/p/pkg/pkg.pkg.tar.zst"
 ln -s ../../../archive/packages/p/pkg/pkg.pkg.tar.zst \
@@ -31,6 +31,13 @@ ln -s nymarea-stable.db.tar.gz.sig "$source/repository/nymarea-stable/x86_64/nym
 ln -s /usr/bin "$source/chroot/root/usr/bin"
 chown -R 643:643 "$source"
 python3 "$ROOT_DIR/scripts/state/validate-state-tree.py" --include-cache --permissions "$source"
+# Empty Ahriman staging directories are normal and must not be confused with
+# queued package payloads.
+printf 'queued package\n' > "$source/packages/nymarea-stable/x86_64/pending.pkg.tar.zst"
+if python3 "$ROOT_DIR/scripts/state/validate-state-tree.py" --include-cache "$source" >/dev/null 2>&1; then
+  die "State validator accepted leftover Ahriman package staging data"
+fi
+rm -f "$source/packages/nymarea-stable/x86_64/pending.pkg.tar.zst"
 readonly_state="$tmp/readonly-state"
 mkdir -p "$readonly_state"
 cp -a "$source/." "$readonly_state/"
@@ -49,11 +56,16 @@ if python3 "$ROOT_DIR/scripts/state/validate-state-tree.py" --include-cache "$un
   die "State validator accepted an unexpected repository asset"
 fi
 archive="$tmp/candidate.tar"
-tar --numeric-owner --xattrs --acls --selinux -cpf "$archive" -C "$source" .
+# Match the production candidate envelope exactly: disposable Ahriman
+# packages/<repository>/<architecture> staging is never transferred.
+tar --numeric-owner --xattrs --acls --selinux -cpf "$archive" -C "$source" \
+  ahriman.db archive repository .config chroot cache pacman
 
 python3 "$ROOT_DIR/scripts/state/extract-candidate-artifact.py" "$archive" "$restored_dir"
 [[ "$(cat "$restored_dir/ahriman.db")" == database ]] || die "database content changed"
 [[ "$(stat -c '%u:%g' "$restored_dir/ahriman.db")" == 643:643 ]] || die "numeric ownership was not preserved"
+[[ ! -e "$restored_dir/packages" && ! -L "$restored_dir/packages" ]] ||
+  die "transient Ahriman package staging tree leaked into candidate artifact"
 [[ -L "$restored_dir/repository/nymarea-stable/x86_64/pkg.pkg.tar.zst" ]] ||
   die "repository package symlink was not preserved"
 [[ "$(readlink "$restored_dir/chroot/root/usr/bin")" == /usr/bin ]] ||
