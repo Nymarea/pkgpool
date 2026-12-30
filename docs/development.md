@@ -12,7 +12,7 @@ cd pkgpool
 bash scripts/setup-dev.sh
 ```
 
-The helper installs the same core validation dependencies used by CI: `base-devel`, `git`, `curl`, `namcap`, `shellcheck`, `actionlint`, `util-linux`, `gnupg`, `libarchive`, `jq`, `python`, `docker`, and `sudo`. It then invokes `scripts/check.sh`, which runs the local validation suite in a consistent order.
+The helper must be run as your normal user. It installs the same core validation dependencies used by CI through `sudo`: `base-devel`, `git`, `curl`, `namcap`, `shellcheck`, `actionlint`, `util-linux`, `gnupg`, `libarchive`, `jq`, `python`, `docker`, and `sudo`. It then invokes `scripts/check.sh` as your user; it does not elevate the entire test suite.
 
 To run checks again without installing packages:
 
@@ -20,7 +20,7 @@ To run checks again without installing packages:
 bash scripts/check.sh
 ```
 
-The setup performs a normal `pacman -Syu` dependency installation. It does not configure Git identity, create signing keys, modify GitHub settings, access production secrets, compile bootc, build the full package set, or publish anything.
+The setup performs a normal `pacman -Syu` dependency installation via `sudo`. It does not configure Git identity, create signing keys, modify GitHub settings, access production secrets, compile bootc, build the full package set, or publish anything. Do not run the helper itself with `sudo`.
 
 ### Docker-dependent checks
 
@@ -31,7 +31,7 @@ sudo systemctl start docker
 bash scripts/check.sh
 ```
 
-The helper does not enable Docker at boot or change group membership. If Docker is unavailable, the suite reports that the Cache OCI round-trip was skipped; all other checks still run. Ahriman profile validation in hosted CI uses the pinned Ahriman container image.
+The helper does not enable Docker at boot or change group membership. If Docker is unavailable, the suite reports that the Cache OCI round-trip was skipped; all other checks still run. The suite prompts for `sudo` once and elevates only tests that must create UID/GID 643 ownership, switch identities, or build a package as an unprivileged account. Ordinary static checks and metadata tests run as the invoking user. Ahriman profile validation in hosted CI uses the pinned Ahriman container image.
 
 ## 2. Prepare a clean branch
 

@@ -5,9 +5,26 @@ set -Eeuo pipefail
 ROOT_DIR="$(cd -- "$(dirname -- "$0")/.." && pwd -P)"
 cd "$ROOT_DIR"
 
+# Keep the suite unprivileged; elevate only isolated tests that require it.
+if (( EUID != 0 )); then
+  command -v sudo >/dev/null 2>&1 || {
+    printf 'error: sudo is required for privileged regression tests; install it or run as root\n' >&2
+    exit 1
+  }
+  sudo -v
+fi
+
 run() {
   printf '\n==> %s\n' "$*"
   "$@"
+}
+
+run_privileged() {
+  if (( EUID == 0 )); then
+    run "$@"
+  else
+    run sudo -- "$@"
+  fi
 }
 
 scripts=()
@@ -27,27 +44,27 @@ run python scripts/state/test-candidate-metadata.py
 run python scripts/state/test-candidate-state.py
 run bash scripts/state/test-candidate-artifact.sh
 run bash scripts/state/test-pull-safety.sh
-run bash scripts/state/test-pull-atomicity.sh
-run bash scripts/state/test-state-snapshot-safety.sh
+run_privileged bash scripts/state/test-pull-atomicity.sh
+run_privileged bash scripts/state/test-state-snapshot-safety.sh
 run bash scripts/state/test-cache-promotion.sh
 run python scripts/state/test-cache-export-safety.py
 run bash scripts/state/test-cache-restore-fallback.sh
 run bash scripts/validate-packages.sh
-run bash scripts/state/test-build-state-access.sh
-run bash scripts/state/test-state-permissions.sh
+run_privileged bash scripts/state/test-build-state-access.sh
+run_privileged bash scripts/state/test-state-permissions.sh
 run bash scripts/test-package-selection.sh
-run bash scripts/test-package-lifecycle.sh
+run_privileged bash scripts/test-package-lifecycle.sh
 run bash scripts/state/test-package-signing.sh
-run bash scripts/state/test-publish-key-isolation.sh
+run_privileged bash scripts/state/test-publish-key-isolation.sh
 run bash scripts/state/test-signature-verification.sh
 run bash scripts/state/test-release-verification.sh
 run bash scripts/state/test-release-asset-reconciliation.sh
-run bash scripts/state/test-state-publish-recovery.sh
-run bash scripts/state/test-state-context.sh
-run bash scripts/test-keyring-package.sh
+run_privileged bash scripts/state/test-state-publish-recovery.sh
+run_privileged bash scripts/state/test-state-context.sh
+run_privileged bash scripts/test-keyring-package.sh
 
 if command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then
-  run bash scripts/state/test-cache-roundtrip.sh
+  run_privileged bash scripts/state/test-cache-roundtrip.sh
 else
   printf '\nDocker daemon unavailable: Build Cache OCI round-trip test was skipped.\n'
 fi

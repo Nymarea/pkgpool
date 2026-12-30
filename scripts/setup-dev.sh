@@ -2,20 +2,23 @@
 # Install local development tools and run the same focused validation suite as CI.
 set -Eeuo pipefail
 
-if (( EUID != 0 )); then
-  command -v sudo >/dev/null 2>&1 || {
-    printf 'error: run as root or install sudo\n' >&2
-    exit 1
-  }
-  exec sudo -- bash "$0" "$@"
+if (( EUID == 0 )); then
+  printf 'error: run setup-dev.sh as your normal user; it uses sudo only for package installation and privileged tests\n' >&2
+  exit 1
 fi
+
+command -v sudo >/dev/null 2>&1 || {
+  printf 'error: sudo is required to install development dependencies\n' >&2
+  exit 1
+}
+sudo -v
 
 command -v pacman >/dev/null 2>&1 || {
   printf 'error: setup-dev.sh supports Arch Linux and pacman-based development hosts\n' >&2
   exit 1
 }
 
-pacman -Syu --needed \
+sudo pacman -Syu --needed \
   base-devel git curl namcap shellcheck actionlint util-linux gnupg libarchive jq python docker sudo
 
 printf '\nDevelopment dependencies are installed.\n'
