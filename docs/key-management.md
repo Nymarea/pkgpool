@@ -43,19 +43,19 @@ Create the following GitHub Environments and restrict both to deployments from `
 - `pkgpool-state`: candidate State staging and manual State initialization.
 - `pkgpool-publish`: trusted Release publication.
 
-Add this Environment secret to `pkgpool-publish`:
+Add this **repository Actions secret** under **Settings → Secrets and variables → Actions**:
 
 | Type | Name | Value |
 | --- | --- | --- |
-| Environment secret | `PKGPOOL_RELEASE_SIGNING_KEY` | Complete ASCII-armored private key |
+| Repository secret | `PKGPOOL_REPOSITORY_SIGNING_KEY` | Complete ASCII-armored private key |
 
 The public fingerprint is maintained in `config/pkgpool.toml` under `[signing].public_key_fingerprint`. This central value must match `fingerprint.txt` and the public keyring package. No duplicate GitHub Actions variable is needed.
 
-After confirming the Environment secret is configured and the signing preflight succeeds, delete any legacy repository-level `PKGPOOL_GPG_PRIVATE_KEY` secret. The publisher must never fall back to a repository-level private-key secret.
+The trusted main-only Build workflow passes this secret explicitly to the reusable publisher. The secret is not available to the unprivileged package-build job. Keep the `pkgpool-publish` Environment as a main-only deployment gate; the private key itself is deliberately stored as an Actions repository secret to avoid Environment-secret injection failures in the reusable-workflow boundary. Remove obsolete `PKGPOOL_RELEASE_SIGNING_KEY` Environment secret and legacy `PKGPOOL_GPG_PRIVATE_KEY` repository secret after the new secret is configured and the workflow change is merged.
 
 Set the Environment secret through GitHub Environment settings or a carefully scoped administrative workflow. Do not expose its value in shell history, terminal output, logs, issues, pull requests, or chat.
 
-The signing key is consumed only by the trusted Publish job. A `signing-preflight` job first imports the protected Environment secret, checks its fingerprint against central config, and verifies that it can sign without a passphrase before candidate State staging. The Build job receives neither the signing key nor GitHub Release write permission. The workflow uses the automatically provided `GITHUB_TOKEN`; no personal access token is required.
+The signing key is consumed only by the trusted Publish job. A `signing-preflight` job first imports the explicitly passed repository Actions secret, checks its fingerprint against central config, and verifies that it can sign without a passphrase before candidate State staging. The Build job receives neither the signing key nor GitHub Release write permission. The workflow uses the automatically provided `GITHUB_TOKEN`; no personal access token is required.
 
 ## Pacman keyring package
 
