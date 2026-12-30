@@ -6,7 +6,7 @@ on:
     paths:
       - "packages/**"
       - "!packages/README.md"
-      - "config/ahriman/**"
+      - "config/ahriman/pkgpool-build.ini.example"
       - "config/pkgpool.toml"
       - "oci/**"
       # State restore is a foundational integration boundary: changes to this
