@@ -161,6 +161,12 @@ if ! sudo ln -s -- "$REPOSITORY.db.tar.gz.sig" "$temporary_signature_link" ||
   sudo rm -f -- "$temporary_signature_link"
   die "could not create the canonical pacman database signature symlink"
 fi
+# chown follows symlinks by default. The State validator uses lstat(), so
+# explicitly change the link itself to Ahriman's UID/GID without touching its
+# signed archive target.
+sudo chown -h 643:643 "$database_signature"
+[[ "$(stat -c '%u:%g' "$database_signature")" == "643:643" ]] ||
+  die "canonical pacman database signature link has incorrect ownership"
 [[ -L "$database_signature" ]] ||
   die "canonical pacman database signature link was not created"
 [[ "$(realpath -e -- "$database_signature")" == "$(realpath -e -- "$database_archive_signature")" ]] ||
