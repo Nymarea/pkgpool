@@ -30,6 +30,8 @@ import sys
 ) = map(Path, sys.argv[1:])
 build = build_path.read_text(encoding="utf-8")
 publisher_workflow = publisher_path.read_text(encoding="utf-8")
+verify_signing_script = (publisher_path.parent.parent.parent / "scripts/verify-signing-key.sh").read_text(encoding="utf-8")
+verify_signing_workflow = (publisher_path.parent / "verify-signing-key.yml").read_text(encoding="utf-8")
 initialize = init_path.read_text(encoding="utf-8")
 publish_script = publish_script_path.read_text(encoding="utf-8")
 validation = validation_path.read_text(encoding="utf-8")
@@ -135,12 +137,12 @@ require("scripts/state/extract-candidate-artifact.sh" in stager and
 require("PKGPOOL_RELEASE_SIGNING_KEY" in preflight and
         "PKGPOOL_RELEASE_SIGNING_KEY" in publisher_workflow.split("jobs:", 1)[0] and
         "required: false" in publisher_workflow.split("jobs:", 1)[0] and
-        "BEGIN PGP PRIVATE KEY BLOCK" in preflight and
-        "signing.public_key_fingerprint" in preflight and
-        "gpg --homedir" in preflight and
-        "secret_fingerprint" in preflight and
-        "--pinentry-mode error" in preflight and
-        "--detach-sign" in preflight,
+        "PKGPOOL_RELEASE_SIGNING_KEY" in verify_signing_script and
+        "signing.public_key_fingerprint" in verify_signing_script and
+        "gpg --homedir" in verify_signing_script and
+        "secret_fingerprint" in verify_signing_script and
+        "--pinentry-mode error" in verify_signing_script and
+        "--detach-sign" in verify_signing_script,
         "signing preflight must validate the explicitly passed repository secret and central fingerprint before staging")
 require("name: pkgpool-publish" not in preflight and "name: pkgpool-publish" not in publisher and
         "needs: signing-preflight" in stager and
@@ -154,6 +156,15 @@ require("vars.PKGPOOL_GPG_KEY" not in publisher_workflow and
 require("PKGPOOL_RELEASE_SIGNING_KEY" in publish_script and
         "PKGPOOL_GPG_PRIVATE_KEY" not in publish_script,
         "publisher script must consume only the explicitly passed signing variable")
+
+require("workflow_dispatch:" in verify_signing_workflow and
+        "github.ref == 'refs/heads/main'" in verify_signing_workflow and
+        "PKGPOOL_RELEASE_SIGNING_KEY: ${{ secrets.PKGPOOL_RELEASE_SIGNING_KEY }}" in verify_signing_workflow and
+        "scripts/verify-signing-key.sh" in verify_signing_workflow and
+        "build-repository.sh" not in verify_signing_workflow and
+        "packages: write" not in verify_signing_workflow,
+        "manual signing verification must run on main without package builds or write permissions")
+
 require("unexpected=()" in release_verify and
         "assets absent from the candidate State" in release_verify,
         "Release verification must reject assets absent from the candidate State")
