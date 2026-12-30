@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Safely extract an untrusted candidate State artifact on the credentialed publisher.
+# Safely extract and validate an untrusted State/Cache transfer envelope.
 set -Eeuo pipefail
 
 ROOT_DIR="$(cd -- "$(dirname -- "$0")/../.." && pwd -P)"
@@ -8,8 +8,10 @@ die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 : "${PKGPOOL_CANDIDATE_ARCHIVE:?PKGPOOL_CANDIDATE_ARCHIVE is required}"
 : "${PKGPOOL_STATE_DIR:?PKGPOOL_STATE_DIR is required}"
 [[ -f "$PKGPOOL_CANDIDATE_ARCHIVE" && ! -L "$PKGPOOL_CANDIDATE_ARCHIVE" && -s "$PKGPOOL_CANDIDATE_ARCHIVE" ]] || die "candidate artifact archive must be a non-empty regular file"
-[[ ! -e "$PKGPOOL_STATE_DIR" ]] || die "candidate extraction destination already exists"
-command -v python3 >/dev/null 2>&1 || die "Python 3 is required"
+[[ ! -e "$PKGPOOL_STATE_DIR" && ! -L "$PKGPOOL_STATE_DIR" ]] || die "candidate extraction destination already exists"
+for command_name in python3 sudo install; do
+  command -v "$command_name" >/dev/null 2>&1 || die "$command_name is required"
+done
 
 install -d -m 0755 "$PKGPOOL_STATE_DIR"
 if ! sudo python3 "$ROOT_DIR/scripts/state/extract-candidate-artifact.py" \
@@ -17,8 +19,13 @@ if ! sudo python3 "$ROOT_DIR/scripts/state/extract-candidate-artifact.py" \
   sudo rm -rf -- "$PKGPOOL_STATE_DIR"
   die "candidate artifact failed safe extraction"
 fi
-[[ -s "$PKGPOOL_STATE_DIR/ahriman.db" ]] || die "candidate artifact has no Ahriman database"
-[[ -d "$PKGPOOL_STATE_DIR/archive/packages" ]] || die "candidate artifact has no package archive tree"
-[[ -d "$PKGPOOL_STATE_DIR/repository/nymarea-stable/x86_64" ]] ||
-  die "candidate artifact has no stable x86_64 repository"
-printf 'Candidate State artifact safely extracted.\n'
+if ! sudo chown 643:643 "$PKGPOOL_STATE_DIR" || ! sudo chmod u+rwx "$PKGPOOL_STATE_DIR"; then
+  sudo rm -rf -- "$PKGPOOL_STATE_DIR"
+  die "could not enforce Ahriman ownership on candidate State root"
+fi
+if ! sudo python3 "$ROOT_DIR/scripts/state/validate-state-tree.py" \
+    --include-cache --permissions "$PKGPOOL_STATE_DIR"; then
+  sudo rm -rf -- "$PKGPOOL_STATE_DIR"
+  die "candidate artifact failed Repository State/Cache integrity validation"
+fi
+printf 'Candidate transfer safely extracted; Repository State and disposable Cache are valid.\n'
