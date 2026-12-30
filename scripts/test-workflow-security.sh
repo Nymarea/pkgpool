@@ -101,6 +101,10 @@ require("uses: ./.github/workflows/publish-stable.yml" in caller_publisher and
         "needs: build-candidate" in caller_publisher and
         "github.ref == 'refs/heads/main'" in caller_publisher,
         "main Build workflow must call the trusted publisher only after its Build job")
+require("PKGPOOL_RELEASE_SIGNING_KEY: ${{ secrets.PKGPOOL_RELEASE_SIGNING_KEY }}" in caller_publisher and
+        "PKGPOOL_RELEASE_SIGNING_KEY:" in publisher_workflow.split("jobs:", 1)[0] and
+        "required: true" in publisher_workflow.split("jobs:", 1)[0],
+        "the main caller must explicitly forward the required signing secret to the reusable publisher")
 require(re.search(r"^      actions: read$", caller_publisher, re.MULTILINE) is not None and
         re.search(r"^      contents: write$", caller_publisher, re.MULTILINE) is not None and
         re.search(r"^      packages: write$", caller_publisher, re.MULTILINE) is not None,
