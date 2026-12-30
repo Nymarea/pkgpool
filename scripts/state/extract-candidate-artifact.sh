@@ -7,7 +7,7 @@ readonly ROOT_DIR
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 : "${PKGPOOL_CANDIDATE_ARCHIVE:?PKGPOOL_CANDIDATE_ARCHIVE is required}"
 : "${PKGPOOL_STATE_DIR:?PKGPOOL_STATE_DIR is required}"
-[[ -s "$PKGPOOL_CANDIDATE_ARCHIVE" ]] || die "candidate artifact archive is missing"
+[[ -f "$PKGPOOL_CANDIDATE_ARCHIVE" && ! -L "$PKGPOOL_CANDIDATE_ARCHIVE" && -s "$PKGPOOL_CANDIDATE_ARCHIVE" ]] || die "candidate artifact archive must be a non-empty regular file"
 [[ ! -e "$PKGPOOL_STATE_DIR" ]] || die "candidate extraction destination already exists"
 command -v python3 >/dev/null 2>&1 || die "Python 3 is required"
 
