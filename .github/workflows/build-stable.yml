@@ -185,3 +185,5 @@ jobs:
       contents: write
       packages: write
     uses: ./.github/workflows/publish-stable.yml
+    secrets:
+      PKGPOOL_RELEASE_SIGNING_KEY: ${{ secrets.PKGPOOL_RELEASE_SIGNING_KEY }}
