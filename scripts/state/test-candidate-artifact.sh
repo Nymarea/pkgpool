@@ -21,6 +21,13 @@ printf 'database\n' > "$source/ahriman.db"
 printf 'package\n' > "$source/archive/packages/pkg.pkg.tar.zst"
 ln -s ../../../archive/packages/pkg.pkg.tar.zst \
   "$source/repository/nymarea-stable/x86_64/pkg.pkg.tar.zst"
+printf 'repository database\n' > "$source/repository/nymarea-stable/x86_64/nymarea-stable.db.tar.gz"
+printf 'repository files\n' > "$source/repository/nymarea-stable/x86_64/nymarea-stable.files.tar.gz"
+printf 'database signature\n' > "$source/repository/nymarea-stable/x86_64/nymarea-stable.db.tar.gz.sig"
+printf 'old database\n' > "$source/repository/nymarea-stable/x86_64/nymarea-stable.db.tar.gz.old"
+ln -s nymarea-stable.db.tar.gz "$source/repository/nymarea-stable/x86_64/nymarea-stable.db"
+ln -s nymarea-stable.files.tar.gz "$source/repository/nymarea-stable/x86_64/nymarea-stable.files"
+ln -s nymarea-stable.db.tar.gz.sig "$source/repository/nymarea-stable/x86_64/nymarea-stable.db.sig"
 ln -s /usr/bin "$source/chroot/root/usr/bin"
 chown -R 643:643 "$source"
 archive="$tmp/candidate.tar"
@@ -35,6 +42,8 @@ python3 "$ROOT_DIR/scripts/state/extract-candidate-artifact.py" "$archive" "$res
   die "chroot absolute symlink was not preserved"
 [[ "$(realpath -e "$restored_dir/repository/nymarea-stable/x86_64/pkg.pkg.tar.zst")" == \
    "$restored_dir/archive/packages/pkg.pkg.tar.zst" ]] || die "repository symlink target changed"
+[[ "$(readlink "$restored_dir/repository/nymarea-stable/x86_64/nymarea-stable.db")" == "nymarea-stable.db.tar.gz" ]] || die "database alias changed"
+[[ "$(readlink "$restored_dir/repository/nymarea-stable/x86_64/nymarea-stable.files")" == "nymarea-stable.files.tar.gz" ]] || die "files alias changed"
 
 # A repository link may not redirect to another State path even when the
 # target remains inside the extraction root.
