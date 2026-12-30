@@ -48,7 +48,6 @@ gnupg_root="$(realpath -e -- "$GNUPGHOME_DIR")"
 case "$gnupg_root" in
   "$state_root"/*) die "temporary GnuPG home must be outside Repository State" ;;
 esac
-sudo chown 643:643 "$GNUPGHOME_DIR"
 sudo chmod 0700 "$GNUPGHOME_DIR"
 sudo chown 643:643 "$PKGPOOL_STATE_DIR"
 
@@ -58,7 +57,8 @@ sudo chown 643:643 "$key_file"
 sudo chmod 0600 "$key_file"
 install -d -m 0755 "$GNUPGHOME_DIR/bin"
 install -m 0755 "$ROOT_DIR/scripts/ahriman-gpg-wrapper.sh" "$GNUPGHOME_DIR/bin/gpg"
-sudo chown -R 643:643 "$GNUPGHOME_DIR/bin"
+sudo chown -R 643:643 "$GNUPGHOME_DIR"
+sudo chmod 0700 "$GNUPGHOME_DIR"
 
 docker run --rm --init --user 643:643 \
   --entrypoint gpg \
