@@ -67,6 +67,10 @@ case "${1:-}" in
       [[ -n "$fingerprint_argument" ]] || exit 96
       printf 'fpr:::::::::%s:\n' "$fingerprint_argument"
     fi
+    if [[ " $* " == *" repo-sign "* ]]; then
+      printf 'synthetic Ahriman database signature\n' \
+        > "$PKGPOOL_STATE_DIR/repository/nymarea-stable/x86_64/nymarea-stable.db.tar.gz.sig"
+    fi
     ;;
   image)
     ;;
@@ -133,9 +137,14 @@ repo_sync_line="$(line_for repo-sync)"
 if grep -Fq 'repo-triggers' "$PKGPOOL_TEST_DOCKER_LOG"; then
   die "publisher must use Ahriman repo-sync instead of direct repo-triggers"
 fi
-[[ ! -e "$state/repository/nymarea-stable/x86_64/nymarea-stable.db.sig" &&
-   ! -e "$state/repository/nymarea-stable/x86_64/nymarea-stable.db.tar.gz.sig" ]] ||
-  die "publisher did not remove stale database signatures before Ahriman repo-sign"
+database_signature="$state/repository/nymarea-stable/x86_64/nymarea-stable.db.sig"
+database_archive_signature="$state/repository/nymarea-stable/x86_64/nymarea-stable.db.tar.gz.sig"
+[[ -L "$database_signature" && -s "$database_archive_signature" ]] ||
+  die "publisher did not create the canonical pacman database signature symlink"
+[[ "$(realpath -e -- "$database_signature")" == "$(realpath -e -- "$database_archive_signature")" ]] ||
+  die "pacman database signature symlink does not target Ahriman's archive signature"
+[[ "$(cat "$database_archive_signature")" == "synthetic Ahriman database signature" ]] ||
+  die "publisher did not replace the stale Ahriman database signature"
 
 [[ ! -e "$state/.gnupg" && ! -L "$state/.gnupg" ]] ||
   die "publisher left a GnuPG home inside Repository State"
