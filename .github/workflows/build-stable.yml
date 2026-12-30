@@ -133,7 +133,8 @@ jobs:
           if [[ -n "$PKGPOOL_PACKAGE_BASES" ]]; then
             read -r -a package_bases <<< "$PKGPOOL_PACKAGE_BASES"
           fi
-          bash scripts/build-repository.sh "${package_bases[@]}"
+          PKGPOOL_RESOLVED_PACKAGE_BASES_OUTPUT="$GITHUB_OUTPUT" \
+            bash scripts/build-repository.sh "${package_bases[@]}"
 
       - name: Package candidate State artifact
         if: steps.selection.outputs.package_bases != '' || steps.selection.outputs.removed_package_bases != ''
