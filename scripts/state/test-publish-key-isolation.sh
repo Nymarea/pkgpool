@@ -115,6 +115,22 @@ rm "$state/.gnupg"
 # The normal signing flow must use a fresh directory outside State and remove
 # it on exit, while all Docker consumers see only that external directory.
 bash "$ROOT_DIR/scripts/publish-repository.sh"
+
+line_for() {
+  awk -v needle="$1" 'index($0, needle) { print NR; exit }' "$PKGPOOL_TEST_DOCKER_LOG"
+}
+package_sign_line="$(line_for /tmp/sign-package-archives.sh)"
+repo_sign_line="$(line_for repo-sign)"
+verify_line="$(line_for /tmp/verify-repository-signatures.sh)"
+repo_sync_line="$(line_for repo-sync)"
+[[ -n "$package_sign_line" && -n "$repo_sign_line" && -n "$verify_line" && -n "$repo_sync_line" ]] ||
+  die "publisher did not invoke the complete Ahriman signing and synchronization flow"
+(( package_sign_line < repo_sign_line && repo_sign_line < verify_line && verify_line < repo_sync_line )) ||
+  die "publisher invoked signing, verification, or synchronization out of order"
+if grep -Fq 'repo-triggers' "$PKGPOOL_TEST_DOCKER_LOG"; then
+  die "publisher must use Ahriman repo-sync instead of direct repo-triggers"
+fi
+
 [[ ! -e "$state/.gnupg" && ! -L "$state/.gnupg" ]] ||
   die "publisher left a GnuPG home inside Repository State"
 [[ ! -e "$state/archive/packages/private-key.asc" ]] ||
