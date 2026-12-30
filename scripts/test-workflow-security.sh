@@ -99,7 +99,9 @@ require(re.search(r"^      packages: write$", builder, re.MULTILINE) is None,
         "package build job must never receive GHCR write permission")
 require("actions/upload-artifact@v4" in builder and
         "scripts/state/package-candidate-artifact.sh" in builder and
-        "candidate.json" in builder,
+        "candidate.json" in builder and
+        "overwrite: true" in builder and
+        "pkgpool-candidate-${{ github.run_id }}" in builder,
         "package build must upload only a data artifact and run metadata")
 require("workflow_call:" in publisher_workflow and "workflow_run:" not in publisher_workflow,
         "trusted publisher must be a reusable workflow, not an independently queued workflow_run")
@@ -124,11 +126,14 @@ require("scripts/check.sh" in validation and
         'unexpected key "queue" for "concurrency" section' in check_script,
         "the shared validation entry point must own the narrowly scoped actionlint concurrency.queue suppression")
 require("if: github.ref == 'refs/heads/main'" in stager and
-        "github.run_id" in stager and "github.run_attempt" in stager and
+        "pkgpool-candidate-${{ github.run_id }}" in stager and
+        "candidate-${{ github.run_id }}" in stager and
+        "producer_run_attempt" in stager and
         "github.event.workflow_run" not in publisher_workflow,
-        "candidate staging must bind its artifact to the current main Build run")
+        "candidate staging must use run-stable artifact/State identities and retain the producer attempt")
 require("actions/download-artifact@v4" in stager and
-        "github-token:" not in stager and "run-id:" not in stager,
+        "github-token:" not in stager and "run-id:" not in stager and
+        "--run-attempt" not in stager,
         "reusable publisher must download the candidate from its own workflow run")
 require("name: pkgpool-state" in stager and
         re.search(r"^      packages: write$", stager, re.MULTILINE) is not None,

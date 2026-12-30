@@ -72,6 +72,10 @@ while IFS=$'\t' read -r asset_id name; do
   fi
 done <<<"$remote_assets"
 
+# Re-read the complete remote inventory on every invocation. Deletion is
+# intentionally idempotent across workflow retries: if an API request fails
+# after earlier deletions succeeded, the next run sees only the remaining
+# stale assets and continues without needing a mutable recovery journal.
 for index in "${!stale_ids[@]}"; do
   asset_id="${stale_ids[$index]}"
   name="${stale_names[$index]}"
