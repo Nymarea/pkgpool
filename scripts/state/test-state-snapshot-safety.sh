@@ -23,6 +23,7 @@ mkdir -p \
   "$state/.config/ahriman/pacman.conf.d" \
   "$state/chroot" "$state/cache" "$state/pacman"
 printf 'synthetic database\n' > "$state/ahriman.db"
+chown -R 643:643 "$state"
 
 export PKGPOOL_CONFIG_FILE="$ROOT_DIR/config/pkgpool.toml"
 export PKGPOOL_STATE_DIR="$state"
