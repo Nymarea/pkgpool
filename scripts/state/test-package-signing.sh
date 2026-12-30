@@ -91,6 +91,10 @@ setpriv --reuid="$signing_uid" --regid="$signing_gid" --clear-groups \
     gpg --batch --local-user "$fingerprint" --detach-sign "$repository_dir/nymarea-stable.db.tar.gz"
 
 [[ -s "$archive_database_signature" ]] || die "Ahriman-style repository archive signature is missing"
+ln -s nymarea-stable.db.tar.gz.sig "$database_signature"
+[[ -L "$database_signature" ]] || die "canonical pacman database signature symlink is missing"
+[[ "$(realpath -e -- "$database_signature")" == "$archive_database_signature" ]] ||
+  die "canonical pacman database signature symlink has the wrong target"
 setpriv --reuid="$signing_uid" --regid="$signing_gid" --clear-groups \
   env GNUPGHOME="$gnupg_home" \
     PKGPOOL_REPOSITORY=nymarea-stable \
