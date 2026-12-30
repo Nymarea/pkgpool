@@ -68,7 +68,7 @@ Do not make either package public. State contains Ahriman's database and package
 
 ## First State initialization
 
-Configure the `pkgpool-state` Environment before initialization. The signing key is not needed to initialize an empty State. Configure `pkgpool-publish` before the first package publication; do not start a package-changing build until its signing secret is in place.
+Configure the `pkgpool-state` Environment before initialization. The signing key is not needed to initialize an empty State. Configure `pkgpool-publish` and the repository Actions secret before the first package publication; do not start a package-changing build until the signing secret is in place.
 
 Initialize the repository State exactly once before the first package-changing build:
 
