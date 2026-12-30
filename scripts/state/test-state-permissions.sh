@@ -24,6 +24,7 @@ mkdir -p \
   "$source_state/archive/packages/b/bootc" \
   "$source_state/archive/repos" \
   "$source_state/repository/nymarea-stable/x86_64" \
+  "$source_state/.config/ahriman/pacman.conf.d" \
   "$restored_state" "$fake_bin"
 printf 'synthetic-sqlite-database\n' > "$source_state/ahriman.db"
 printf '{"schema_version":2,"kind":"state"}\n' > "$source_manifest"
