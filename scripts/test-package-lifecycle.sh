@@ -30,6 +30,13 @@ PKGPOOL_REMOVED_PACKAGE_BASES=retired \
   bash "$ROOT_DIR/scripts/build-repository.sh" bootc
 grep -Fq 'package-remove retired' "$PKGPOOL_DOCKER_LOG"
 grep -Fq 'package-add --source local --no-changes --no-increment --refresh --now /workspace/packages/bootc' "$PKGPOOL_DOCKER_LOG"
+! grep -Fq -- '--privileged' "$PKGPOOL_DOCKER_LOG"
+! grep -F 'service-config-validate' "$PKGPOOL_DOCKER_LOG" | grep -Eq -- '--cap-add=SYS_ADMIN|/sys/fs/cgroup'
+grep -F 'package-remove retired' "$PKGPOOL_DOCKER_LOG" | grep -Eq -- '--cap-add=SYS_ADMIN|/sys/fs/cgroup' && {
+  printf 'error: package-remove must not receive devtools capabilities\\n' >&2; exit 1;
+} || true
+grep -F 'package-add --source local' "$PKGPOOL_DOCKER_LOG" | grep -Fq -- '--cap-add=SYS_ADMIN'
+grep -F 'package-add --source local' "$PKGPOOL_DOCKER_LOG" | grep -Fq '/sys/fs/cgroup'
 remove_line="$(grep -nF 'package-remove retired' "$PKGPOOL_DOCKER_LOG" | cut -d: -f1)"
 add_line="$(grep -nF 'package-add --source local' "$PKGPOOL_DOCKER_LOG" | cut -d: -f1)"
 (( remove_line < add_line ))
