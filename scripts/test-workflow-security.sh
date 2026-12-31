@@ -100,7 +100,27 @@ require(re.search(r"^      packages: read$", builder, re.MULTILINE) is not None,
         "package build job must have read-only GHCR permission")
 require(re.search(r"^      packages: write$", builder, re.MULTILINE) is None,
         "package build job must never receive GHCR write permission")
-require("actions/upload-artifact@v4" in builder and
+checkout_pin = "actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955"
+upload_pin = "actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02"
+download_pin = "actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093"
+for workflow_name, workflow_text in (
+    ("Build", builder),
+    ("Publish", publisher_workflow),
+    ("Initialize", initialize),
+    ("Validate", validation),
+    ("bootc validation", bootc_validation),
+):
+    require(checkout_pin in workflow_text,
+            f"{workflow_name} workflow must pin actions/checkout to a reviewed commit")
+    require(not re.search(r"uses:\\s*actions/(?:checkout|upload-artifact|download-artifact)@v", workflow_text),
+            f"{workflow_name} workflow must not use floating third-party Action tags")
+require(upload_pin in builder and download_pin in publisher_workflow,
+        "artifact Actions must use reviewed full commit SHAs")
+arch_image = "archlinux/archlinux@sha256:20faa2c296e825bdef504ae099e133661d6f0d52b05202f9461e2f354045fdbf"
+require(arch_image in validation and arch_image in bootc_validation,
+        "Arch validation jobs must use the reviewed immutable container image digest")
+
+require("actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02" in builder and
         "scripts/state/package-candidate-artifact.sh" in builder and
         "candidate.json" in builder and
         "overwrite: true" in builder and
