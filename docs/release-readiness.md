@@ -60,7 +60,7 @@ Use **Actions → Initialize Ahriman State** only when the repository has no can
 The initializer:
 - restores State if it already exists and exits without reinitializing it;
 - refuses to create a new State if the public Release already exists but State is missing;
-- initializes Ahriman using the pinned image and the `ahriman` service account (UID/GID 643);
+- initializes Ahriman using the pinned image and the `ahriman` service account (UID/GID from `config/pkgpool.toml`);
 - publishes the first State snapshot and restores that exact snapshot before continuing.
 
 Do not rerun initialization to repair a failed package build, a failed publication, or a missing Cache. Restore a known-good State snapshot and follow the recovery procedure instead. Initialization does not require the signing key and does not create Build Cache.
