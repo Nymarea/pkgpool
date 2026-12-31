@@ -16,4 +16,12 @@ if PKGPOOL_TOML_CONFIG="$tmp/mismatched.toml" bash "$ROOT_DIR/scripts/validate-k
   exit 1
 fi
 
-printf 'Keyring fingerprint binding regression passed.\n'
+mkdir -p "$tmp/keyring"
+cp -a "$ROOT_DIR/packages/nymarea-keyring/." "$tmp/keyring/"
+sed -i 's/:6:/:5:/' "$tmp/keyring/nymarea-trusted"
+if bash "$ROOT_DIR/scripts/validate-keyring.sh" --keyring-dir "$tmp/keyring" >/dev/null 2>&1; then
+  printf 'error: keyring validator accepted non-ultimate owner trust\n' >&2
+  exit 1
+fi
+
+printf 'Keyring fingerprint and owner-trust regression checks passed.\n'
