@@ -5,7 +5,6 @@ set -Eeuo pipefail
 ROOT_DIR="$(cd -- "$(dirname -- "$0")/.." && pwd -P)"
 readonly ROOT_DIR
 readonly INSTALLER="$ROOT_DIR/scripts/install-repository.sh"
-readonly CONFIG="$ROOT_DIR/config/pkgpool.toml"
 readonly REPOSITORY_DOC="$ROOT_DIR/docs/repository-usage.md"
 readonly README="$ROOT_DIR/README.md"
 
@@ -26,14 +25,14 @@ SIGNATURE_POLICY="$(config_value client.signature_policy)"
 RELEASE_BASE="https://github.com/$GITHUB_REPOSITORY/releases/download"
 
 [[ "$RELEASE_TAG" == "$REPOSITORY_NAME-$ARCHITECTURE" ]] || {
-  printf 'error: standalone installer URL scheme no longer matches the configured Release tag\\n' >&2
+  printf 'error: standalone installer URL scheme no longer matches the configured Release tag\n' >&2
   exit 1
 }
 grep -Fq "readonly KEY_FINGERPRINT=\"$KEY_FINGERPRINT\"" "$INSTALLER"
 grep -Fq "readonly KEY_URL=\"$KEY_URL\"" "$INSTALLER"
 grep -Fq "readonly REPOSITORY_NAME=\"$REPOSITORY_NAME\"" "$INSTALLER"
 grep -Fq "readonly RELEASE_BASE=\"$RELEASE_BASE\"" "$INSTALLER"
-grep -Fq "releases/download/\\$repo-\\$arch" "$INSTALLER"
+grep -Fq "releases/download/\$repo-\$arch" "$INSTALLER"
 grep -Fq "readonly REPOSITORY_CONFIG=\"$REPOSITORY_CONFIG\"" "$INSTALLER"
 grep -Fq "readonly PACMAN_CONFIG=\"$PACMAN_CONFIG\"" "$INSTALLER"
 grep -Fq "readonly SIGNATURE_POLICY=\"$SIGNATURE_POLICY\"" "$INSTALLER"
