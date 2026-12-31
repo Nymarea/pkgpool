@@ -81,13 +81,35 @@ def repository_identity(config: dict[str, Any]) -> tuple[str, str]:
 
 def ahriman_owner(config: dict[str, Any]) -> tuple[int, int]:
     ahriman = _table(config, "ahriman")
-    values: list[int] = []
+    selected: list[int] = []
     for key in ("uid", "gid"):
         raw = ahriman.get(key)
         if isinstance(raw, bool) or not isinstance(raw, int) or raw <= 0:
             raise ConfigError(f"ahriman.{key} must be a positive non-root integer")
-        values.append(raw)
-    return values[0], values[1]
+        selected.append(raw)
+
+    identities = ahriman.get("supported_identities")
+    if not isinstance(identities, list) or not identities:
+        raise ConfigError("ahriman.supported_identities must declare at least one supported image identity")
+    allowed: set[tuple[int, int]] = set()
+    for index, identity in enumerate(identities):
+        if not isinstance(identity, dict):
+            raise ConfigError(f"ahriman.supported_identities[{index}] must be a table")
+        uid, gid = identity.get("uid"), identity.get("gid")
+        if (isinstance(uid, bool) or not isinstance(uid, int) or uid <= 0
+                or isinstance(gid, bool) or not isinstance(gid, int) or gid <= 0):
+            raise ConfigError(f"ahriman.supported_identities[{index}] must contain positive non-root UID/GID integers")
+        pair = (uid, gid)
+        if pair in allowed:
+            raise ConfigError(f"duplicate supported Ahriman identity: {uid}:{gid}")
+        allowed.add(pair)
+    selected_pair = (selected[0], selected[1])
+    if selected_pair not in allowed:
+        raise ConfigError(
+            f"unsupported Ahriman service identity {selected_pair[0]}:{selected_pair[1]}; "
+            "it must match a declared ahriman.supported_identities entry"
+        )
+    return selected_pair
 
 
 def read_value(config: dict[str, Any], dotted_key: str) -> str:
