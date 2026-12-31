@@ -53,8 +53,6 @@ with tempfile.TemporaryDirectory(prefix="pkgpool-config-identity.") as temporary
     (state / "archive/packages").mkdir(parents=True)
     (state / "archive/repos").mkdir()
     (state / ".config/ahriman/pacman.conf.d").mkdir(parents=True)
-    for directory in ("chroot", "cache", "pacman"):
-        (state / directory).mkdir()
     repo.mkdir(parents=True)
     (state / "ahriman.db").write_bytes(b"synthetic database")
 
