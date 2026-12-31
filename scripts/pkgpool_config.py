@@ -84,8 +84,8 @@ def ahriman_owner(config: dict[str, Any]) -> tuple[int, int]:
     values: list[int] = []
     for key in ("uid", "gid"):
         raw = ahriman.get(key)
-        if isinstance(raw, bool) or not isinstance(raw, int) or raw < 0:
-            raise ConfigError(f"ahriman.{key} must be a non-negative integer")
+        if isinstance(raw, bool) or not isinstance(raw, int) or raw <= 0:
+            raise ConfigError(f"ahriman.{key} must be a positive non-root integer")
         values.append(raw)
     return values[0], values[1]
 
