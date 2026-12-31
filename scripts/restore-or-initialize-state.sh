@@ -29,8 +29,6 @@ export PKGPOOL_REPOSITORY="$REPOSITORY"
 export PKGPOOL_ARCHITECTURE="$ARCHITECTURE"
 export PKGPOOL_RELEASE_TAG="$RELEASE_TAG"
 
-[[ "$REPOSITORY" == nymarea-stable && "$ARCHITECTURE" == x86_64 ]] || die "unsupported repository/architecture"
-[[ "$RELEASE_TAG" == nymarea-stable-x86_64 ]] || die "unsupported initial Release tag"
 [[ -r "$PKGPOOL_CONFIG_FILE" ]] || die "build-only Ahriman config is missing"
 command -v curl >/dev/null 2>&1 || die "curl is required"
 
