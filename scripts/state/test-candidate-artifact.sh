@@ -87,7 +87,7 @@ python3 "$ROOT_DIR/scripts/state/extract-candidate-artifact.py" --config "$PKGPO
 
 # A repository link may not redirect to another State path even when the
 # target remains inside the extraction root.
-REPOSITORY="$REPOSITORY" ARCHITECTURE="$ARCHITECTURE" python3 - "$tmp/invalid-link.tar" <<'PY'
+env REPOSITORY="$REPOSITORY" ARCHITECTURE="$ARCHITECTURE" python3 - "$tmp/invalid-link.tar" <<'PY'
 import io, os, sys, tarfile
 repo_root = f"repository/{os.environ['REPOSITORY']}"
 repo_dir = f"{repo_root}/{os.environ['ARCHITECTURE']}"
