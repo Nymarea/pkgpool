@@ -25,7 +25,7 @@ Search the fork for the Nymarea repository identity and update every applicable 
 
 - `config/ahriman/pkgpool-publish.ini.example`: set the Ahriman GitHub `owner`, `repository`, and `username` to the fork owner/repository.
 - `.github/workflows/build-stable.yml` and `.github/workflows/initialize-ahriman.yml`: change State and Cache image names, repository name, Release tag, and any Nymarea-specific defaults.
-- `scripts/restore-or-initialize-state.sh` and `scripts/verify-release.sh`: change the GitHub Release API repository identity (or configure `PKGPOOL_GITHUB_REPOSITORY` where supported).
+- `config/pkgpool.toml`: set `[github].repository` to the fork's owner/repository slug; the State and Release scripts read it from TOML and do not accept an environment override.
 - `scripts/build-repository.sh`, `scripts/publish-repository.sh`, `scripts/state/publish.sh`, and `scripts/state/verify.sh`: these consume the central repository identity; keep their behavior aligned with the fork's supported-target tuple rather than adding local identity guards.
 - `oci/pkgpool-state/Dockerfile`, `scripts/state/publish.sh`, `scripts/state/publish-cache.sh`, and `docs/`: update source URLs, labels, and image references.
 - `packages/nymarea-keyring/`, `scripts/validate-keyring.sh`, and the key-management/client documentation: replace the package name, keyring filenames, trust records, fingerprints, and install hook for your own key.
