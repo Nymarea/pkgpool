@@ -12,6 +12,10 @@ die() {
 }
 
 command -v gpg >/dev/null 2>&1 || die "gpg is required (install gnupg)"
+command -v python3 >/dev/null 2>&1 || die "Python 3 is required"
+EXPECTED_FINGERPRINT="$(python3 "$ROOT_DIR/scripts/pkgpool-config.py" signing.public_key_fingerprint)" \
+  || die "cannot read the configured signing fingerprint"
+[[ "$EXPECTED_FINGERPRINT" =~ ^[A-F0-9]{40}$ ]] || die "configured signing fingerprint is invalid"
 
 for file in nymarea.gpg nymarea-trusted nymarea-revoked; do
   [[ -f "$KEYRING_DIR/$file" ]] || die "missing keyring asset: $KEYRING_DIR/$file"
@@ -38,6 +42,8 @@ gpg --batch --homedir "$tmp_home" --with-colons --list-keys |
   ' | sort -u >"$tmp_public"
 
 [[ -s "$tmp_public" ]] || die "nymarea.gpg contains no primary public keys"
+grep -Fxq "$EXPECTED_FINGERPRINT" "$tmp_public" \
+  || die "configured signing fingerprint is not present as a primary public key in nymarea.gpg"
 
 secret_listing="$(gpg --batch --homedir "$tmp_home" --with-colons --list-secret-keys 2>/dev/null || true)"
 if grep -q '^sec:' <<<"$secret_listing"; then
@@ -51,6 +57,8 @@ while IFS=: read -r fingerprint trust_level extra; do
 done <"$KEYRING_DIR/nymarea-trusted" | sort -u >"$tmp_trusted"
 
 [[ -s "$tmp_trusted" ]] || die "nymarea-trusted must contain at least one owner-trust record"
+grep -Fxq "$EXPECTED_FINGERPRINT" "$tmp_trusted" \
+  || die "configured signing fingerprint is not present in nymarea-trusted"
 if ! diff -u "$tmp_public" "$tmp_trusted"; then
   die "nymarea-trusted fingerprints must exactly match the primary keys in nymarea.gpg"
 fi
@@ -60,4 +68,4 @@ while IFS= read -r revoked; do
   [[ "$revoked" =~ ^[A-Fa-f0-9]{8,40}$ ]] || die "invalid key ID in nymarea-revoked: $revoked"
 done <"$KEYRING_DIR/nymarea-revoked"
 
-printf 'Nymarea public keyring assets are internally consistent.\n'
+printf 'Public keyring, owner-trust records, and configured signing fingerprint are consistent.\n'
