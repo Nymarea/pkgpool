@@ -8,7 +8,8 @@ readonly ROOT_DIR
 
 # shellcheck source=scripts/lib/pkgpool-config.sh
 source "$ROOT_DIR/scripts/lib/pkgpool-config.sh"
-die() { printf 'error: %s\n' "$*" >&2; exit 1; }
+die() { printf 'error: %s
+' "$*" >&2; exit 1; }
 
 : "${PKGPOOL_STATE_IMAGE:?PKGPOOL_STATE_IMAGE is required}"
 : "${PKGPOOL_STATE_TAG:?PKGPOOL_STATE_TAG is required}"
@@ -18,7 +19,10 @@ die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 : "${PKGPOOL_AHRIMAN_IMAGE_DIGEST:?PKGPOOL_AHRIMAN_IMAGE_DIGEST is required}"
 PKGPOOL_REPOSITORY="$(pkgpool_repository)"
 PKGPOOL_ARCHITECTURE="$(pkgpool_architecture)"
-readonly PKGPOOL_REPOSITORY PKGPOOL_ARCHITECTURE\nAHRIMAN_UID="$(pkgpool_ahriman_uid)"\nAHRIMAN_GID="$(pkgpool_ahriman_gid)"\nreadonly AHRIMAN_UID AHRIMAN_GID
+readonly PKGPOOL_REPOSITORY PKGPOOL_ARCHITECTURE
+AHRIMAN_UID="$(pkgpool_ahriman_uid)"
+AHRIMAN_GID="$(pkgpool_ahriman_gid)"
+readonly AHRIMAN_UID AHRIMAN_GID
 : "${PKGPOOL_STATE_STAGE:?PKGPOOL_STATE_STAGE is required}"
 
 [[ -s "$PKGPOOL_STATE_DIR/ahriman.db" ]] || die "Ahriman database is missing; refusing to snapshot"
@@ -26,7 +30,6 @@ readonly PKGPOOL_REPOSITORY PKGPOOL_ARCHITECTURE\nAHRIMAN_UID="$(pkgpool_ahriman
 [[ ! -e "$PKGPOOL_STATE_DIR/ahriman.db-journal" && ! -e "$PKGPOOL_STATE_DIR/ahriman.db-wal" && ! -e "$PKGPOOL_STATE_DIR/ahriman.db-shm" ]] || die "SQLite journal/WAL/SHM sidecars remain; close Ahriman cleanly before snapshotting"
 [[ "$PKGPOOL_SOURCE_COMMIT" =~ ^[0-9a-f]{40}$ ]] || die "source commit must be a full Git SHA"
 [[ "$PKGPOOL_STATE_STAGE" == candidate || "$PKGPOOL_STATE_STAGE" == published || "$PKGPOOL_STATE_STAGE" == initialized ]] || die "invalid state stage"
-[[ "$PKGPOOL_REPOSITORY" == nymarea-stable && "$PKGPOOL_ARCHITECTURE" == x86_64 ]] || die "unsupported repository/architecture"
 command -v docker >/dev/null 2>&1 || die "Docker is required"
 command -v jq >/dev/null 2>&1 || die "jq is required"
 command -v tar >/dev/null 2>&1 || die "tar is required"
@@ -39,7 +42,7 @@ if [[ -d "$queue" ]]; then
   [[ -z "$queue_entry" ]] || die "Ahriman's transient package queue is not empty: $queue"
 fi
 
-# Restored Ahriman files are owned by UID/GID 643. Create only the stable
+# Restored Ahriman files are owned by the configured service UID/GID. Create only the stable
 # directory skeleton with that owner; do not recursively rewrite State.
 [[ -d "$PKGPOOL_STATE_DIR/archive/packages" ]] || die "authoritative archive/packages directory is missing"
 [[ -d "$PKGPOOL_STATE_DIR/repository/$PKGPOOL_REPOSITORY/$PKGPOOL_ARCHITECTURE" ]] || die "Ahriman repository directory is missing"
@@ -117,7 +120,8 @@ tagged_image="$PKGPOOL_STATE_IMAGE:$PKGPOOL_STATE_TAG"
 if [[ "${PKGPOOL_UPDATE_MAIN:-false}" == "true" && "$PKGPOOL_STATE_STAGE" == "published" ]]; then
   snapshot_pull_output=""
   if snapshot_pull_output="$(docker pull "$tagged_image" 2>&1)"; then
-    printf '%s\n' "$snapshot_pull_output"
+    printf '%s
+' "$snapshot_pull_output"
     container_id="$(docker create "$tagged_image" /bin/true)"
     recovered_manifest="$metadata_dir/recovered-manifest.json"
     docker cp "$container_id:/metadata/manifest.json" "$recovered_manifest"
@@ -139,14 +143,17 @@ if [[ "${PKGPOOL_UPDATE_MAIN:-false}" == "true" && "$PKGPOOL_STATE_STAGE" == "pu
     container_id=""
     docker tag "$tagged_image" "$PKGPOOL_STATE_IMAGE:main"
     docker push "$PKGPOOL_STATE_IMAGE:main"
-    printf 'Recovered State promotion from existing snapshot %s; :main now references the verified run snapshot.\n' "$tagged_image"
+    printf 'Recovered State promotion from existing snapshot %s; :main now references the verified run snapshot.
+' "$tagged_image"
     exit 0
   fi
   if ! grep -Eqi 'manifest unknown|manifest not found|not found: manifest|no such manifest' <<<"$snapshot_pull_output"; then
-    printf '%s\n' "$snapshot_pull_output" >&2
+    printf '%s
+' "$snapshot_pull_output" >&2
     die "could not determine whether the run-scoped State snapshot exists; refusing to rebuild or advance :main"
   fi
-  printf 'No prior State snapshot exists for this run; creating it before advancing :main.\n'
+  printf 'No prior State snapshot exists for this run; creating it before advancing :main.
+'
 fi
 
 # Stream selected authoritative paths into Docker. This avoids a second full
@@ -156,6 +163,8 @@ sudo tar -cf - \
   -C "$PKGPOOL_STATE_DIR" ahriman.db archive/packages archive/repos repository .config/ahriman \
   -C "$metadata_dir" metadata/manifest.json |
   docker build --pull=false \
+    --build-arg "AHRIMAN_UID=$AHRIMAN_UID" \
+    --build-arg "AHRIMAN_GID=$AHRIMAN_GID" \
     --label "org.opencontainers.image.source=https://github.com/Nymarea/pkgpool" \
     --label "org.opencontainers.image.title=Nymarea pkgpool Repository State" \
     --label "org.opencontainers.image.version=$PKGPOOL_AHRIMAN_VERSION" \
@@ -166,4 +175,5 @@ if [[ "${PKGPOOL_UPDATE_MAIN:-false}" == "true" ]]; then
   docker tag "$tagged_image" "$PKGPOOL_STATE_IMAGE:main"
   docker push "$PKGPOOL_STATE_IMAGE:main"
 fi
-printf 'Published Repository State image %s.\n' "$tagged_image"
+printf 'Published Repository State image %s.
+' "$tagged_image"
