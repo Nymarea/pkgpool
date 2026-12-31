@@ -4,6 +4,11 @@ set -Eeuo pipefail
 
 ROOT_DIR="$(cd -- "$(dirname -- "$0")/../.." && pwd -P)"
 readonly ROOT_DIR
+# shellcheck source=scripts/lib/pkgpool-config.sh
+source "$ROOT_DIR/scripts/lib/pkgpool-config.sh"
+AHRIMAN_UID="$(pkgpool_ahriman_uid)"
+AHRIMAN_GID="$(pkgpool_ahriman_gid)"
+readonly AHRIMAN_UID AHRIMAN_GID
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 : "${PKGPOOL_CANDIDATE_ARCHIVE:?PKGPOOL_CANDIDATE_ARCHIVE is required}"
 : "${PKGPOOL_STATE_DIR:?PKGPOOL_STATE_DIR is required}"
