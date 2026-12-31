@@ -6,12 +6,17 @@ ROOT_DIR="$(cd -- "$(dirname -- "$0")/../.." && pwd -P)"
 readonly ROOT_DIR
 AHRIMAN_UID="$(python3 "$ROOT_DIR/scripts/pkgpool-config.py" ahriman.uid)"
 AHRIMAN_GID="$(python3 "$ROOT_DIR/scripts/pkgpool-config.py" ahriman.gid)"
-RUNNER_UID="$(id -u)"
-RUNNER_GID="$(id -g)"
+RUNNER_UID=1000
+RUNNER_GID=1000
+while [[ "$RUNNER_UID" == "$AHRIMAN_UID" ]]; do
+  ((RUNNER_UID += 1))
+done
+while [[ "$RUNNER_GID" == "$AHRIMAN_GID" ]]; do
+  ((RUNNER_GID += 1))
+done
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 
 command -v python3 >/dev/null 2>&1 || die "python3 is required"
-command -v id >/dev/null 2>&1 || die "id is required"
 command -v setpriv >/dev/null 2>&1 || die "setpriv is required"
 command -v chown >/dev/null 2>&1 || die "chown is required"
 command -v stat >/dev/null 2>&1 || die "stat is required"
