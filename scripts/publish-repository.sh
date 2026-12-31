@@ -24,10 +24,8 @@ readonly PKGPOOL_GPG_KEY
 readonly IMAGE="${PKGPOOL_AHRIMAN_IMAGE:?PKGPOOL_AHRIMAN_IMAGE is required}"
 REPOSITORY="$(pkgpool_repository)"
 ARCHITECTURE="$(pkgpool_architecture)"
-readonly REPOSITORY ARCHITECTURE
+readonly REPOSITORY ARCHITECTURE\nAHRIMAN_UID="$(pkgpool_ahriman_uid)"\nAHRIMAN_GID="$(pkgpool_ahriman_gid)"\nAHRIMAN_OWNER="$AHRIMAN_UID:$AHRIMAN_GID"\nreadonly AHRIMAN_UID AHRIMAN_GID AHRIMAN_OWNER
 
-[[ "$REPOSITORY" == nymarea-stable ]] || die "only nymarea-stable is supported"
-[[ "$ARCHITECTURE" == x86_64 ]] || die "only x86_64 is supported"
 [[ "$PKGPOOL_GPG_KEY" =~ ^[A-F0-9]{40}$ ]] || die "PKGPOOL_GPG_KEY must be a full uppercase 40-character fingerprint"
 [[ -s "$PKGPOOL_STATE_DIR/ahriman.db" ]] || die "candidate Ahriman database is missing"
 [[ -r "$PKGPOOL_CONFIG_FILE" ]] || die "publish configuration is missing"
@@ -49,25 +47,25 @@ case "$gnupg_root" in
   "$state_root"/*) die "temporary GnuPG home must be outside Repository State" ;;
 esac
 sudo chmod 0700 "$GNUPGHOME_DIR"
-sudo chown 643:643 "$PKGPOOL_STATE_DIR"
+sudo chown "$AHRIMAN_OWNER" "$PKGPOOL_STATE_DIR"
 
 key_file="$GNUPGHOME_DIR/private-key.asc"
 printf '%s\n' "$PKGPOOL_RELEASE_SIGNING_KEY" | sudo tee "$key_file" >/dev/null
-sudo chown 643:643 "$key_file"
+sudo chown "$AHRIMAN_OWNER" "$key_file"
 sudo chmod 0600 "$key_file"
 install -d -m 0755 "$GNUPGHOME_DIR/bin"
 install -m 0755 "$ROOT_DIR/scripts/ahriman-gpg-wrapper.sh" "$GNUPGHOME_DIR/bin/gpg"
-sudo chown -R 643:643 "$GNUPGHOME_DIR"
+sudo chown -R $AHRIMAN_OWNER "$GNUPGHOME_DIR"
 sudo chmod 0700 "$GNUPGHOME_DIR"
 
-docker run --rm --init --user 643:643 \
+docker run --rm --init --user "$AHRIMAN_OWNER" \
   --entrypoint gpg \
   --env GNUPGHOME=/run/ahriman-gnupg \
   --env PATH=/run/ahriman-gnupg/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin \
   --mount "type=bind,src=$GNUPGHOME_DIR,dst=/run/ahriman-gnupg" \
   "$IMAGE" --batch --import /run/ahriman-gnupg/private-key.asc
 
-key_listing="$(docker run --rm --init --user 643:643 \
+key_listing="$(docker run --rm --init --user "$AHRIMAN_OWNER" \
   --entrypoint gpg \
   --env GNUPGHOME=/run/ahriman-gnupg \
   --env PATH=/run/ahriman-gnupg/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin \
@@ -76,7 +74,7 @@ key_listing="$(docker run --rm --init --user 643:643 \
 awk -F: -v expected="$PKGPOOL_GPG_KEY" '$1 == "fpr" && $10 == expected { found = 1 } END { exit !found }' <<<"$key_listing" || die "the imported GPG secret key fingerprint does not match PKGPOOL_GPG_KEY"
 
 # Ahriman expects its signing key to be ultimately trusted in its GnuPG home.
-printf '%s:6:\n' "$PKGPOOL_GPG_KEY" | docker run --rm --init -i --user 643:643 --entrypoint gpg --env GNUPGHOME=/run/ahriman-gnupg --env PATH=/run/ahriman-gnupg/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin --mount "type=bind,src=$GNUPGHOME_DIR,dst=/run/ahriman-gnupg" "$IMAGE" --batch --import-ownertrust
+printf '%s:6:\n' "$PKGPOOL_GPG_KEY" | docker run --rm --init -i --user "$AHRIMAN_OWNER" --entrypoint gpg --env GNUPGHOME=/run/ahriman-gnupg --env PATH=/run/ahriman-gnupg/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin --mount "type=bind,src=$GNUPGHOME_DIR,dst=/run/ahriman-gnupg" "$IMAGE" --batch --import-ownertrust
 
 docker run --rm --init \
   --entrypoint ahriman \
@@ -96,7 +94,7 @@ docker run --rm --init \
 # detached signatures live beside the canonical archive files, not beside the
 # repository symlinks.
 printf 'Signing canonical package archives...\n'
-docker run --rm --init --user 643:643 \
+docker run --rm --init --user "$AHRIMAN_OWNER" \
   --entrypoint bash \
   --env "PKGPOOL_REPOSITORY=$REPOSITORY" \
   --env "PKGPOOL_ARCHITECTURE=$ARCHITECTURE" \
@@ -134,7 +132,7 @@ for signature_path in "$database_signature" "$database_archive_signature"; do
 done
 
 printf 'Signing the repository database with Ahriman...\n'
-docker run --rm --init --user 643:643 \
+docker run --rm --init --user "$AHRIMAN_OWNER" \
   --entrypoint ahriman \
   --env "AHRIMAN_REPOSITORY=$REPOSITORY" \
   --env "AHRIMAN_ARCHITECTURE=$ARCHITECTURE" \
@@ -164,8 +162,8 @@ fi
 # chown follows symlinks by default. The State validator uses lstat(), so
 # explicitly change the link itself to Ahriman's UID/GID without touching its
 # signed archive target.
-sudo chown -h 643:643 "$database_signature"
-[[ "$(stat -c '%u:%g' "$database_signature")" == "643:643" ]] ||
+sudo chown -h "$AHRIMAN_OWNER" "$database_signature"
+[[ "$(stat -c '%u:%g' "$database_signature")" == "$AHRIMAN_OWNER" ]] ||
   die "canonical pacman database signature link has incorrect ownership"
 [[ -L "$database_signature" ]] ||
   die "canonical pacman database signature link was not created"
@@ -173,7 +171,7 @@ sudo chown -h 643:643 "$database_signature"
   die "canonical pacman database signature link resolves to the wrong file"
 
 printf 'Verifying repository database and package signatures before upload...\n'
-docker run --rm --init --user 643:643 \
+docker run --rm --init --user "$AHRIMAN_OWNER" \
   --entrypoint bash \
   --env "PKGPOOL_REPOSITORY=$REPOSITORY" \
   --env "PKGPOOL_ARCHITECTURE=$ARCHITECTURE" \
@@ -185,7 +183,7 @@ docker run --rm --init --user 643:643 \
   "$IMAGE" /tmp/verify-repository-signatures.sh
 
 printf 'Synchronizing the verified repository with GitHub Releases...\n'
-docker run --rm --init --user 643:643 \
+docker run --rm --init --user "$AHRIMAN_OWNER" \
   --entrypoint ahriman \
   --env "AHRIMAN_REPOSITORY=$REPOSITORY" \
   --env "AHRIMAN_ARCHITECTURE=$ARCHITECTURE" \
