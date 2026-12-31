@@ -10,7 +10,7 @@ AHRIMAN_UID="$(python3 "$ROOT_DIR/scripts/pkgpool-config.py" ahriman.uid)"
 AHRIMAN_GID="$(python3 "$ROOT_DIR/scripts/pkgpool-config.py" ahriman.gid)"
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 
-for command_name in bash realpath tar stat; do
+for command_name in bash realpath tar stat python3; do
   command -v "$command_name" >/dev/null 2>&1 || die "$command_name is required"
 done
 
