@@ -44,7 +44,7 @@ Update affected documentation in the same branch and PR whenever code, configura
 - Environments: `pkgpool-state` and `pkgpool-publish`, both restricted to `main`.
 - Private signing secret: repository Actions secret `PKGPOOL_REPOSITORY_SIGNING_KEY`; the main-only Build workflow explicitly passes it to the trusted reusable publisher.
 - Public signing fingerprint: `config/pkgpool.toml` at `[signing].public_key_fingerprint`; do not duplicate it in GitHub Actions variables.
-- The trusted publisher receives `PKGPOOL_REPOSITORY_SIGNING_KEY` through the declared `workflow_call` secret and maps it to the internal `PKGPOOL_RELEASE_SIGNING_KEY` variable; never map it into the unprivileged Build job.
+- The trusted publisher receives `PKGPOOL_REPOSITORY_SIGNING_KEY` through the declared `workflow_call` secret and maps it to the internal `PKGPOOL_RELEASE_SIGNING_KEY` variable; never map it into the credential-isolated Build job.
 - Never reintroduce the legacy repository-level `PKGPOOL_GPG_PRIVATE_KEY`.
 - Never ask the user to paste a secret or private key into chat. Do not inspect or print secret values.
 - Documentation-only changes must not trigger package builds. Never dispatch a full build or bootc compilation unless explicitly requested.
