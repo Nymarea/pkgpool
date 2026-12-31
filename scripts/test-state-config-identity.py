@@ -23,6 +23,8 @@ with tempfile.TemporaryDirectory(prefix="pkgpool-config-identity.") as temporary
     temp = Path(temporary)
     config = temp / "alternate.toml"
     source = CONFIG.read_text(encoding="utf-8")
+    source = source.replace('release_tag = "nymarea-stable-x86_64"', 'release_tag = "example-stable-aarch64"', 1)
+    source = source.replace('release_tag = "nymarea-stable-x86_64"', 'release_tag = "example-stable-aarch64"', 1)
     source = source.replace('name = "nymarea-stable"', 'name = "example-stable"', 1)
     source = source.replace('architecture = "x86_64"', 'architecture = "aarch64"', 1)
     source = source.replace('name = "nymarea-stable"', 'name = "example-stable"', 1)
