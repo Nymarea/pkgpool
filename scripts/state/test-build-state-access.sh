@@ -10,7 +10,7 @@ RUNNER_UID="$(id -u)"
 RUNNER_GID="$(id -g)"
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 
-command -v setpriv >/dev/null 2>&1 || die "setpriv is required"
+command -v python3 >/dev/null 2>&1 || die "python3 is required"\ncommand -v id >/dev/null 2>&1 || die "id is required"\ncommand -v setpriv >/dev/null 2>&1 || die "setpriv is required"
 command -v chown >/dev/null 2>&1 || die "chown is required"
 command -v stat >/dev/null 2>&1 || die "stat is required"
 
