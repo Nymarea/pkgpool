@@ -10,8 +10,7 @@ readonly ROOT_DIR
 # shellcheck source=scripts/lib/pkgpool-config.sh
 source "$ROOT_DIR/scripts/lib/pkgpool-config.sh"
 
-die() { printf 'error: %s
-' "$*" >&2; exit 1; }
+die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 
 : "${PKGPOOL_STATE_DIR:?PKGPOOL_STATE_DIR is required}"
 : "${PKGPOOL_CONFIG_FILE:?PKGPOOL_CONFIG_FILE is required}"
@@ -55,8 +54,7 @@ sudo chmod 0700 "$GNUPGHOME_DIR"
 sudo chown "$AHRIMAN_OWNER" "$PKGPOOL_STATE_DIR"
 
 key_file="$GNUPGHOME_DIR/private-key.asc"
-printf '%s
-' "$PKGPOOL_RELEASE_SIGNING_KEY" | sudo tee "$key_file" >/dev/null
+printf '%s\n' "$PKGPOOL_RELEASE_SIGNING_KEY" | sudo tee "$key_file" >/dev/null
 sudo chown "$AHRIMAN_OWNER" "$key_file"
 sudo chmod 0600 "$key_file"
 install -d -m 0755 "$GNUPGHOME_DIR/bin"
@@ -80,8 +78,7 @@ key_listing="$(docker run --rm --init --user "$AHRIMAN_OWNER" \
 awk -F: -v expected="$PKGPOOL_GPG_KEY" '$1 == "fpr" && $10 == expected { found = 1 } END { exit !found }' <<<"$key_listing" || die "the imported GPG secret key fingerprint does not match PKGPOOL_GPG_KEY"
 
 # Ahriman expects its signing key to be ultimately trusted in its GnuPG home.
-printf '%s:6:
-' "$PKGPOOL_GPG_KEY" | docker run --rm --init -i --user "$AHRIMAN_OWNER" --entrypoint gpg --env GNUPGHOME=/run/ahriman-gnupg --env PATH=/run/ahriman-gnupg/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin --mount "type=bind,src=$GNUPGHOME_DIR,dst=/run/ahriman-gnupg" "$IMAGE" --batch --import-ownertrust
+printf '%s:6:\n' "$PKGPOOL_GPG_KEY" | docker run --rm --init -i --user "$AHRIMAN_OWNER" --entrypoint gpg --env GNUPGHOME=/run/ahriman-gnupg --env PATH=/run/ahriman-gnupg/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin --mount "type=bind,src=$GNUPGHOME_DIR,dst=/run/ahriman-gnupg" "$IMAGE" --batch --import-ownertrust
 
 docker run --rm --init \
   --entrypoint ahriman \
@@ -100,8 +97,7 @@ docker run --rm --init \
 # archive/packages. Keep Nymarea's narrow signer for package signatures so the
 # detached signatures live beside the canonical archive files, not beside the
 # repository symlinks.
-printf 'Signing canonical package archives...
-'
+printf 'Signing canonical package archives...\n'
 docker run --rm --init --user "$AHRIMAN_OWNER" \
   --entrypoint bash \
   --env "PKGPOOL_REPOSITORY=$REPOSITORY" \
@@ -139,8 +135,7 @@ for signature_path in "$database_signature" "$database_archive_signature"; do
   sudo rm -f -- "$signature_path"
 done
 
-printf 'Signing the repository database with Ahriman...
-'
+printf 'Signing the repository database with Ahriman...\n'
 docker run --rm --init --user "$AHRIMAN_OWNER" \
   --entrypoint ahriman \
   --env "AHRIMAN_REPOSITORY=$REPOSITORY" \
@@ -179,8 +174,7 @@ sudo chown -h "$AHRIMAN_OWNER" "$database_signature"
 [[ "$(realpath -e -- "$database_signature")" == "$(realpath -e -- "$database_archive_signature")" ]] ||
   die "canonical pacman database signature link resolves to the wrong file"
 
-printf 'Verifying repository database and package signatures before upload...
-'
+printf 'Verifying repository database and package signatures before upload...\n'
 docker run --rm --init --user "$AHRIMAN_OWNER" \
   --entrypoint bash \
   --env "PKGPOOL_REPOSITORY=$REPOSITORY" \
@@ -192,8 +186,7 @@ docker run --rm --init --user "$AHRIMAN_OWNER" \
   --mount "type=bind,src=$ROOT_DIR/scripts/verify-repository-signatures.sh,dst=/tmp/verify-repository-signatures.sh,readonly" \
   "$IMAGE" /tmp/verify-repository-signatures.sh
 
-printf 'Synchronizing the verified repository with GitHub Releases...
-'
+printf 'Synchronizing the verified repository with GitHub Releases...\n'
 docker run --rm --init --user "$AHRIMAN_OWNER" \
   --entrypoint ahriman \
   --env "AHRIMAN_REPOSITORY=$REPOSITORY" \
