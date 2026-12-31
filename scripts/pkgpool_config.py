@@ -47,6 +47,7 @@ def repository_identity(config: dict[str, Any]) -> tuple[str, str]:
     repository = _table(config, "repository")
     name = _required_string(repository, "name", "repository")
     architecture = _required_string(repository, "architecture", "repository")
+    release_tag = _required_string(repository, "release_tag", "repository")
     if not REPOSITORY_TOKEN.fullmatch(name):
         raise ConfigError("repository.name contains unsupported characters")
     if not ARCHITECTURE_TOKEN.fullmatch(architecture):
@@ -55,21 +56,24 @@ def repository_identity(config: dict[str, Any]) -> tuple[str, str]:
     targets = repository.get("supported_targets")
     if not isinstance(targets, list) or not targets:
         raise ConfigError("repository.supported_targets must contain at least one supported target")
-    allowed: set[tuple[str, str]] = set()
+    allowed: set[tuple[str, str, str]] = set()
     for index, target in enumerate(targets):
         if not isinstance(target, dict):
             raise ConfigError(f"repository.supported_targets[{index}] must be a table")
         target_name = _required_string(target, "name", f"repository.supported_targets[{index}]")
         target_arch = _required_string(target, "architecture", f"repository.supported_targets[{index}]")
-        if not REPOSITORY_TOKEN.fullmatch(target_name) or not ARCHITECTURE_TOKEN.fullmatch(target_arch):
+        target_release_tag = _required_string(target, "release_tag", f"repository.supported_targets[{index}]")
+        if (not REPOSITORY_TOKEN.fullmatch(target_name)
+                or not ARCHITECTURE_TOKEN.fullmatch(target_arch)
+                or not REPOSITORY_TOKEN.fullmatch(target_release_tag)):
             raise ConfigError(f"repository.supported_targets[{index}] contains an invalid identity")
-        pair = (target_name, target_arch)
-        if pair in allowed:
-            raise ConfigError(f"duplicate supported repository target: {target_name}/{target_arch}")
-        allowed.add(pair)
-    if (name, architecture) not in allowed:
+        target = (target_name, target_arch, target_release_tag)
+        if target in allowed:
+            raise ConfigError(f"duplicate supported repository target: {target_name}/{target_arch}/{target_release_tag}")
+        allowed.add(target)
+    if (name, architecture, release_tag) not in allowed:
         raise ConfigError(
-            f"unsupported repository target {name}/{architecture}; "
+            f"unsupported repository target {name}/{architecture}/{release_tag}; "
             "the selected identity must exactly match repository.supported_targets"
         )
     return name, architecture
