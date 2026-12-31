@@ -31,7 +31,7 @@ sudo systemctl start docker
 bash scripts/check.sh
 ```
 
-The helper does not enable Docker at boot or change group membership. If Docker is unavailable, the suite reports that the Cache OCI round-trip was skipped; all other checks still run. The suite prompts for `sudo` once and elevates only tests that must create UID/GID 643 ownership, switch identities, or build a package as an unprivileged account. Ordinary static checks and metadata tests run as the invoking user. Ahriman profile validation in hosted CI uses the pinned Ahriman container image.
+The helper does not enable Docker at boot or change group membership. If Docker is unavailable, the suite reports that the Cache OCI round-trip was skipped; all other checks still run. The suite prompts for `sudo` once and elevates only tests that must create the configured Ahriman UID/GID ownership, switch identities, or build a package as an unprivileged account. Ordinary static checks and metadata tests run as the invoking user. Ahriman profile validation in hosted CI uses the pinned Ahriman container image.
 
 ## 2. Prepare a clean branch
 
@@ -56,7 +56,7 @@ Search existing scripts and tests before introducing a helper. Prefer extending 
 
 ## 4. Shared repository configuration
 
-`config/pkgpool.toml` is the source of truth for repository identity, the GitHub repository slug, the public key fingerprint and download URL, the Release server template, and client-side pacman paths and signature policy. Python tooling reads scalar values through `scripts/pkgpool-config.py`; host-side Bash entrypoints use `scripts/lib/pkgpool-config.sh` for the same values and their explicit environment overrides. Container-side signing and verification helpers receive repository identity through their caller environment. The standalone end-user installer is intentionally independent of the checkout and pins the public bootstrap values; `scripts/test-repository-installer.sh` verifies they remain synchronized with the TOML source of truth. Ahriman-specific configuration remains under `config/ahriman/`, while GitHub permissions, environments, and secrets remain in workflow definitions and GitHub settings.
+`config/pkgpool.toml` is the source of truth for the selected repository name, architecture and Release tag; the exact supported target tuples; the Ahriman service UID/GID and supported image identities; the GitHub repository slug; the public key fingerprint and download URL; the Release server template; and client-side pacman paths and signature policy. Python validators import the shared parser and policy checks in `scripts/pkgpool_config.py`; `scripts/pkgpool-config.py` is the scalar CLI for shell and workflow callers. Host-side Bash entrypoints use `scripts/lib/pkgpool-config.sh` and read the same TOML. Repository identity and GitHub slug are deliberately not environment-overridable. `PKGPOOL_TOML_CONFIG` selects an alternate TOML file only for controlled tests or explicit alternate configurations. Container-side signing helpers receive the already-validated repository identity from their caller. The standalone end-user installer is intentionally independent of the checkout and pins the public bootstrap values; `scripts/test-repository-installer.sh` verifies they remain synchronized with the TOML source of truth. Ahriman profile configuration remains under `config/ahriman/`, while its service identity is centralized in TOML. GitHub permissions, environments, and secrets remain in workflow definitions and GitHub settings.
 
 ## 5. CI trigger and runner-cost boundaries
 
@@ -74,7 +74,7 @@ bash scripts/check.sh
 
 It performs shell syntax and ShellCheck checks, actionlint, configuration and installer regression tests, State/Cache safety and recovery tests, package metadata validation, signing-isolation and Release verification tests, and a small keyring package build/inspection. The mocked State-context test always runs; the real Cache OCI round-trip runs only when the daemon is available.
 
-For an individual shell script, use:
+The build orchestrator normally reads package sources from `packages/`. `PKGPOOL_PACKAGES_DIR` is a controlled source-directory override used by synthetic package fixtures in lifecycle tests; the selected directory is canonicalized and mounted read-only into the Ahriman container.\n\nFor an individual shell script, use:
 
 ```sh
 bash -n scripts/path/to-script.sh
