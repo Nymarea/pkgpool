@@ -80,13 +80,14 @@ A keyring package cannot establish trust in the key that signs that same package
 
 ## First-install bootstrap
 
-The recommended path is the reviewed installer script in this repository. It downloads the public key over HTTPS, checks the exact primary fingerprint from `config/pkgpool.toml`, imports and locally trusts the key, writes a strict pacman repository drop-in, and installs the keyring package:
+The recommended path is the standalone installer. Download it over HTTPS, review it, independently verify the fingerprint, and then run it; no Git checkout is required:
 
 ```sh
-git clone --depth 1 https://github.com/Nymarea/pkgpool.git
-cd pkgpool
-less scripts/install-repository.sh
-sudo bash scripts/install-repository.sh
+curl --fail --location --proto '=https' --tlsv1.2 \\
+  --output nymarea-install.sh \\
+  https://raw.githubusercontent.com/Nymarea/pkgpool/main/scripts/install-repository.sh
+less nymarea-install.sh
+sudo bash nymarea-install.sh
 ```
 
 Read the script before running it. The expected fingerprint is `4A27CE5E2C48FEDD643E7C3F5700D60C23B28F76`; verify this value through an independently trusted Nymarea channel. The script refuses to continue if the downloaded key does not contain exactly that primary fingerprint.
