@@ -13,7 +13,7 @@ die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 : "${PKGPOOL_AHRIMAN_VERSION:?PKGPOOL_AHRIMAN_VERSION is required}"
 PKGPOOL_REPOSITORY="$(pkgpool_repository)"
 PKGPOOL_ARCHITECTURE="$(pkgpool_architecture)"
-readonly PKGPOOL_REPOSITORY PKGPOOL_ARCHITECTURE
+readonly PKGPOOL_REPOSITORY PKGPOOL_ARCHITECTURE\nPKGPOOL_TOML_CONFIG_PATH="$(pkgpool_toml_config_path)"\nreadonly PKGPOOL_TOML_CONFIG_PATH
 [[ -s "$PKGPOOL_STATE_MANIFEST" ]] || die "state manifest is missing"
 command -v jq >/dev/null 2>&1 || die "jq is required"
 command -v sudo >/dev/null 2>&1 || die "sudo is required"
@@ -83,7 +83,7 @@ if [[ -n "${PKGPOOL_STATE_DIR:-}" ]]; then
     [[ -d "$PKGPOOL_STATE_DIR/repository/$PKGPOOL_REPOSITORY/$PKGPOOL_ARCHITECTURE" ]] || die "Repository State metadata directory is missing"
     [[ -d "$PKGPOOL_STATE_DIR/.config/ahriman" ]] || die "generated Ahriman service configuration is missing"
     [[ -d "$PKGPOOL_STATE_DIR/.config/ahriman/pacman.conf.d" ]] || die "Ahriman devtools pacman configuration directory is missing"
-    sudo python3 "$ROOT_DIR/scripts/state/validate-state-tree.py" --permissions "$PKGPOOL_STATE_DIR"
+    sudo python3 "$ROOT_DIR/scripts/state/validate-state-tree.py" --permissions --config "$PKGPOOL_TOML_CONFIG_PATH" "$PKGPOOL_STATE_DIR"
   fi
 fi
 
