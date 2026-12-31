@@ -4,7 +4,7 @@ PKGPOOL_CONFIG_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd -P
 readonly PKGPOOL_CONFIG_ROOT
 
 pkgpool_toml_config_path() {
-  printf '%s\\n' "${PKGPOOL_TOML_CONFIG:-$PKGPOOL_CONFIG_ROOT/config/pkgpool.toml}"
+  printf '%s\n' "${PKGPOOL_TOML_CONFIG:-$PKGPOOL_CONFIG_ROOT/config/pkgpool.toml}"
 }
 
 pkgpool_config_value() {
