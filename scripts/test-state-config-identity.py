@@ -89,6 +89,35 @@ with tempfile.TemporaryDirectory(prefix="pkgpool-config-identity.") as temporary
     assert result.returncode == 0, result.stderr
     assert (destination / "repository/example-stable/aarch64").is_dir()
 
+    # Manifest verification must use the same TOML identity, not a duplicated
+    # Nymarea literal in the shell verifier.
+    manifest = temp / "state-manifest.json"
+    manifest.write_text(json.dumps({
+        "schema_version": 2,
+        "kind": "state",
+        "ahriman_version": "2.24.0",
+        "ahriman_image_digest": "sha256:0123456789abcdef",
+        "repository_root": "/var/lib/ahriman",
+        "source_commit": "0123456789abcdef0123456789abcdef01234567",
+        "workflow_run_id": "123",
+        "workflow_run_attempt": "1",
+        "stage": "candidate",
+        "repositories": [{"name": "example-stable", "architecture": "aarch64"}],
+    }), encoding="utf-8")
+    verifier_env = os.environ.copy()
+    verifier_env.update({
+        "PKGPOOL_TOML_CONFIG": str(config),
+        "PKGPOOL_STATE_MANIFEST": str(manifest),
+        "PKGPOOL_AHRIMAN_VERSION": "2.24.0",
+        "PKGPOOL_AHRIMAN_IMAGE_DIGEST": "sha256:0123456789abcdef",
+    })
+    result = run(["bash", str(ROOT / "scripts/state/verify.sh")], env=verifier_env)
+    assert result.returncode == 0, result.stderr
+    manifest.write_text(manifest.read_text(encoding="utf-8").replace(
+        '"name": "example-stable"', '"name": "nymarea-stable"'), encoding="utf-8")
+    result = run(["bash", str(ROOT / "scripts/state/verify.sh")], env=verifier_env)
+    assert result.returncode != 0
+
     # A selected identity not present as an exact supported pair must fail closed.
     unsupported = temp / "unsupported.toml"
     unsupported.write_text(source.replace('architecture = "aarch64"', 'architecture = "x86_64"', 1),
