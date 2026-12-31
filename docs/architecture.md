@@ -8,7 +8,7 @@ Core invariants:
 
 1. Repository State is authoritative; Build Cache is optional and disposable.
 2. A failed Build or Publish run never advances canonical State `:main`.
-3. PKGBUILD execution never receives signing material, GHCR write access, or Release-write permission.
+3. PKGBUILD execution never receives signing material, GHCR write access, or Release-write permission. Only the Ahriman `package-add --now` container receives the documented `SYS_ADMIN` capability and `/sys/fs/cgroup` bind mount; routine Ahriman commands do not, and Docker `--privileged` is never used.
 4. The trusted Publish job never executes PKGBUILDs.
 5. The public Release is verified before State promotion.
 6. State writers are serialized by a shared concurrency group.
@@ -29,7 +29,7 @@ Core invariants:
 | Runner | Ephemeral GitHub-hosted `ubuntu-24.04` |
 | Package bases | `bootc`, `nymarea-keyring` |
 
-Testing and aarch64 are reserved, not published targets. The Ahriman image is pinned by digest and must be upgraded deliberately after reviewing release notes and State/Cache compatibility.
+Testing and aarch64 are reserved, not published targets. The selected repository name, architecture, and Release tag are read from `config/pkgpool.toml` and validated as one explicit `repository.supported_targets` tuple. The Ahriman service UID/GID also come from this file. The Ahriman image is pinned by digest and must be upgraded deliberately after reviewing release notes and State/Cache compatibility.
 
 ## Source layout
 
@@ -131,7 +131,7 @@ Both Environments must restrict deployments to `main`:
 | `pkgpool-state` | Initial State creation and trusted candidate staging |
 | `pkgpool-publish` | Signed Release publication |
 
-The private key is stored as repository Actions secret `PKGPOOL_REPOSITORY_SIGNING_KEY` and explicitly passed only to the trusted reusable publisher; it is not mapped into the unprivileged Build job. The `pkgpool-publish` Environment remains a main-only deployment gate. The public fingerprint is the single-source value in `config/pkgpool.toml` (`[signing].public_key_fingerprint`). Remove obsolete `PKGPOOL_RELEASE_SIGNING_KEY` Environment and `PKGPOOL_GPG_PRIVATE_KEY` repository secrets after migration. Never put signing material in Git, artifacts, OCI images, Cache, Releases, or logs.
+The private key is stored as repository Actions secret `PKGPOOL_REPOSITORY_SIGNING_KEY` and explicitly passed only to the trusted reusable publisher; it is not mapped into the credential-isolated Build job. The `pkgpool-publish` Environment remains a main-only deployment gate. The public fingerprint is the single-source value in `config/pkgpool.toml` (`[signing].public_key_fingerprint`). Remove obsolete `PKGPOOL_RELEASE_SIGNING_KEY` Environment and `PKGPOOL_GPG_PRIVATE_KEY` repository secrets after migration. Never put signing material in Git, artifacts, OCI images, Cache, Releases, or logs.
 
 ## Concurrency and promotion
 
