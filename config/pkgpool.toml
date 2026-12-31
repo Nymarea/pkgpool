@@ -14,8 +14,8 @@ name = "nymarea-stable"
 architecture = "x86_64"
 
 [ahriman]
-uid = "643"
-gid = "643"
+uid = 643
+gid = 643
 
 [signing]
 public_key_fingerprint = "4A27CE5E2C48FEDD643E7C3F5700D60C23B28F76"
