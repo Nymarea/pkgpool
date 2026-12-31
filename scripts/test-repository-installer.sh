@@ -22,7 +22,7 @@ GITHUB_REPOSITORY="$(config_value github.repository)"
 REPOSITORY_CONFIG="$(config_value client.repository_config_path)"
 PACMAN_CONFIG="$(config_value client.pacman_config_path)"
 SIGNATURE_POLICY="$(config_value client.signature_policy)"
-RELEASE_BASE="https://github.com/$GITHUB_REPOSITORY/releases/download"
+RELEASE_SERVER="https://github.com/$GITHUB_REPOSITORY/releases/download/\$repo-\$arch"
 
 [[ "$RELEASE_TAG" == "$REPOSITORY_NAME-$ARCHITECTURE" ]] || {
   printf 'error: standalone installer URL scheme no longer matches the configured Release tag\n' >&2
