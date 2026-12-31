@@ -5,7 +5,6 @@
 name = "nymarea-stable"
 architecture = "x86_64"
 release_tag = "nymarea-stable-x86_64"
-release_server = "https://github.com/Nymarea/pkgpool/releases/download/$repo-$arch"
 
 # Explicitly supported repository/architecture pairs. The selected identity
 # must match one complete pair; separate name/architecture lists are unsafe.
