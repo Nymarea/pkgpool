@@ -3,8 +3,12 @@
 PKGPOOL_CONFIG_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd -P)"
 readonly PKGPOOL_CONFIG_ROOT
 
+pkgpool_toml_config_path() {
+  printf '%s\\n' "${PKGPOOL_TOML_CONFIG:-$PKGPOOL_CONFIG_ROOT/config/pkgpool.toml}"
+}
+
 pkgpool_config_value() {
-  python "$PKGPOOL_CONFIG_ROOT/scripts/pkgpool-config.py" "$1"
+  python "$PKGPOOL_CONFIG_ROOT/scripts/pkgpool-config.py" --config "$(pkgpool_toml_config_path)" "$1"
 }
 
 # Repository identity is configuration, not an environment override. Every
