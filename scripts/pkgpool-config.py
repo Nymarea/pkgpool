@@ -7,7 +7,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from pkgpool_config import ConfigError, DEFAULT_CONFIG, load_config, read_value, repository_identity, ahriman_owner
+from pkgpool_config import ConfigError, load_config, read_value, repository_identity, ahriman_owner
 
 
 def main() -> int:
