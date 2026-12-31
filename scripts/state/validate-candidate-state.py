@@ -62,7 +62,7 @@ root = state_arg.resolve(strict=True)
 packages_root = (root / "archive/packages").resolve(strict=True)
 repository_dir = root / "repository" / repository / architecture
 if not repository_dir.is_dir() or repository_dir.is_symlink():
-    fail("stable x86_64 repository directory is missing")
+    fail(f"configured repository directory is missing: {repository}/{architecture}")
 
 package_links = []
 for entry in repository_dir.iterdir():
