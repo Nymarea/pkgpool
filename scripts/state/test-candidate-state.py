@@ -59,7 +59,7 @@ with tempfile.TemporaryDirectory(prefix="pkgpool-candidate-state.") as directory
     missing_update = run(state, metadata)
     if missing_update.returncode == 0:
         raise SystemExit("candidate State without an updated package repository link was accepted")
-    (repo / updated_file.name).symlink_to("../../../archive/packages/b/bootc/" + updated_file.name)
+    (repo / updated_file.name).symlink_to("../../../archive/packages/d/demo/" + updated_file.name)
 
     (repo / retired_file.name).symlink_to("../../../archive/packages/r/retired/" + retired_file.name)
     stale_retirement = run(state, metadata)
