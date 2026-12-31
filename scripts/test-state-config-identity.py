@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -29,10 +30,20 @@ with tempfile.TemporaryDirectory(prefix="pkgpool-config-identity.") as temporary
     source = source.replace('architecture = "x86_64"', 'architecture = "aarch64"', 1)
     source = source.replace('name = "nymarea-stable"', 'name = "example-stable"', 1)
     source = source.replace('architecture = "x86_64"', 'architecture = "aarch64"', 1)
+    test_uid = os.getuid() or 1001
+    test_gid = os.getgid() or 1001
+    source = re.sub(r"(?m)^uid = [0-9]+$", f"uid = {test_uid}", source)
+    source = re.sub(r"(?m)^gid = [0-9]+$", f"gid = {test_gid}", source)
     config.write_text(source, encoding="utf-8")
 
     # The shared CLI must expose the selected identity from the alternate TOML.
-    for key, expected in (("repository.name", "example-stable"), ("repository.architecture", "aarch64")):
+    for key, expected in (
+        ("repository.name", "example-stable"),
+        ("repository.architecture", "aarch64"),
+        ("repository.release_tag", "example-stable-aarch64"),
+        ("ahriman.uid", str(test_uid)),
+        ("ahriman.gid", str(test_gid)),
+    ):
         result = run([sys.executable, str(ROOT / "scripts/pkgpool-config.py"), "--config", str(config), key])
         assert result.returncode == 0, result.stderr
         assert result.stdout.strip() == expected
@@ -47,8 +58,11 @@ with tempfile.TemporaryDirectory(prefix="pkgpool-config-identity.") as temporary
 
     # The tree validator must derive its required repository path and aliases
     # from the alternate TOML rather than the Nymarea production identity.
-    result = run([sys.executable, str(ROOT / "scripts/state/validate-state-tree.py"),
-                  "--config", str(config), str(state)])
+    tree_args = [sys.executable, str(ROOT / "scripts/state/validate-state-tree.py"),
+                 "--config", str(config)]
+    if os.getuid() > 0:
+        tree_args.append("--permissions")
+    result = run([*tree_args, str(state)])
     assert result.returncode == 0, result.stderr
 
     # Candidate metadata validation must inspect the same configured repository.
