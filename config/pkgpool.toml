@@ -12,6 +12,7 @@ release_server = "https://github.com/Nymarea/pkgpool/releases/download/$repo-$ar
 [[repository.supported_targets]]
 name = "nymarea-stable"
 architecture = "x86_64"
+release_tag = "nymarea-stable-x86_64"
 
 [ahriman]
 uid = 643
