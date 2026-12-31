@@ -121,7 +121,7 @@ with tempfile.TemporaryDirectory(prefix="pkgpool-config-identity.") as temporary
     verifier_env = os.environ.copy()
     verifier_env.update({
         "PKGPOOL_TOML_CONFIG": str(config),
-        "PKGPOOL_STATE_MANIFEST": str(manifest),
+        "PKGPOOL_STATE_MANIFEST": str(manifest),\n        "PKGPOOL_STATE_DIR": str(state),
         "PKGPOOL_AHRIMAN_VERSION": "2.24.0",
         "PKGPOOL_AHRIMAN_IMAGE_DIGEST": "sha256:0123456789abcdef",
     })
