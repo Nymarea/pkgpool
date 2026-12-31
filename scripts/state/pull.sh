@@ -25,6 +25,11 @@ readonly IMAGE="$PKGPOOL_STATE_IMAGE:$PULL_TAG"
 REPOSITORY="$(pkgpool_repository)"
 ARCHITECTURE="$(pkgpool_architecture)"
 readonly REPOSITORY ARCHITECTURE
+AHRIMAN_UID="$(pkgpool_ahriman_uid)"
+AHRIMAN_GID="$(pkgpool_ahriman_gid)"
+readonly AHRIMAN_UID AHRIMAN_GID
+PKGPOOL_TOML_CONFIG_PATH="$(pkgpool_toml_config_path)"
+readonly PKGPOOL_TOML_CONFIG_PATH
 state_parent="$(dirname -- "$PKGPOOL_STATE_DIR")"
 manifest_parent="$(dirname -- "$PKGPOOL_STATE_MANIFEST")"
 
@@ -93,14 +98,14 @@ for required_dir in "$repository_dir" "$repository_name_dir" "$repository_arch_d
   [[ -d "$required_dir" ]] || die "State image is missing required writable directory: $required_dir"
 done
 
-# Repository State has a strict ownership contract: UID/GID 643 owns all
+# Repository State has a strict ownership contract: the configured Ahriman UID/GID owns all
 # authoritative files and directories; every directory Ahriman mutates is
 # owner-writable/searchable. Never rewrite Cache/chroot ownership here.
-sudo chown 643:643 "$staging_dir" "$staging_dir/ahriman.db"
+sudo chown "$AHRIMAN_UID:$AHRIMAN_GID" "$staging_dir" "$staging_dir/ahriman.db"
 for state_path in "$archive_dir" "$repository_dir" "$staging_dir/.config"; do
-  sudo find "$state_path" -type d -exec chown 643:643 {} + -exec chmod u+rwx {} +
-  sudo find "$state_path" -type f -exec chown 643:643 {} +
-  sudo find "$state_path" -type l -exec chown -h 643:643 {} +
+  sudo find "$state_path" -type d -exec chown "$AHRIMAN_UID:$AHRIMAN_GID" {} + -exec chmod u+rwx {} +
+  sudo find "$state_path" -type f -exec chown "$AHRIMAN_UID:$AHRIMAN_GID" {} +
+  sudo find "$state_path" -type l -exec chown -h "$AHRIMAN_UID:$AHRIMAN_GID" {} +
 done
 sudo chmod u+rwx "$staging_dir"
 sudo chmod u+rw "$staging_dir/ahriman.db"
@@ -112,14 +117,14 @@ state_owner="$(stat -c '%u:%g' "$staging_dir")"
 database_owner="$(stat -c '%u:%g' "$staging_dir/ahriman.db")"
 root_permissions="$(stat -c '%A' "$staging_dir")"
 database_permissions="$(stat -c '%A' "$staging_dir/ahriman.db")"
-[[ "$state_owner" == "643:643" ]] || die "State root ownership is not 643:643: $state_owner"
-[[ "$database_owner" == "643:643" ]] || die "SQLite database ownership is not 643:643: $database_owner"
+[[ "$state_owner" == "$AHRIMAN_UID:$AHRIMAN_GID" ]] || die "State root ownership is not $AHRIMAN_UID:$AHRIMAN_GID: $state_owner"
+[[ "$database_owner" == "$AHRIMAN_UID:$AHRIMAN_GID" ]] || die "SQLite database ownership is not $AHRIMAN_UID:$AHRIMAN_GID: $database_owner"
 [[ "${root_permissions:1:3}" == "rwx" ]] || die "State root must grant owner rwx permissions: $root_permissions"
 [[ "${database_permissions:1:2}" == "rw" ]] || die "SQLite database must grant owner read/write permissions: $database_permissions"
 
 # Validate canonical symlink destinations, required State layout, and the
 # complete UID/GID/write contract before publishing the restore manifest.
-sudo python3 "$ROOT_DIR/scripts/state/validate-state-tree.py" --permissions "$staging_dir"
+sudo python3 "$ROOT_DIR/scripts/state/validate-state-tree.py" --permissions --config "$PKGPOOL_TOML_CONFIG_PATH" "$staging_dir"
 
 # Recheck the destination immediately before commit. Publish the manifest first;
 # if the final directory rename fails, cleanup removes the manifest as well.

@@ -22,11 +22,11 @@ The State image must be sufficient to restore Ahriman's published repository and
 
 The archive and repository directories are one consistency unit. Repository package entries may be symlinks into `archive/packages`; preserve both trees and their symlinks.
 
-Generated `.config/ahriman` files are created by Ahriman's `service-setup`. They are part of State because they describe the initialized service configuration. The pinned Ahriman 2.24.0 container runs as UID/GID `643:643`; initialization invokes `service-setup` as that service user and does not require Docker `--privileged`.
+Generated `.config/ahriman` files are created by Ahriman's `service-setup`. They are part of State because they describe the initialized service configuration. The pinned Ahriman 2.24.0 container currently uses UID/GID `643:643`, declared centrally in `config/pkgpool.toml` under `[ahriman]`. Initialization and configuration validation do not require Docker `--privileged`.
 
 ## Permission and symlink contract
 
-Ahriman runs as UID/GID `643:643`. The State root, SQLite database, archive, repository, and generated configuration are restored with that owner. All directories under `archive/packages`, `archive/repos`, `repository`, and `.config/ahriman` must be owner-writable/searchable; regular State files must remain owner-readable. Restore normalizes directory ownership and write/search bits without recursively changing package-file modes. Disposable Cache ownership is not rewritten by the State restore path.
+Ahriman currently runs as UID/GID `643:643`, read from `[ahriman].uid` and `[ahriman].gid` in `config/pkgpool.toml` and validated against the explicit `[[ahriman.supported_identities]]` list. The pair must match the pinned image's actual service account. The State root, SQLite database, archive, repository, generated configuration, and State OCI layer ownership all derive from those values. All directories under `archive/packages`, `archive/repos`, `repository`, and `.config/ahriman` must be owner-writable/searchable; regular State files must remain owner-readable. Restore normalizes directory ownership and write/search bits without recursively changing package-file modes. Disposable Cache ownership is not rewritten by the State restore path.
 
 Repository symlinks are constrained to the repository architecture directory:
 
@@ -35,7 +35,7 @@ Repository symlinks are constrained to the repository architecture directory:
 - No other repository symlink, nested repository directory, special file, or unexpected repository asset is accepted.
 - Symlinks are not permitted in `archive` or generated configuration. `.config/` must contain only the canonical `ahriman/` directory; every entry below `.config/ahriman/` is checked for expected UID/GID when permission validation is enabled. Cache symlinks must remain inside their own Cache root; absolute symlinks are permitted only inside the devtools chroot, where they are interpreted after chroot.
 
-The shared `validate-state-tree.py` validator applies the same layout, inventory, link, and optional ownership checks to Restore, candidate packaging, and State snapshots.
+The shared `validate-state-tree.py`, `extract-candidate-artifact.py`, `validate-candidate-state.py`, and `state/verify.sh` all read the selected repository identity from the shared TOML parser. Their required repository paths, metadata aliases, candidate inventory checks, and manifest checks therefore move together when a supported target is changed.
 
 ## Excluded paths
 
@@ -64,7 +64,7 @@ Before extraction and publication:
 3. The tar archive must contain only the approved State/Cache roots, with required directories and a non-empty regular SQLite database.
 4. Absolute/traversing paths, duplicate members, hard links, special files, symlink-parent traversal, non-canonical repository links, and links escaping their own Cache root are rejected.
 5. SQLite journal/WAL/SHM sidecars, the GnuPG home, non-empty transient package queues, and unexpected top-level or repository assets are rejected.
-6. The expanded update list must match actual package archives and repository links; retired package bases must no longer have repository links. State ownership and write/search permissions must satisfy UID/GID `643:643` before a candidate State image can be published.
+6. The expanded update list must match actual package archives and repository links; retired package bases must no longer have repository links. State ownership and write/search permissions must satisfy the configured Ahriman UID/GID before a candidate State image can be published.
 7. No GitHub token or private-key material may be present.
 8. Each OCI data layer and transfer artifact must remain below the 8 GiB safety guard.
 

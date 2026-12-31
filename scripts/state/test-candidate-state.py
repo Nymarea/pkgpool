@@ -6,8 +6,12 @@ import subprocess
 import sys
 import tempfile
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from pkgpool_config import load_config, repository_identity
+
 ROOT = Path(__file__).resolve().parents[2]
 VALIDATOR = ROOT / "scripts/state/validate-candidate-state.py"
+REPOSITORY, ARCHITECTURE = repository_identity(load_config())
 
 
 def run(state: Path, metadata: Path):
@@ -20,8 +24,8 @@ def run(state: Path, metadata: Path):
 with tempfile.TemporaryDirectory(prefix="pkgpool-candidate-state.") as directory:
     root = Path(directory)
     state = root / "state"
-    repo = state / "repository/nymarea-stable/x86_64"
-    updated_archive = state / "archive/packages/b/bootc"
+    repo = state / "repository" / REPOSITORY / ARCHITECTURE
+    updated_archive = state / "archive/packages/d/demo"
     retired_archive = state / "archive/packages/r/retired"
     (state / "archive/repos").mkdir(parents=True)
     (state / ".config/ahriman/pacman.conf.d").mkdir(parents=True)
@@ -29,17 +33,17 @@ with tempfile.TemporaryDirectory(prefix="pkgpool-candidate-state.") as directory
     updated_archive.mkdir(parents=True)
     retired_archive.mkdir(parents=True)
     (state / "ahriman.db").write_bytes(b"database")
-    updated_file = updated_archive / "bootc-1.0-1-x86_64.pkg.tar.zst"
+    updated_file = updated_archive / "demo-1.0-1-any.pkg.tar.zst"
     retired_file = retired_archive / "retired-1.0-1-any.pkg.tar.zst"
     updated_file.write_bytes(b"updated package")
     retired_file.write_bytes(b"retired package")
-    (repo / updated_file.name).symlink_to("../../../archive/packages/b/bootc/" + updated_file.name)
+    (repo / updated_file.name).symlink_to("../../../archive/packages/d/demo/" + updated_file.name)
     metadata = root / "candidate.json"
     metadata.write_text(json.dumps({
         "schema_version": 1,
         "kind": "candidate",
         "package_bases": "all",
-        "resolved_package_bases": "bootc",
+        "resolved_package_bases": "demo",
         "removed_package_bases": "retired",
         "source_commit": "0123456789abcdef0123456789abcdef01234567",
         "head_sha": "0123456789abcdef0123456789abcdef01234567",
@@ -55,7 +59,7 @@ with tempfile.TemporaryDirectory(prefix="pkgpool-candidate-state.") as directory
     missing_update = run(state, metadata)
     if missing_update.returncode == 0:
         raise SystemExit("candidate State without an updated package repository link was accepted")
-    (repo / updated_file.name).symlink_to("../../../archive/packages/b/bootc/" + updated_file.name)
+    (repo / updated_file.name).symlink_to("../../../archive/packages/d/demo/" + updated_file.name)
 
     (repo / retired_file.name).symlink_to("../../../archive/packages/r/retired/" + retired_file.name)
     stale_retirement = run(state, metadata)

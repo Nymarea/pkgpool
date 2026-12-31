@@ -14,6 +14,8 @@ die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 PKGPOOL_REPOSITORY="$(pkgpool_repository)"
 PKGPOOL_ARCHITECTURE="$(pkgpool_architecture)"
 readonly PKGPOOL_REPOSITORY PKGPOOL_ARCHITECTURE
+PKGPOOL_TOML_CONFIG_PATH="$(pkgpool_toml_config_path)"
+readonly PKGPOOL_TOML_CONFIG_PATH
 [[ -s "$PKGPOOL_STATE_MANIFEST" ]] || die "state manifest is missing"
 command -v jq >/dev/null 2>&1 || die "jq is required"
 command -v sudo >/dev/null 2>&1 || die "sudo is required"
@@ -24,19 +26,22 @@ case "$schema" in
   1)
     # Schema 1 is the existing monolithic State format. It is accepted only
     # to allow the one-time extraction of legacy cache directories.
-    jq -e '.repository_root == "/var/lib/ahriman" and (.repositories | type == "array" and length == 1) and
-      .repositories[0].name == "nymarea-stable" and .repositories[0].architecture == "x86_64"' \
-      "$PKGPOOL_STATE_MANIFEST" >/dev/null || die "malformed legacy state manifest"
+    jq -e --arg repo "$PKGPOOL_REPOSITORY" --arg arch "$PKGPOOL_ARCHITECTURE" '
+      .repository_root == "/var/lib/ahriman" and
+      (.repositories | type == "array" and length == 1) and
+      .repositories[0].name == $repo and .repositories[0].architecture == $arch
+    ' "$PKGPOOL_STATE_MANIFEST" >/dev/null || die "malformed legacy state manifest"
     ;;
   2)
     : "${PKGPOOL_AHRIMAN_IMAGE_DIGEST:?PKGPOOL_AHRIMAN_IMAGE_DIGEST is required for schema-2 State}"
-    jq -e --arg digest "$PKGPOOL_AHRIMAN_IMAGE_DIGEST" '
+    jq -e --arg digest "$PKGPOOL_AHRIMAN_IMAGE_DIGEST" \
+      --arg repo "$PKGPOOL_REPOSITORY" --arg arch "$PKGPOOL_ARCHITECTURE" '
       .kind == "state" and
       .repository_root == "/var/lib/ahriman" and
       .ahriman_image_digest == $digest and
       (.repositories | type == "array" and length == 1) and
-      .repositories[0].name == "nymarea-stable" and
-      .repositories[0].architecture == "x86_64" and
+      .repositories[0].name == $repo and
+      .repositories[0].architecture == $arch and
       (.stage | IN("candidate", "published", "initialized")) and
       (.workflow_run_id | type == "string" and test("^[0-9]+$")) and
       (.workflow_run_attempt | type == "string" and test("^[0-9]+$"))
@@ -80,7 +85,7 @@ if [[ -n "${PKGPOOL_STATE_DIR:-}" ]]; then
     [[ -d "$PKGPOOL_STATE_DIR/repository/$PKGPOOL_REPOSITORY/$PKGPOOL_ARCHITECTURE" ]] || die "Repository State metadata directory is missing"
     [[ -d "$PKGPOOL_STATE_DIR/.config/ahriman" ]] || die "generated Ahriman service configuration is missing"
     [[ -d "$PKGPOOL_STATE_DIR/.config/ahriman/pacman.conf.d" ]] || die "Ahriman devtools pacman configuration directory is missing"
-    sudo python3 "$ROOT_DIR/scripts/state/validate-state-tree.py" --permissions "$PKGPOOL_STATE_DIR"
+    sudo python3 "$ROOT_DIR/scripts/state/validate-state-tree.py" --permissions --config "$PKGPOOL_TOML_CONFIG_PATH" "$PKGPOOL_STATE_DIR"
   fi
 fi
 

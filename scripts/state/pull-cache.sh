@@ -17,6 +17,9 @@ die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 PKGPOOL_REPOSITORY="$(pkgpool_repository)"
 PKGPOOL_ARCHITECTURE="$(pkgpool_architecture)"
 readonly PKGPOOL_REPOSITORY PKGPOOL_ARCHITECTURE
+AHRIMAN_UID="$(pkgpool_ahriman_uid)"
+AHRIMAN_GID="$(pkgpool_ahriman_gid)"
+readonly AHRIMAN_UID AHRIMAN_GID
 for command_name in docker jq python3 sudo tar; do
   command -v "$command_name" >/dev/null 2>&1 || die "$command_name is required"
 done
@@ -32,14 +35,14 @@ discard_cache() {
   if [[ "$state_schema" == 1 ]]; then
     # Preserve the old monolithic image cache if no compatible split Cache
     # can be restored. The first successful run will publish it separately.
-    sudo install -d -o 643 -g 643 "$root/chroot" "$root/cache" "$root/pacman"
+    sudo install -d -o "$AHRIMAN_UID" -g "$AHRIMAN_GID" "$root/chroot" "$root/cache" "$root/pacman"
   else
     reset_cache
   fi
 }
 reset_cache() {
   sudo rm -rf -- "$root/chroot" "$root/cache" "$root/pacman"
-  sudo install -d -o 643 -g 643 "$root/chroot" "$root/cache" "$root/pacman"
+  sudo install -d -o "$AHRIMAN_UID" -g "$AHRIMAN_GID" "$root/chroot" "$root/cache" "$root/pacman"
 }
 
 if ! pull_output="$(docker pull "$image" 2>&1)"; then

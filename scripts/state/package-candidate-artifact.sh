@@ -5,6 +5,10 @@ set -Eeuo pipefail
 
 ROOT_DIR="$(cd -- "$(dirname -- "$0")/../.." && pwd -P)"
 readonly ROOT_DIR
+# shellcheck source=scripts/lib/pkgpool-config.sh
+source "$ROOT_DIR/scripts/lib/pkgpool-config.sh"
+PKGPOOL_TOML_CONFIG_PATH="$(pkgpool_toml_config_path)"
+readonly PKGPOOL_TOML_CONFIG_PATH
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 : "${PKGPOOL_STATE_DIR:?PKGPOOL_STATE_DIR is required}"
 : "${PKGPOOL_CANDIDATE_ARCHIVE:?PKGPOOL_CANDIDATE_ARCHIVE is required}"
@@ -19,7 +23,7 @@ state_root="$(realpath -e -- "$PKGPOOL_STATE_DIR")"
 # Ahriman normally keeps an empty packages/<repository>/<architecture>
 # staging directory. The shared State validator checks that exact layout and
 # rejects leftover queued package data without rejecting its empty dirs.
-sudo python3 "$ROOT_DIR/scripts/state/validate-state-tree.py" --include-cache --permissions "$state_root"
+sudo python3 "$ROOT_DIR/scripts/state/validate-state-tree.py" --include-cache --permissions --config "$PKGPOOL_TOML_CONFIG_PATH" "$state_root"
 
 mkdir -p "$(dirname -- "$PKGPOOL_CANDIDATE_ARCHIVE")"
 temporary="$(mktemp "${PKGPOOL_CANDIDATE_ARCHIVE}.tmp.XXXXXX")"

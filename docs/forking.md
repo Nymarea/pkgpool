@@ -17,7 +17,7 @@ Choose these values before enabling Actions:
 | State image | `ghcr.io/your-org/pkgpool-state` | Authoritative persistent state |
 | Cache image | `ghcr.io/your-org/pkgpool-build-cache` | Optional build cache |
 
-The workflow scripts currently enforce Nymarea's initial `nymarea-stable/x86_64` target in several places. A fork that changes repository identity must update those guards and defaults consistently; do not change only the workflow variables.
+The selected repository name, architecture, and Release tag are validated against the explicit `repository.supported_targets` tuples in `config/pkgpool.toml`. For a fork, update `[repository]` and its supported-target tuple together. Do not reintroduce target literals in validators or rely on workflow variables alone. The current upstream configuration deliberately supports only `nymarea-stable/x86_64`.
 
 ## 2. Replace repository-specific configuration
 
@@ -25,8 +25,8 @@ Search the fork for the Nymarea repository identity and update every applicable 
 
 - `config/ahriman/pkgpool-publish.ini.example`: set the Ahriman GitHub `owner`, `repository`, and `username` to the fork owner/repository.
 - `.github/workflows/build-stable.yml` and `.github/workflows/initialize-ahriman.yml`: change State and Cache image names, repository name, Release tag, and any Nymarea-specific defaults.
-- `scripts/restore-or-initialize-state.sh` and `scripts/verify-release.sh`: change the GitHub Release API repository identity (or configure `PKGPOOL_GITHUB_REPOSITORY` where supported).
-- `scripts/build-repository.sh`, `scripts/publish-repository.sh`, `scripts/state/publish.sh`, and `scripts/state/verify.sh`: update the initial repository/architecture guards if using a different target.
+- `config/pkgpool.toml`: set `[github].repository` to the fork's owner/repository slug; the State and Release scripts read it from TOML and do not accept an environment override.
+- `scripts/build-repository.sh`, `scripts/publish-repository.sh`, `scripts/state/publish.sh`, and `scripts/state/verify.sh`: these consume the central repository identity; keep their behavior aligned with the fork's supported-target tuple rather than adding local identity guards.
 - `oci/pkgpool-state/Dockerfile`, `scripts/state/publish.sh`, `scripts/state/publish-cache.sh`, and `docs/`: update source URLs, labels, and image references.
 - `packages/nymarea-keyring/`, `scripts/validate-keyring.sh`, and the key-management/client documentation: replace the package name, keyring filenames, trust records, fingerprints, and install hook for your own key.
 
@@ -46,7 +46,7 @@ On a trusted Arch Linux machine, generate a dedicated OpenPGP signing key. The h
 - Keep the private key offline and out of Git.
 - Restrict both GitHub Environments, `pkgpool-state` and `pkgpool-publish`, to `main`.
 - Put the unencrypted ASCII-armored private key in repository Actions secret `PKGPOOL_REPOSITORY_SIGNING_KEY` under Settings → Secrets and variables → Actions. The main-only Build workflow explicitly passes it to the trusted reusable publisher; Ahriman 2.24.0 requires an unencrypted key for non-interactive signing.
-- Set the full uppercase 40-character primary-key fingerprint in `config/pkgpool.toml` under `[signing].public_key_fingerprint`; no Actions variable is required.
+- Set the full uppercase 40-character primary-key fingerprint in `config/pkgpool.toml` under `[signing].public_key_fingerprint`; no Actions variable is required. Set `[ahriman].uid` and `[ahriman].gid` to the service identity used by the chosen Ahriman image, and update `[[ahriman.supported_identities]]` only after verifying that image's actual UID/GID.
 - Build your own `*-keyring` package with your public binary keyring, owner-trust file, and revoked-key file.
 - Update the package's install hook to call `pacman-key --populate <your-keyring-name>`.
 - Verify the package contents and fingerprint in CI.

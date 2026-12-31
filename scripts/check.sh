@@ -36,8 +36,10 @@ done
 
 run actionlint -color -ignore 'unexpected key "queue" for "concurrency" section'
 run python scripts/test-pkgpool-config.py
+run python scripts/test-state-config-identity.py
 run bash scripts/test-pkgpool-runtime-config.sh
 run bash scripts/test-repository-installer.sh
+run bash scripts/test-keyring-validation.sh
 run bash scripts/test-ahriman-profiles.sh
 run bash scripts/test-workflow-security.sh
 run python scripts/state/test-candidate-metadata.py

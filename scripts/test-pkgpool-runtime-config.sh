@@ -13,12 +13,13 @@ source "$ROOT_DIR/scripts/lib/pkgpool-config.sh"
 [[ "$(pkgpool_release_tag)" == "nymarea-stable-x86_64" ]]
 [[ "$(env -u PKGPOOL_GITHUB_REPOSITORY -u GITHUB_REPOSITORY bash -c 'source "$1"; pkgpool_github_repository' _ "$ROOT_DIR/scripts/lib/pkgpool-config.sh")" == "Nymarea/pkgpool" ]]
 
-[[ "$(PKGPOOL_REPOSITORY=custom-stable pkgpool_repository)" == "custom-stable" ]]
-[[ "$(PKGPOOL_ARCHITECTURE=aarch64 pkgpool_architecture)" == "aarch64" ]]
-[[ "$(PKGPOOL_RELEASE_TAG=custom-release pkgpool_release_tag)" == "custom-release" ]]
-[[ "$(PKGPOOL_GITHUB_REPOSITORY=custom/repo pkgpool_github_repository)" == "custom/repo" ]]
-[[ "$(GITHUB_REPOSITORY=workflow/repo pkgpool_github_repository)" == "workflow/repo" ]]
-[[ "$(PKGPOOL_GITHUB_REPOSITORY=override/repo GITHUB_REPOSITORY=workflow/repo pkgpool_github_repository)" == "override/repo" ]]
+# Repository identity must never drift from TOML through environment overrides.
+[[ "$(PKGPOOL_REPOSITORY=custom-stable pkgpool_repository)" == "nymarea-stable" ]]
+[[ "$(PKGPOOL_ARCHITECTURE=aarch64 pkgpool_architecture)" == "x86_64" ]]
+[[ "$(PKGPOOL_RELEASE_TAG=custom-release pkgpool_release_tag)" == "nymarea-stable-x86_64" ]]
+[[ "$(PKGPOOL_GITHUB_REPOSITORY=custom/repo pkgpool_github_repository)" == "Nymarea/pkgpool" ]]
+[[ "$(GITHUB_REPOSITORY=workflow/repo pkgpool_github_repository)" == "Nymarea/pkgpool" ]]
+[[ "$(PKGPOOL_GITHUB_REPOSITORY=override/repo GITHUB_REPOSITORY=workflow/repo pkgpool_github_repository)" == "Nymarea/pkgpool" ]]
 
 # Host-side entrypoints must consume shared defaults rather than duplicating them.
 # The public first-install script is deliberately standalone for curl-only

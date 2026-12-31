@@ -19,6 +19,11 @@ die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 PKGPOOL_REPOSITORY="$(pkgpool_repository)"
 PKGPOOL_ARCHITECTURE="$(pkgpool_architecture)"
 readonly PKGPOOL_REPOSITORY PKGPOOL_ARCHITECTURE
+AHRIMAN_UID="$(pkgpool_ahriman_uid)"
+AHRIMAN_GID="$(pkgpool_ahriman_gid)"
+readonly AHRIMAN_UID AHRIMAN_GID
+PKGPOOL_TOML_CONFIG_PATH="$(pkgpool_toml_config_path)"
+readonly PKGPOOL_TOML_CONFIG_PATH
 : "${PKGPOOL_STATE_STAGE:?PKGPOOL_STATE_STAGE is required}"
 
 [[ -s "$PKGPOOL_STATE_DIR/ahriman.db" ]] || die "Ahriman database is missing; refusing to snapshot"
@@ -26,7 +31,6 @@ readonly PKGPOOL_REPOSITORY PKGPOOL_ARCHITECTURE
 [[ ! -e "$PKGPOOL_STATE_DIR/ahriman.db-journal" && ! -e "$PKGPOOL_STATE_DIR/ahriman.db-wal" && ! -e "$PKGPOOL_STATE_DIR/ahriman.db-shm" ]] || die "SQLite journal/WAL/SHM sidecars remain; close Ahriman cleanly before snapshotting"
 [[ "$PKGPOOL_SOURCE_COMMIT" =~ ^[0-9a-f]{40}$ ]] || die "source commit must be a full Git SHA"
 [[ "$PKGPOOL_STATE_STAGE" == candidate || "$PKGPOOL_STATE_STAGE" == published || "$PKGPOOL_STATE_STAGE" == initialized ]] || die "invalid state stage"
-[[ "$PKGPOOL_REPOSITORY" == nymarea-stable && "$PKGPOOL_ARCHITECTURE" == x86_64 ]] || die "unsupported repository/architecture"
 command -v docker >/dev/null 2>&1 || die "Docker is required"
 command -v jq >/dev/null 2>&1 || die "jq is required"
 command -v tar >/dev/null 2>&1 || die "tar is required"
@@ -39,18 +43,18 @@ if [[ -d "$queue" ]]; then
   [[ -z "$queue_entry" ]] || die "Ahriman's transient package queue is not empty: $queue"
 fi
 
-# Restored Ahriman files are owned by UID/GID 643. Create only the stable
+# Restored Ahriman files are owned by the configured service UID/GID. Create only the stable
 # directory skeleton with that owner; do not recursively rewrite State.
 [[ -d "$PKGPOOL_STATE_DIR/archive/packages" ]] || die "authoritative archive/packages directory is missing"
 [[ -d "$PKGPOOL_STATE_DIR/repository/$PKGPOOL_REPOSITORY/$PKGPOOL_ARCHITECTURE" ]] || die "Ahriman repository directory is missing"
 [[ -d "$PKGPOOL_STATE_DIR/.config/ahriman" ]] || die "generated Ahriman service configuration is missing"
 [[ -d "$PKGPOOL_STATE_DIR/.config/ahriman/pacman.conf.d" ]] || die "Ahriman devtools pacman configuration directory is missing"
-sudo install -d -o 643 -g 643 "$PKGPOOL_STATE_DIR/archive/repos"
+sudo install -d -o "$AHRIMAN_UID" -g "$AHRIMAN_GID" "$PKGPOOL_STATE_DIR/archive/repos"
 
 state_root="$(sudo realpath -e -- "$PKGPOOL_STATE_DIR")"
 # Enforce the same canonical link and ownership contract used by restore and
 # candidate extraction. Optional Cache roots are validated here but omitted from the State OCI allowlist.
-sudo python3 "$ROOT_DIR/scripts/state/validate-state-tree.py" --allow-cache --permissions "$state_root"
+sudo python3 "$ROOT_DIR/scripts/state/validate-state-tree.py" --allow-cache --permissions --config "$PKGPOOL_TOML_CONFIG_PATH" "$state_root"
 
 # The State image is built from an explicit allowlist. The GPG home and
 # GitHub credentials are mounted only outside this tree in the Publish job.
@@ -156,6 +160,8 @@ sudo tar -cf - \
   -C "$PKGPOOL_STATE_DIR" ahriman.db archive/packages archive/repos repository .config/ahriman \
   -C "$metadata_dir" metadata/manifest.json |
   docker build --pull=false \
+    --build-arg "AHRIMAN_UID=$AHRIMAN_UID" \
+    --build-arg "AHRIMAN_GID=$AHRIMAN_GID" \
     --label "org.opencontainers.image.source=https://github.com/Nymarea/pkgpool" \
     --label "org.opencontainers.image.title=Nymarea pkgpool Repository State" \
     --label "org.opencontainers.image.version=$PKGPOOL_AHRIMAN_VERSION" \

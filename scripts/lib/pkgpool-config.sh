@@ -3,39 +3,36 @@
 PKGPOOL_CONFIG_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd -P)"
 readonly PKGPOOL_CONFIG_ROOT
 
+pkgpool_toml_config_path() {
+  realpath -e -- "${PKGPOOL_TOML_CONFIG:-$PKGPOOL_CONFIG_ROOT/config/pkgpool.toml}"
+}
+
 pkgpool_config_value() {
-  python "$PKGPOOL_CONFIG_ROOT/scripts/pkgpool-config.py" "$1"
+  python "$PKGPOOL_CONFIG_ROOT/scripts/pkgpool-config.py" --config "$(pkgpool_toml_config_path)" "$1"
 }
 
-pkgpool_config_or_environment() {
-  local environment_name="$1"
-  local config_key="$2"
-  local environment_value="${!environment_name:-}"
-
-  if [[ -n "$environment_value" ]]; then
-    printf '%s\n' "$environment_value"
-  else
-    pkgpool_config_value "$config_key"
-  fi
-}
-
+# Repository identity is configuration, not an environment override. Every
+# consumer and validator must agree on the one selected TOML target.
 pkgpool_repository() {
-  pkgpool_config_or_environment PKGPOOL_REPOSITORY repository.name
+  pkgpool_config_value repository.name
 }
 
 pkgpool_architecture() {
-  pkgpool_config_or_environment PKGPOOL_ARCHITECTURE repository.architecture
+  pkgpool_config_value repository.architecture
 }
 
 pkgpool_release_tag() {
-  pkgpool_config_or_environment PKGPOOL_RELEASE_TAG repository.release_tag
+  pkgpool_config_value repository.release_tag
 }
 
 pkgpool_github_repository() {
-  local repository="${PKGPOOL_GITHUB_REPOSITORY:-${GITHUB_REPOSITORY:-}}"
-  if [[ -n "$repository" ]]; then
-    printf '%s\n' "$repository"
-  else
-    pkgpool_config_value github.repository
-  fi
+  pkgpool_config_value github.repository
+}
+
+pkgpool_ahriman_uid() {
+  pkgpool_config_value ahriman.uid
+}
+
+pkgpool_ahriman_gid() {
+  pkgpool_config_value ahriman.gid
 }

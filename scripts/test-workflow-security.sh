@@ -15,7 +15,8 @@ python3 - "$ROOT_DIR/.github/workflows/build-stable.yml" \
   "$ROOT_DIR/scripts/verify-release.sh" \
   "$ROOT_DIR/scripts/setup-ahriman.sh" \
   "$ROOT_DIR/scripts/restore-or-initialize-state.sh" \
-  "$ROOT_DIR/scripts/setup-dev.sh" <<'PY'
+  "$ROOT_DIR/scripts/setup-dev.sh" \
+  "$ROOT_DIR/scripts/build-repository.sh" <<'PY'
 from pathlib import Path
 import re
 import sys
@@ -33,6 +34,7 @@ import sys
     setup_ahriman_path,
     restore_or_initialize_path,
     setup_dev_path,
+    build_script_path,
 ) = map(Path, sys.argv[1:])
 build = build_path.read_text(encoding="utf-8")
 publisher_workflow = publisher_path.read_text(encoding="utf-8")
@@ -42,10 +44,12 @@ validation = validation_path.read_text(encoding="utf-8")
 check_script = check_script_path.read_text(encoding="utf-8")
 bootc_validation = bootc_validation_path.read_text(encoding="utf-8")
 state_publish = state_publish_path.read_text(encoding="utf-8")
+state_dockerfile = (build_script_path.resolve().parents[1] / "oci/pkgpool-state/Dockerfile").read_text(encoding="utf-8")
 release_verify = release_verify_path.read_text(encoding="utf-8")
 setup_ahriman = setup_ahriman_path.read_text(encoding="utf-8")
 restore_or_initialize = restore_or_initialize_path.read_text(encoding="utf-8")
 setup_dev = setup_dev_path.read_text(encoding="utf-8")
+build_script = build_script_path.read_text(encoding="utf-8")
 
 
 def job_block(source: str, name: str) -> str:
@@ -149,9 +153,22 @@ require("scripts/check.sh" in validation and
         'unexpected key "queue" for "concurrency" section' in check_script,
         "the shared validation entry point must own the narrowly scoped actionlint concurrency.queue suppression")
 
+require('ARG AHRIMAN_UID' in state_dockerfile and 'ARG AHRIMAN_GID' in state_dockerfile and
+        'COPY --chown=${AHRIMAN_UID}:${AHRIMAN_GID}' in state_dockerfile and
+        '--build-arg "AHRIMAN_UID=$AHRIMAN_UID"' in state_publish and
+        '--build-arg "AHRIMAN_GID=$AHRIMAN_GID"' in state_publish,
+        "State OCI layer ownership must be passed from central Ahriman UID/GID settings")
+require("--privileged" not in build_script and
+        "run_ahriman routine service-config-validate" in build_script and
+        "run_ahriman routine package-remove" in build_script and
+        "run_ahriman build package-add" in build_script and
+        "--cap-add=SYS_ADMIN" in build_script and
+        "/sys/fs/cgroup" in build_script,
+        "only Ahriman package-add may receive the documented devtools capability and cgroup mount; full privileged mode is forbidden")
 require("--privileged" not in validation and "service-setup --build-as-user ahriman" in validation,
         "Ahriman setup validation must use the image's service account without privileged container mode")
 require("--privileged" not in setup_ahriman and setup_ahriman.count("docker run --rm --init") == 2 and
+        "pkgpool_ahriman_uid" in setup_ahriman and "pkgpool_ahriman_gid" in setup_ahriman and
         "service-setup --build-as-user ahriman" in setup_ahriman,
         "first-time Ahriman initialization must use its service account without privileged container mode")
 require("run_privileged()" in check_script and "sudo -v" in check_script and
@@ -248,7 +265,7 @@ require('"docs/**"' in validation,
 require('Exercise Ahriman native repository signing without upload' in validation and
         'repo-sign' in validation and
         '$PKGPOOL_REPOSITORY.db.tar.gz.sig' in validation and
-        'docker run --rm --init --user 643:643' in validation and
+        'docker run --rm --init --user "$AHRIMAN_UID:$AHRIMAN_GID"' in validation and
         '--entrypoint gpg' in validation and
         '--verify \\' in validation and
         'repository/$PKGPOOL_REPOSITORY/$PKGPOOL_ARCHITECTURE/$PKGPOOL_REPOSITORY.db.tar.gz' in validation,

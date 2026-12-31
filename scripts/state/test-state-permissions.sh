@@ -1,9 +1,13 @@
 #!/usr/bin/env bash
-# Verify pull.sh restores a writable SQLite database for Ahriman UID/GID 643.
+# Verify pull.sh restores a writable SQLite database for the configured Ahriman identity.
 set -Eeuo pipefail
 
 ROOT_DIR="$(cd -- "$(dirname -- "$0")/../.." && pwd -P)"
 readonly ROOT_DIR
+REPOSITORY="$(python3 "$ROOT_DIR/scripts/pkgpool-config.py" repository.name)"
+ARCHITECTURE="$(python3 "$ROOT_DIR/scripts/pkgpool-config.py" repository.architecture)"
+AHRIMAN_UID="$(python3 "$ROOT_DIR/scripts/pkgpool-config.py" ahriman.uid)"
+AHRIMAN_GID="$(python3 "$ROOT_DIR/scripts/pkgpool-config.py" ahriman.gid)"
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 
 for command_name in chown chmod stat cp setpriv python3; do
@@ -21,17 +25,17 @@ source_manifest="$tmp/source-manifest.json"
 manifest_out="$tmp/restored-manifest.json"
 fake_bin="$tmp/bin"
 mkdir -p \
-  "$source_state/archive/packages/b/bootc" \
+  "$source_state/archive/packages/d/demo" \
   "$source_state/archive/repos" \
-  "$source_state/repository/nymarea-stable/x86_64" \
+  "$source_state/repository/$REPOSITORY/$ARCHITECTURE" \
   "$source_state/.config/ahriman/pacman.conf.d" \
   "$restored_state" "$fake_bin"
 printf 'synthetic-sqlite-database\n' > "$source_state/ahriman.db"
 printf '{"schema_version":2,"kind":"state"}\n' > "$source_manifest"
-chown -R 643:643 "$source_state"
+chown -R "$AHRIMAN_UID:$AHRIMAN_GID" "$source_state"
 chmod 555 "$source_state" "$source_state/archive" "$source_state/archive/packages" \
-  "$source_state/archive/packages/b" "$source_state/archive/packages/b/bootc" "$source_state/archive/repos" \
-  "$source_state/repository" "$source_state/repository/nymarea-stable" "$source_state/repository/nymarea-stable/x86_64"
+  "$source_state/archive/packages/d" "$source_state/archive/packages/d/demo" "$source_state/archive/repos" \
+  "$source_state/repository" "$source_state/repository/$REPOSITORY" "$source_state/repository/$REPOSITORY/$ARCHITECTURE"
 chmod 444 "$source_state/ahriman.db"
 
 cat > "$fake_bin/sudo" <<'SUDO'
@@ -87,33 +91,31 @@ export PKGPOOL_STATE_IMAGE=ghcr.io/example/pkgpool-state
 export PKGPOOL_STATE_TAG=main
 export PKGPOOL_STATE_DIR="$restored_state"
 export PKGPOOL_STATE_MANIFEST="$manifest_out"
-export PKGPOOL_REPOSITORY=nymarea-stable
-export PKGPOOL_ARCHITECTURE=x86_64
 
 bash "$ROOT_DIR/scripts/state/pull.sh"
 
-[[ "$(stat -c '%u:%g' "$restored_state")" == "643:643" ]] || die "restored State root has incorrect ownership"
-[[ "$(stat -c '%u:%g' "$restored_state/ahriman.db")" == "643:643" ]] || die "restored SQLite database has incorrect ownership"
+[[ "$(stat -c '%u:%g' "$restored_state")" == "$AHRIMAN_UID:$AHRIMAN_GID" ]] || die "restored State root has incorrect ownership"
+[[ "$(stat -c '%u:%g' "$restored_state/ahriman.db")" == "$AHRIMAN_UID:$AHRIMAN_GID" ]] || die "restored SQLite database has incorrect ownership"
 for required_dir in \
   "$restored_state/archive" \
   "$restored_state/archive/packages" \
-  "$restored_state/archive/packages/b" \
-  "$restored_state/archive/packages/b/bootc" \
+  "$restored_state/archive/packages/d" \
+  "$restored_state/archive/packages/d/demo" \
   "$restored_state/archive/repos" \
   "$restored_state/repository" \
-  "$restored_state/repository/nymarea-stable" \
-  "$restored_state/repository/nymarea-stable/x86_64" \
+  "$restored_state/repository/$REPOSITORY" \
+  "$restored_state/repository/$REPOSITORY/$ARCHITECTURE" \
   "$restored_state/.config" \
   "$restored_state/.config/ahriman" \
   "$restored_state/.config/ahriman/pacman.conf.d"; do
-  [[ "$(stat -c '%u:%g' "$required_dir")" == "643:643" ]] || die "restored mutable directory has incorrect ownership: $required_dir"
+  [[ "$(stat -c '%u:%g' "$required_dir")" == "$AHRIMAN_UID:$AHRIMAN_GID" ]] || die "restored mutable directory has incorrect ownership: $required_dir"
   permissions="$(stat -c '%A' "$required_dir")"
   [[ "${permissions:1:3}" == "rwx" ]] || die "restored mutable directory lacks owner rwx permissions: $required_dir ($permissions)"
 done
 # Exercise the exact operation that previously failed during package signing:
-# Ahriman UID 643 must be able to create/rotate an entry in a nested archive dir.
-setpriv --reuid=643 --regid=643 --clear-groups \
-  touch "$restored_state/archive/packages/b/bootc/.permission-regression" \
+# configured Ahriman identity must be able to create/rotate an entry in a nested archive dir.
+setpriv --reuid="$AHRIMAN_UID" --regid="$AHRIMAN_GID" --clear-groups \
+  touch "$restored_state/archive/packages/d/demo/.permission-regression" \
   "$restored_state/.config/ahriman/pacman.conf.d/.permission-regression"
 root_permissions="$(stat -c '%A' "$restored_state")"
 database_permissions="$(stat -c '%A' "$restored_state/ahriman.db")"
@@ -128,10 +130,10 @@ validator_state="$tmp/validator-state"
 mkdir -p \
   "$validator_state/archive/packages" \
   "$validator_state/archive/repos" \
-  "$validator_state/repository/nymarea-stable/x86_64" \
+  "$validator_state/repository/$REPOSITORY/$ARCHITECTURE" \
   "$validator_state/.config/ahriman/pacman.conf.d"
 printf 'synthetic-sqlite-database\n' > "$validator_state/ahriman.db"
-chown -R 643:643 "$validator_state"
+chown -R "$AHRIMAN_UID:$AHRIMAN_GID" "$validator_state"
 python3 "$ROOT_DIR/scripts/state/validate-state-tree.py" --permissions "$validator_state" >/dev/null \
   || die "valid canonical State tree was rejected"
 

@@ -1,13 +1,25 @@
 #!/usr/bin/env python3
 """Validate and extract an untrusted Ahriman candidate artifact without path escapes."""
 from pathlib import Path, PurePosixPath
+import argparse
 import sys
 import tarfile
 
-archive = Path(sys.argv[1])
-destination = Path(sys.argv[2])
-repository = "nymarea-stable"
-architecture = "x86_64"
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from pkgpool_config import ConfigError, load_config, repository_identity
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--config", type=Path, default=None)
+parser.add_argument("archive", type=Path)
+parser.add_argument("destination", type=Path)
+args = parser.parse_args()
+try:
+    repository, architecture = repository_identity(load_config(args.config))
+except ConfigError as error:
+    raise SystemExit(f"invalid pkgpool configuration: {error}") from error
+
+archive = args.archive
+destination = args.destination
 metadata_aliases = {
     f"{repository}.db": f"{repository}.db.tar.gz",
     f"{repository}.files": f"{repository}.files.tar.gz",

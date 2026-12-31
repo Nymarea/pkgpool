@@ -4,9 +4,13 @@ set -Eeuo pipefail
 
 ROOT_DIR="$(cd -- "$(dirname -- "$0")/../.." && pwd -P)"
 readonly ROOT_DIR
+REPOSITORY="$(python3 "$ROOT_DIR/scripts/pkgpool-config.py" repository.name)"
+ARCHITECTURE="$(python3 "$ROOT_DIR/scripts/pkgpool-config.py" repository.architecture)"
+AHRIMAN_UID="$(python3 "$ROOT_DIR/scripts/pkgpool-config.py" ahriman.uid)"
+AHRIMAN_GID="$(python3 "$ROOT_DIR/scripts/pkgpool-config.py" ahriman.gid)"
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 
-for command_name in bash realpath tar stat; do
+for command_name in bash realpath tar stat python3; do
   command -v "$command_name" >/dev/null 2>&1 || die "$command_name is required"
 done
 
@@ -19,12 +23,12 @@ archive="$tmp/candidate.tar"
 mkdir -p \
   "$state/archive/packages" \
   "$state/archive/repos" \
-  "$state/repository/nymarea-stable/x86_64" \
-  "$state/packages/nymarea-stable/x86_64" \
+  "$state/repository/$REPOSITORY/$ARCHITECTURE" \
+  "$state/packages/$REPOSITORY/$ARCHITECTURE" \
   "$state/.config/ahriman/pacman.conf.d" \
   "$state/chroot" "$state/cache" "$state/pacman"
 printf 'synthetic database\n' > "$state/ahriman.db"
-chown -R 643:643 "$state"
+chown -R "$AHRIMAN_UID:$AHRIMAN_GID" "$state"
 
 export PKGPOOL_CONFIG_FILE="$ROOT_DIR/config/pkgpool.toml"
 export PKGPOOL_STATE_DIR="$state"
@@ -63,7 +67,7 @@ bash "$ROOT_DIR/scripts/state/package-candidate-artifact.sh"
 # The canonical empty Ahriman staging directory is valid, but leftover queue
 # content must fail closed before any candidate artifact is created.
 rm -f -- "$archive"
-printf 'stale package request\n' > "$state/packages/nymarea-stable/x86_64/stale.pkg.tar.zst"
+printf 'stale package request\n' > "$state/packages/$REPOSITORY/$ARCHITECTURE/stale.pkg.tar.zst"
 if output="$(bash "$ROOT_DIR/scripts/state/package-candidate-artifact.sh" 2>&1)"; then
   die "candidate packaging accepted leftover Ahriman package staging data"
 fi

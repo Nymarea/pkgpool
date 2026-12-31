@@ -17,6 +17,9 @@ die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 PKGPOOL_REPOSITORY="$(pkgpool_repository)"
 PKGPOOL_ARCHITECTURE="$(pkgpool_architecture)"
 readonly PKGPOOL_REPOSITORY PKGPOOL_ARCHITECTURE
+AHRIMAN_UID="$(pkgpool_ahriman_uid)"
+AHRIMAN_GID="$(pkgpool_ahriman_gid)"
+readonly AHRIMAN_UID AHRIMAN_GID
 : "${PKGPOOL_AHRIMAN_IMAGE_DIGEST:?PKGPOOL_AHRIMAN_IMAGE_DIGEST is required}"
 command -v docker >/dev/null 2>&1 || die "Docker is required"
 command -v jq >/dev/null 2>&1 || die "jq is required"
@@ -26,7 +29,7 @@ command -v tar >/dev/null 2>&1 || die "tar is required"
 [[ "$PKGPOOL_SOURCE_COMMIT" =~ ^[0-9a-f]{40}$ ]] || die "source commit must be a full Git SHA"
 
 # These are rebuildable paths. Keep the parent directories owned by Ahriman.
-sudo install -d -o 643 -g 643 \
+sudo install -d -o "$AHRIMAN_UID" -g "$AHRIMAN_GID" \
   "$PKGPOOL_STATE_DIR/chroot" "$PKGPOOL_STATE_DIR/cache" "$PKGPOOL_STATE_DIR/pacman"
 
 # docker import creates one filesystem layer. Use a single aggregate limit

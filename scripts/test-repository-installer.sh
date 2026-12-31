@@ -5,25 +5,37 @@ set -Eeuo pipefail
 ROOT_DIR="$(cd -- "$(dirname -- "$0")/.." && pwd -P)"
 readonly ROOT_DIR
 readonly INSTALLER="$ROOT_DIR/scripts/install-repository.sh"
-readonly CONFIG="$ROOT_DIR/config/pkgpool.toml"
 readonly REPOSITORY_DOC="$ROOT_DIR/docs/repository-usage.md"
 readonly README="$ROOT_DIR/README.md"
 
 bash -n "$INSTALLER"
-grep -Fq 'readonly KEY_FINGERPRINT="4A27CE5E2C48FEDD643E7C3F5700D60C23B28F76"' "$INSTALLER"
-grep -Fq 'readonly KEY_URL="https://raw.githubusercontent.com/Nymarea/pkgpool/main/packages/nymarea-keyring/nymarea.gpg"' "$INSTALLER"
-grep -Fq 'readonly REPOSITORY_NAME="nymarea-stable"' "$INSTALLER"
+
+config_value() {
+  python3 "$ROOT_DIR/scripts/pkgpool-config.py" "$1"
+}
+KEY_FINGERPRINT="$(config_value signing.public_key_fingerprint)"
+KEY_URL="$(config_value signing.public_key_url)"
+REPOSITORY_NAME="$(config_value repository.name)"
+ARCHITECTURE="$(config_value repository.architecture)"
+RELEASE_TAG="$(config_value repository.release_tag)"
+GITHUB_REPOSITORY="$(config_value github.repository)"
+REPOSITORY_CONFIG="$(config_value client.repository_config_path)"
+PACMAN_CONFIG="$(config_value client.pacman_config_path)"
+SIGNATURE_POLICY="$(config_value client.signature_policy)"
+RELEASE_SERVER="https://github.com/$GITHUB_REPOSITORY/releases/download/\$repo-\$arch"
+
+[[ "$RELEASE_TAG" == "$REPOSITORY_NAME-$ARCHITECTURE" ]] || {
+  printf 'error: standalone installer URL scheme no longer matches the configured Release tag\n' >&2
+  exit 1
+}
+grep -Fq "readonly KEY_FINGERPRINT=\"$KEY_FINGERPRINT\"" "$INSTALLER"
+grep -Fq "readonly KEY_URL=\"$KEY_URL\"" "$INSTALLER"
+grep -Fq "readonly REPOSITORY_NAME=\"$REPOSITORY_NAME\"" "$INSTALLER"
+grep -Fq "readonly RELEASE_SERVER='$RELEASE_SERVER'" "$INSTALLER"
 grep -Fq "releases/download/\$repo-\$arch" "$INSTALLER"
-grep -Fq 'readonly REPOSITORY_CONFIG="/etc/pacman.d/nymarea-stable.conf"' "$INSTALLER"
-grep -Fq 'readonly PACMAN_CONFIG="/etc/pacman.conf"' "$INSTALLER"
-grep -Fq 'readonly SIGNATURE_POLICY="PackageRequired DatabaseRequired TrustedOnly"' "$INSTALLER"
-grep -Fq 'public_key_fingerprint = "4A27CE5E2C48FEDD643E7C3F5700D60C23B28F76"' "$CONFIG"
-grep -Fq 'public_key_url = "https://raw.githubusercontent.com/Nymarea/pkgpool/main/packages/nymarea-keyring/nymarea.gpg"' "$CONFIG"
-grep -Fq 'name = "nymarea-stable"' "$CONFIG"
-grep -Fq 'release_server = "https://github.com/Nymarea/pkgpool/releases/download/$repo-$arch"' "$CONFIG"
-grep -Fq 'repository_config_path = "/etc/pacman.d/nymarea-stable.conf"' "$CONFIG"
-grep -Fq 'pacman_config_path = "/etc/pacman.conf"' "$CONFIG"
-grep -Fq 'signature_policy = "PackageRequired DatabaseRequired TrustedOnly"' "$CONFIG"
+grep -Fq "readonly REPOSITORY_CONFIG=\"$REPOSITORY_CONFIG\"" "$INSTALLER"
+grep -Fq "readonly PACMAN_CONFIG=\"$PACMAN_CONFIG\"" "$INSTALLER"
+grep -Fq "readonly SIGNATURE_POLICY=\"$SIGNATURE_POLICY\"" "$INSTALLER"
 
 grep -Fq 'gpg --batch --show-keys --with-colons' "$INSTALLER"
 grep -Fq 'pacman-key --lsign-key "$KEY_FINGERPRINT"' "$INSTALLER"

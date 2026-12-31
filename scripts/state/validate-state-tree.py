@@ -8,28 +8,43 @@ import re
 import stat
 import sys
 
-REPOSITORY = "nymarea-stable"
-ARCHITECTURE = "x86_64"
-OWNER_UID = OWNER_GID = 643
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from pkgpool_config import ConfigError, ahriman_owner, load_config, repository_identity
+
+REPOSITORY = ""
+ARCHITECTURE = ""
+OWNER_UID = OWNER_GID = 0
 STATE_ROOTS = {"ahriman.db", "archive", "repository", ".config"}
 CACHE_ROOTS = {"chroot", "cache", "pacman"}
 ALLOWED_ROOTS = STATE_ROOTS | CACHE_ROOTS | {"packages"}
 PACKAGE_ASSET = re.compile(r"^.+\.pkg\.tar\.zst(?:\.sig)?$")
 PACKAGE_BASE = re.compile(r"^[A-Za-z0-9@._+-]{1,255}$")
-REPOSITORY_METADATA = {
-    f"{REPOSITORY}.db", f"{REPOSITORY}.db.sig",
-    f"{REPOSITORY}.db.tar.gz", f"{REPOSITORY}.db.tar.gz.sig",
-    f"{REPOSITORY}.db.tar.gz.old",
-    f"{REPOSITORY}.files", f"{REPOSITORY}.files.sig",
-    f"{REPOSITORY}.files.tar.gz", f"{REPOSITORY}.files.tar.gz.sig",
-    f"{REPOSITORY}.files.tar.gz.old",
-}
-REPOSITORY_ALIASES = {
-    f"{REPOSITORY}.db": f"{REPOSITORY}.db.tar.gz",
-    f"{REPOSITORY}.files": f"{REPOSITORY}.files.tar.gz",
-    f"{REPOSITORY}.db.sig": f"{REPOSITORY}.db.tar.gz.sig",
-}
+REPOSITORY_METADATA: set[str] = set()
+REPOSITORY_ALIASES: dict[str, str] = {}
 
+
+def configure_identity(config_path: Path | None) -> None:
+    global REPOSITORY, ARCHITECTURE, OWNER_UID, OWNER_GID
+    global REPOSITORY_METADATA, REPOSITORY_ALIASES
+    try:
+        config = load_config(config_path)
+        REPOSITORY, ARCHITECTURE = repository_identity(config)
+        OWNER_UID, OWNER_GID = ahriman_owner(config)
+    except ConfigError as error:
+        fail(str(error))
+    REPOSITORY_METADATA = {
+        f"{REPOSITORY}.db", f"{REPOSITORY}.db.sig",
+        f"{REPOSITORY}.db.tar.gz", f"{REPOSITORY}.db.tar.gz.sig",
+        f"{REPOSITORY}.db.tar.gz.old",
+        f"{REPOSITORY}.files", f"{REPOSITORY}.files.sig",
+        f"{REPOSITORY}.files.tar.gz", f"{REPOSITORY}.files.tar.gz.sig",
+        f"{REPOSITORY}.files.tar.gz.old",
+    }
+    REPOSITORY_ALIASES = {
+        f"{REPOSITORY}.db": f"{REPOSITORY}.db.tar.gz",
+        f"{REPOSITORY}.files": f"{REPOSITORY}.files.tar.gz",
+        f"{REPOSITORY}.db.sig": f"{REPOSITORY}.db.tar.gz.sig",
+    }
 
 def fail(message: str) -> None:
     raise SystemExit(f"invalid Ahriman State: {message}")
@@ -52,7 +67,7 @@ def require_regular_file(root: Path, relative: str) -> Path:
 def check_owner(path: Path, *, directory: bool, writable: bool = False) -> None:
     info = path.lstat()
     if (info.st_uid, info.st_gid) != (OWNER_UID, OWNER_GID):
-        fail(f"wrong owner for {path}: {info.st_uid}:{info.st_gid}, expected 643:643")
+        fail(f"wrong owner for {path}: {info.st_uid}:{info.st_gid}, expected {OWNER_UID}:{OWNER_GID}")
     if directory and not (info.st_mode & stat.S_IWUSR and info.st_mode & stat.S_IXUSR):
         fail(f"directory is not owner-writable/searchable: {path}")
     if not directory and not (info.st_mode & stat.S_IRUSR):
@@ -193,16 +208,20 @@ def validate_links(root: Path, repo_dir: Path, packages_dir: Path, allow_cache: 
 
 
 def main() -> None:
-    if len(sys.argv) < 2:
-        fail("usage: validate-state-tree.py [--include-cache|--allow-cache] [--permissions] STATE_DIR")
-    flags = sys.argv[1:-1]
-    include_cache = "--include-cache" in flags
-    allow_cache = include_cache or "--allow-cache" in flags
-    permissions = "--permissions" in flags
-    args = [arg for arg in sys.argv[1:] if not arg.startswith("--")]
-    if len(args) != 1:
-        fail("exactly one State directory must be supplied")
-    state_path = Path(args[0])
+    import argparse
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--include-cache", action="store_true")
+    parser.add_argument("--allow-cache", action="store_true")
+    parser.add_argument("--permissions", action="store_true")
+    parser.add_argument("--config", type=Path, default=None)
+    parser.add_argument("state_dir", type=Path)
+    args = parser.parse_args()
+    configure_identity(args.config)
+    include_cache = args.include_cache
+    allow_cache = include_cache or args.allow_cache
+    permissions = args.permissions
+    state_path = args.state_dir
     root = state_path.resolve(strict=True)
     if not root.is_dir() or state_path.is_symlink():
         fail("State root must be a real directory")

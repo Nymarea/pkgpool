@@ -27,6 +27,8 @@ class PkgpoolConfigTests(unittest.TestCase):
         self.assertEqual(self.read("repository.name").stdout.strip(), "nymarea-stable")
         self.assertEqual(self.read("repository.architecture").stdout.strip(), "x86_64")
         self.assertEqual(self.read("repository.release_tag").stdout.strip(), "nymarea-stable-x86_64")
+        self.assertEqual(self.read("ahriman.uid").stdout.strip(), "643")
+        self.assertEqual(self.read("ahriman.gid").stdout.strip(), "643")
         self.assertEqual(self.read("github.repository").stdout.strip(), "Nymarea/pkgpool")
         self.assertEqual(
             self.read("client.signature_policy").stdout.strip(),

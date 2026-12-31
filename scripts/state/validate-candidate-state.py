@@ -5,6 +5,9 @@ from pathlib import Path
 import re
 import sys
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from pkgpool_config import ConfigError, load_config, repository_identity
+
 PACKAGE_BASE = re.compile(r"^[A-Za-z0-9@._+-]{1,255}$")
 PACKAGE_SUFFIX = ".pkg.tar.zst"
 
@@ -13,10 +16,19 @@ def fail(message: str) -> None:
     raise SystemExit(f"candidate State does not match its metadata: {message}")
 
 
-if len(sys.argv) != 3:
-    fail("usage: validate-candidate-state.py STATE_DIR CANDIDATE_JSON")
-state_arg = Path(sys.argv[1])
-metadata_path = Path(sys.argv[2])
+import argparse
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--config", type=Path, default=None)
+parser.add_argument("state_dir", type=Path)
+parser.add_argument("candidate_json", type=Path)
+args = parser.parse_args()
+try:
+    repository, architecture = repository_identity(load_config(args.config))
+except ConfigError as error:
+    fail(f"invalid pkgpool configuration: {error}")
+state_arg = args.state_dir
+metadata_path = args.candidate_json
 if state_arg.is_symlink() or not state_arg.is_dir():
     fail("State root must be a real directory")
 if metadata_path.is_symlink() or not metadata_path.is_file() or metadata_path.stat().st_size > 65536:
@@ -48,9 +60,9 @@ if set(updated) & set(removed):
 
 root = state_arg.resolve(strict=True)
 packages_root = (root / "archive/packages").resolve(strict=True)
-repository_dir = root / "repository/nymarea-stable/x86_64"
+repository_dir = root / "repository" / repository / architecture
 if not repository_dir.is_dir() or repository_dir.is_symlink():
-    fail("stable x86_64 repository directory is missing")
+    fail(f"configured repository directory is missing: {repository}/{architecture}")
 
 package_links = []
 for entry in repository_dir.iterdir():

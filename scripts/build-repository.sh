@@ -8,7 +8,8 @@ readonly ROOT_DIR
 # shellcheck source=scripts/lib/pkgpool-config.sh
 source "$ROOT_DIR/scripts/lib/pkgpool-config.sh"
 
-readonly PACKAGES_DIR="$ROOT_DIR/packages"
+PACKAGES_DIR="$(realpath -e -- "${PKGPOOL_PACKAGES_DIR:-$ROOT_DIR/packages}")"
+readonly PACKAGES_DIR
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 
 : "${PKGPOOL_STATE_DIR:?PKGPOOL_STATE_DIR is required}"
@@ -21,13 +22,12 @@ readonly REPOSITORY ARCHITECTURE
 
 [[ -d "$PKGPOOL_STATE_DIR" ]] || die "Ahriman state directory is missing"
 state_owner="$(stat -c '%u:%g' "$PKGPOOL_STATE_DIR")"
-[[ "$state_owner" == "643:643" ]] || die "Ahriman state directory must be owned by UID/GID 643:643, got $state_owner"
+expected_owner="$(pkgpool_ahriman_uid):$(pkgpool_ahriman_gid)"
+[[ "$state_owner" == "$expected_owner" ]] || die "Ahriman State directory must be owned by UID/GID $expected_owner, got $state_owner"
 [[ -s "$PKGPOOL_STATE_DIR/ahriman.db" ]] || die "Ahriman database is missing; initialize the state first"
 [[ -f "$PKGPOOL_CONFIG_FILE" && -r "$PKGPOOL_CONFIG_FILE" ]] || die "build-only Ahriman config is missing or unreadable"
 [[ -d "$PACKAGES_DIR" ]] || die "package sources directory is missing"
 command -v docker >/dev/null 2>&1 || die "Docker is required"
-[[ "$REPOSITORY" == nymarea-stable ]] || die "only nymarea-stable is supported"
-[[ "$ARCHITECTURE" == x86_64 ]] || die "only x86_64 is supported"
 
 for path in "$PKGPOOL_STATE_DIR" "$PKGPOOL_CONFIG_FILE" "$PACKAGES_DIR"; do
   [[ "$path" != *","* ]] || die "Docker bind-mount paths must not contain commas: $path"
@@ -67,7 +67,27 @@ for package_base in "${removed_package_bases[@]}"; do
 done
 
 run_ahriman() {
-  docker run --rm --privileged --init \
+  local privilege_profile="$1"
+  shift
+  local -a docker_command=(docker run --rm --init)
+  case "$privilege_profile" in
+    routine)
+      # Configuration validation and repository bookkeeping do not run devtools.
+      ;;
+    build)
+      # Ahriman's official Docker guidance identifies SYS_ADMIN for tmpfs and
+      # cgroup access for systemd-nspawn. Grant these only to package-add.
+      docker_command+=(
+        --cap-add=SYS_ADMIN
+        --mount "type=bind,src=/sys/fs/cgroup,dst=/sys/fs/cgroup"
+      )
+      ;;
+    *)
+      die "unknown Ahriman Docker permission profile: $privilege_profile"
+      ;;
+  esac
+
+  "${docker_command[@]}" \
     --entrypoint ahriman \
     --env "AHRIMAN_REPOSITORY=$REPOSITORY" \
     --env "AHRIMAN_ARCHITECTURE=$ARCHITECTURE" \
@@ -78,19 +98,19 @@ run_ahriman() {
     "$IMAGE" --log-handler console -a "$ARCHITECTURE" -r "$REPOSITORY" "$@"
 }
 
-run_ahriman service-config-validate --exit-code
+run_ahriman routine service-config-validate --exit-code
 
 if (("${#removed_package_bases[@]}" > 0)); then
   printf 'Retiring package bases from Ahriman: %s\n' "${removed_package_bases[*]}"
   # Ahriman updates its local repository database and removes archived package
-  # files. No UploadTrigger is configured in this unprivileged build profile.
-  run_ahriman package-remove "${removed_package_bases[@]}"
+  # files. No UploadTrigger is configured in this credential-isolated Build profile; this bookkeeping command runs without devtools capabilities.
+  run_ahriman routine package-remove "${removed_package_bases[@]}"
 fi
 
 if (("${#package_dirs[@]}" > 0)); then
   printf 'Building package bases: %s\n' "${package_bases[*]}"
-  # No UploadTrigger, signing key, or Release token is available in this job.
-  run_ahriman package-add --source local --no-changes --no-increment --refresh --now "${package_dirs[@]}"
+  # No UploadTrigger, signing key, or Release token is available in this job. Only this devtools build invocation receives SYS_ADMIN and the cgroup mount.
+  run_ahriman build package-add --source local --no-changes --no-increment --refresh --now "${package_dirs[@]}"
 fi
 
 docker image rm "$IMAGE" >/dev/null 2>&1 || true
