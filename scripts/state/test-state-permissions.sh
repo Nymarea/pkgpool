@@ -99,7 +99,7 @@ bash "$ROOT_DIR/scripts/state/pull.sh"
 for required_dir in \
   "$restored_state/archive" \
   "$restored_state/archive/packages" \
-  "$restored_state/archive/packages/b" \
+  "$restored_state/archive/packages/d" \
   "$restored_state/archive/packages/d/demo" \
   "$restored_state/archive/repos" \
   "$restored_state/repository" \
