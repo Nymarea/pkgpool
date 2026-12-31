@@ -120,7 +120,7 @@ arch_image = "archlinux/archlinux@sha256:20faa2c296e825bdef504ae099e133661d6f0d5
 require(arch_image in validation and arch_image in bootc_validation,
         "Arch validation jobs must use the reviewed immutable container image digest")
 
-require("actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02" in builder and
+require("actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f" in builder and
         "scripts/state/package-candidate-artifact.sh" in builder and
         "candidate.json" in builder and
         "overwrite: true" in builder and
@@ -171,7 +171,7 @@ require("if: github.ref == 'refs/heads/main'" in stager and
         "snapshot-${{ github.run_id }}" in publisher and
         "github.event.workflow_run" not in publisher_workflow,
         "candidate staging and publishing must use run-stable identities and retain the producer attempt")
-require("actions/download-artifact@v4" in stager and
+require("actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53" in stager and
         "github-token:" not in stager and "run-id:" not in stager and
         "--run-attempt" not in stager,
         "reusable publisher must download the candidate from its own workflow run")
