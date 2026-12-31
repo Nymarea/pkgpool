@@ -8,7 +8,7 @@ readonly ROOT_DIR
 source "$ROOT_DIR/scripts/lib/pkgpool-config.sh"
 AHRIMAN_UID="$(pkgpool_ahriman_uid)"
 AHRIMAN_GID="$(pkgpool_ahriman_gid)"
-readonly AHRIMAN_UID AHRIMAN_GID
+readonly AHRIMAN_UID AHRIMAN_GID\nPKGPOOL_TOML_CONFIG_PATH="$(pkgpool_toml_config_path)"\nreadonly PKGPOOL_TOML_CONFIG_PATH
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 : "${PKGPOOL_CANDIDATE_ARCHIVE:?PKGPOOL_CANDIDATE_ARCHIVE is required}"
 : "${PKGPOOL_STATE_DIR:?PKGPOOL_STATE_DIR is required}"
@@ -22,7 +22,7 @@ done
 
 install -d -m 0755 "$PKGPOOL_STATE_DIR"
 if ! sudo python3 "$ROOT_DIR/scripts/state/extract-candidate-artifact.py" \
-    "$PKGPOOL_CANDIDATE_ARCHIVE" "$PKGPOOL_STATE_DIR"; then
+    --config "$PKGPOOL_TOML_CONFIG_PATH" "$PKGPOOL_CANDIDATE_ARCHIVE" "$PKGPOOL_STATE_DIR"; then
   sudo rm -rf -- "$PKGPOOL_STATE_DIR"
   die "candidate artifact failed safe extraction"
 fi
@@ -31,12 +31,12 @@ if ! sudo chown "$AHRIMAN_UID:$AHRIMAN_GID" "$PKGPOOL_STATE_DIR" || ! sudo chmod
   die "could not enforce Ahriman ownership on candidate State root"
 fi
 if ! sudo python3 "$ROOT_DIR/scripts/state/validate-state-tree.py" \
-    --include-cache --permissions "$PKGPOOL_STATE_DIR"; then
+    --include-cache --permissions --config "$PKGPOOL_TOML_CONFIG_PATH" "$PKGPOOL_STATE_DIR"; then
   sudo rm -rf -- "$PKGPOOL_STATE_DIR"
   die "candidate artifact failed Repository State/Cache integrity validation"
 fi
 if ! sudo python3 "$ROOT_DIR/scripts/state/validate-candidate-state.py" \
-    "$PKGPOOL_STATE_DIR" "$PKGPOOL_CANDIDATE_METADATA"; then
+    --config "$PKGPOOL_TOML_CONFIG_PATH" "$PKGPOOL_STATE_DIR" "$PKGPOOL_CANDIDATE_METADATA"; then
   sudo rm -rf -- "$PKGPOOL_STATE_DIR"
   die "candidate State contents do not match the validated package selection"
 fi
