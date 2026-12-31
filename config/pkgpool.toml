@@ -18,6 +18,11 @@ release_tag = "nymarea-stable-x86_64"
 uid = 643
 gid = 643
 
+# Must match the service account inside the pinned Ahriman image.
+[[ahriman.supported_identities]]
+uid = 643
+gid = 643
+
 [signing]
 public_key_fingerprint = "4A27CE5E2C48FEDD643E7C3F5700D60C23B28F76"
 public_key_url = "https://raw.githubusercontent.com/Nymarea/pkgpool/main/packages/nymarea-keyring/nymarea.gpg"
