@@ -1,5 +1,8 @@
 FROM scratch
 
+ARG AHRIMAN_UID
+ARG AHRIMAN_GID
+
 LABEL org.opencontainers.image.title="Nymarea pkgpool Repository State"
 LABEL org.opencontainers.image.description="Authoritative Ahriman repository state; build caches are excluded"
 LABEL org.opencontainers.image.source="https://github.com/Nymarea/pkgpool"
