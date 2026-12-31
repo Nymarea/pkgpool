@@ -1,0 +1,99 @@
+#!/usr/bin/env python3
+"""Prove all State validators follow a changed central repository identity."""
+
+from __future__ import annotations
+
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tarfile
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[1]
+CONFIG = ROOT / "config/pkgpool.toml"
+
+
+def run(command: list[str], *, env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(command, capture_output=True, text=True, check=False, env=env)
+
+
+with tempfile.TemporaryDirectory(prefix="pkgpool-config-identity.") as temporary:
+    temp = Path(temporary)
+    config = temp / "alternate.toml"
+    source = CONFIG.read_text(encoding="utf-8")
+    source = source.replace('name = "nymarea-stable"', 'name = "example-stable"', 1)
+    source = source.replace('architecture = "x86_64"', 'architecture = "aarch64"', 1)
+    source = source.replace('name = "nymarea-stable"', 'name = "example-stable"', 1)
+    source = source.replace('architecture = "x86_64"', 'architecture = "aarch64"', 1)
+    config.write_text(source, encoding="utf-8")
+
+    # The shared CLI must expose the selected identity from the alternate TOML.
+    for key, expected in (("repository.name", "example-stable"), ("repository.architecture", "aarch64")):
+        result = run([sys.executable, str(ROOT / "scripts/pkgpool-config.py"), "--config", str(config), key])
+        assert result.returncode == 0, result.stderr
+        assert result.stdout.strip() == expected
+
+    state = temp / "state"
+    repo = state / "repository/example-stable/aarch64"
+    (state / "archive/packages").mkdir(parents=True)
+    (state / "archive/repos").mkdir()
+    (state / ".config/ahriman/pacman.conf.d").mkdir(parents=True)
+    repo.mkdir(parents=True)
+    (state / "ahriman.db").write_bytes(b"synthetic database")
+
+    # The tree validator must derive its required repository path and aliases
+    # from the alternate TOML rather than the Nymarea production identity.
+    result = run([sys.executable, str(ROOT / "scripts/state/validate-state-tree.py"),
+                  "--config", str(config), str(state)])
+    assert result.returncode == 0, result.stderr
+
+    # Candidate metadata validation must inspect the same configured repository.
+    package_base = "demo"
+    archive_dir = state / "archive/packages/d/demo"
+    archive_dir.mkdir(parents=True)
+    package = archive_dir / "demo-1.0-1-aarch64.pkg.tar.zst"
+    package.write_bytes(b"synthetic package")
+    (repo / package.name).symlink_to("../../../archive/packages/d/demo/" + package.name)
+    metadata = temp / "candidate.json"
+    metadata.write_text(json.dumps({
+        "schema_version": 1,
+        "kind": "candidate",
+        "resolved_package_bases": package_base,
+        "removed_package_bases": "",
+    }), encoding="utf-8")
+    result = run([sys.executable, str(ROOT / "scripts/state/validate-candidate-state.py"),
+                  "--config", str(config), str(state), str(metadata)])
+    assert result.returncode == 0, result.stderr
+
+    # Safe extraction must require the same configured repository layout.
+    artifact_state = temp / "artifact-state"
+    (artifact_state / "archive/packages").mkdir(parents=True)
+    (artifact_state / "archive/repos").mkdir()
+    (artifact_state / "repository/example-stable/aarch64").mkdir(parents=True)
+    (artifact_state / ".config/ahriman/pacman.conf.d").mkdir(parents=True)
+    for name in ("chroot", "cache", "pacman"):
+        (artifact_state / name).mkdir()
+    (artifact_state / "ahriman.db").write_bytes(b"synthetic database")
+    archive = temp / "candidate.tar"
+    with tarfile.open(archive, "w") as bundle:
+        for path in artifact_state.iterdir():
+            bundle.add(path, arcname=path.name, recursive=True)
+    destination = temp / "extracted"
+    destination.mkdir()
+    result = run([sys.executable, str(ROOT / "scripts/state/extract-candidate-artifact.py"),
+                  "--config", str(config), str(archive), str(destination)])
+    assert result.returncode == 0, result.stderr
+    assert (destination / "repository/example-stable/aarch64").is_dir()
+
+    # A selected identity not present as an exact supported pair must fail closed.
+    unsupported = temp / "unsupported.toml"
+    unsupported.write_text(source.replace('architecture = "aarch64"', 'architecture = "x86_64"', 1),
+                           encoding="utf-8")
+    result = run([sys.executable, str(ROOT / "scripts/state/validate-state-tree.py"),
+                  "--config", str(unsupported), str(state)])
+    assert result.returncode != 0
+    assert "unsupported repository target" in result.stderr
+
+print("Central identity regression passed: State tree, candidate inventory, and artifact extraction follow TOML.")
