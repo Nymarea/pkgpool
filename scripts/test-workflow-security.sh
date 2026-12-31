@@ -100,9 +100,9 @@ require(re.search(r"^      packages: read$", builder, re.MULTILINE) is not None,
         "package build job must have read-only GHCR permission")
 require(re.search(r"^      packages: write$", builder, re.MULTILINE) is None,
         "package build job must never receive GHCR write permission")
-checkout_pin = "actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955"
-upload_pin = "actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02"
-download_pin = "actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093"
+checkout_pin = "actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a"
+upload_pin = "actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f"
+download_pin = "actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53"
 for workflow_name, workflow_text in (
     ("Build", builder),
     ("Publish", publisher_workflow),
