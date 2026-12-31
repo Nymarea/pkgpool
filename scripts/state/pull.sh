@@ -27,7 +27,7 @@ ARCHITECTURE="$(pkgpool_architecture)"
 readonly REPOSITORY ARCHITECTURE
 AHRIMAN_UID="$(pkgpool_ahriman_uid)"
 AHRIMAN_GID="$(pkgpool_ahriman_gid)"
-readonly AHRIMAN_UID AHRIMAN_GID
+readonly AHRIMAN_UID AHRIMAN_GID\nPKGPOOL_TOML_CONFIG_PATH="$(pkgpool_toml_config_path)"\nreadonly PKGPOOL_TOML_CONFIG_PATH
 state_parent="$(dirname -- "$PKGPOOL_STATE_DIR")"
 manifest_parent="$(dirname -- "$PKGPOOL_STATE_MANIFEST")"
 
@@ -122,7 +122,7 @@ database_permissions="$(stat -c '%A' "$staging_dir/ahriman.db")"
 
 # Validate canonical symlink destinations, required State layout, and the
 # complete UID/GID/write contract before publishing the restore manifest.
-sudo python3 "$ROOT_DIR/scripts/state/validate-state-tree.py" --permissions "$staging_dir"
+sudo python3 "$ROOT_DIR/scripts/state/validate-state-tree.py" --permissions --config "$PKGPOOL_TOML_CONFIG_PATH" "$staging_dir"
 
 # Recheck the destination immediately before commit. Publish the manifest first;
 # if the final directory rename fails, cleanup removes the manifest as well.
