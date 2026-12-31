@@ -29,8 +29,8 @@ archive_dir="$state_root/archive/packages"
 demo_archive_dir="$archive_dir/d/demo"
 alpha_archive_dir="$archive_dir/a/alpha"
 legacy_archive_dir="$archive_dir/l/legacy"
-signing_uid=643
-signing_gid=643
+signing_uid="$AHRIMAN_UID"
+signing_gid="$AHRIMAN_GID"
 mkdir -p "$gnupg_home" "$repository_dir" "$demo_archive_dir" "$alpha_archive_dir" "$legacy_archive_dir"
 chmod 700 "$gnupg_home"
 
@@ -60,7 +60,7 @@ ln -s "$REPOSITORY.db.tar.gz" "$repository_dir/$REPOSITORY.db"
 chown -R "$signing_uid:$signing_gid" "$state_root" "$gnupg_home"
 printf 'stale archive signature\n' > "$demo_package.sig"
 chmod 0444 "$demo_package.sig"
-ln -s "../../../archive/packages/n/nymarea-keyring/$demo.sig" "$repository_dir/$demo.sig"
+ln -s "../../../archive/packages/d/demo/$demo.sig" "$repository_dir/$demo.sig"
 
 # Simulate the broken intermediate signer: a regular .sig file was placed in
 # repository/ rather than preserving Ahriman's canonical archive symlink.
@@ -75,10 +75,10 @@ chmod 0444 "$repository_dir/$REPOSITORY.db.sig" "$repository_dir/$REPOSITORY.db.
 database_signature="$repository_dir/$REPOSITORY.db.sig"
 archive_database_signature="$repository_dir/$REPOSITORY.db.tar.gz.sig"
 
-# The Nymarea helper must leave both legacy and native database signatures
+# The package archive signer must leave both legacy and native database signatures
 # untouched; the publisher removes them before invoking Ahriman's repo-sign.
 [[ -f "$database_signature" && "$(cat "$database_signature")" == "stale legacy database signature" ]] ||
-  die "Nymarea package signer unexpectedly changed the legacy database signature"
+  die "package signer unexpectedly changed the legacy database signature"
 [[ -f "$archive_database_signature" && "$(cat "$archive_database_signature")" == "stale archive database signature" ]] ||
   die "Nymarea package signer unexpectedly changed the Ahriman database signature"
 
@@ -98,7 +98,7 @@ setpriv --reuid="$signing_uid" --regid="$signing_gid" --clear-groups \
     gpg --batch --local-user "$fingerprint" --detach-sign "$repository_dir/$REPOSITORY.db.tar.gz"
 
 [[ -s "$archive_database_signature" ]] || die "Ahriman-style repository archive signature is missing"
-ln -s $REPOSITORY.db.tar.gz.sig "$database_signature"
+ln -s "$REPOSITORY.db.tar.gz.sig" "$database_signature"
 [[ -L "$database_signature" ]] || die "canonical pacman database signature symlink is missing"
 [[ "$(realpath -e -- "$database_signature")" == "$archive_database_signature" ]] ||
   die "canonical pacman database signature symlink has the wrong target"
