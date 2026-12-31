@@ -21,13 +21,12 @@ readonly REPOSITORY ARCHITECTURE
 
 [[ -d "$PKGPOOL_STATE_DIR" ]] || die "Ahriman state directory is missing"
 state_owner="$(stat -c '%u:%g' "$PKGPOOL_STATE_DIR")"
-[[ "$state_owner" == "643:643" ]] || die "Ahriman state directory must be owned by UID/GID 643:643, got $state_owner"
+expected_owner="$(pkgpool_ahriman_uid):$(pkgpool_ahriman_gid)"
+[[ "$state_owner" == "$expected_owner" ]] || die "Ahriman State directory must be owned by UID/GID $expected_owner, got $state_owner"
 [[ -s "$PKGPOOL_STATE_DIR/ahriman.db" ]] || die "Ahriman database is missing; initialize the state first"
 [[ -f "$PKGPOOL_CONFIG_FILE" && -r "$PKGPOOL_CONFIG_FILE" ]] || die "build-only Ahriman config is missing or unreadable"
 [[ -d "$PACKAGES_DIR" ]] || die "package sources directory is missing"
 command -v docker >/dev/null 2>&1 || die "Docker is required"
-[[ "$REPOSITORY" == nymarea-stable ]] || die "only nymarea-stable is supported"
-[[ "$ARCHITECTURE" == x86_64 ]] || die "only x86_64 is supported"
 
 for path in "$PKGPOOL_STATE_DIR" "$PKGPOOL_CONFIG_FILE" "$PACKAGES_DIR"; do
   [[ "$path" != *","* ]] || die "Docker bind-mount paths must not contain commas: $path"
