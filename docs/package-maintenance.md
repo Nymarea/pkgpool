@@ -66,16 +66,24 @@ Each split output must have correct dependencies, conflicts, provides, and insta
 
 Use the SPDX identifier corresponding to upstream software and install required license files according to Arch packaging conventions. The root `LICENSE` applies only to original pkgpool project files, not software packaged here.
 
-## Local validation
+## Focused package validation
 
-On Arch Linux:
+For a focused package metadata check on Arch Linux:
 
 ```sh
 sudo pacman -S --needed base-devel gnupg namcap
 bash scripts/validate-packages.sh
 ```
 
-The validation script checks Bash syntax, parses source metadata using makepkg, verifies the package-base directory name, detects duplicate binary package names, checks a committed `.SRCINFO` for drift if present, runs namcap, and validates the Nymarea public keyring against its owner-trust metadata. It does not expose or require the repository's private signing key.
+This focused script checks Bash syntax, parses source metadata using makepkg, verifies the package-base directory name, detects duplicate binary package names, checks a committed `.SRCINFO` for drift if present, runs namcap, and validates the Nymarea public keyring against its owner-trust metadata. It does not expose or require the repository's private signing key.
+
+For the complete repository validation suite—including ShellCheck, actionlint, State/Cache safety and recovery, workflow security, signing isolation, and Release verification—run:
+
+```sh
+bash scripts/check.sh
+```
+
+The focused package check is not a substitute for the complete suite.
 
 Validation does not build every package, download every source, or prove that packages install correctly. A successful build and installation test are required before production release.
 
