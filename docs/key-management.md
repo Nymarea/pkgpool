@@ -83,8 +83,8 @@ A keyring package cannot establish trust in the key that signs that same package
 The recommended path is the standalone installer. Download it over HTTPS, review it, independently verify the fingerprint, and then run it; no Git checkout is required:
 
 ```sh
-curl --fail --location --proto '=https' --tlsv1.2 \\
-  --output nymarea-install.sh \\
+curl --fail --location --proto '=https' --tlsv1.2 \
+  --output nymarea-install.sh \
   https://raw.githubusercontent.com/Nymarea/pkgpool/main/scripts/install-repository.sh
 less nymarea-install.sh
 sudo bash nymarea-install.sh
