@@ -4,12 +4,21 @@ set -Eeuo pipefail
 
 ROOT_DIR="$(cd -- "$(dirname -- "$0")/.." && pwd -P)"
 readonly ROOT_DIR
-readonly KEYRING_DIR="$ROOT_DIR/packages/nymarea-keyring"
+readonly DEFAULT_KEYRING_DIR="$ROOT_DIR/packages/nymarea-keyring"
 
 die() {
   printf 'error: %s\n' "$*" >&2
   exit 1
 }
+
+if (( $# == 0 )); then
+  KEYRING_DIR="$DEFAULT_KEYRING_DIR"
+elif (( $# == 2 )) && [[ "$1" == "--keyring-dir" ]]; then
+  KEYRING_DIR="$2"
+else
+  die "usage: $0 [--keyring-dir PATH]"
+fi
+readonly KEYRING_DIR
 
 command -v gpg >/dev/null 2>&1 || die "gpg is required (install gnupg)"
 command -v python3 >/dev/null 2>&1 || die "Python 3 is required"
@@ -50,11 +59,15 @@ if grep -q '^sec:' <<<"$secret_listing"; then
   die "secret key material must never be included in the pacman keyring"
 fi
 
+declare -A seen_trusted=()
 while IFS=: read -r fingerprint trust_level extra; do
   [[ "$fingerprint" =~ ^[A-F0-9]{40}$ ]] || die "invalid fingerprint in nymarea-trusted"
-  [[ "$trust_level" =~ ^[1-6]$ && -z "${extra:-}" ]] || die "invalid owner-trust record in nymarea-trusted"
+  [[ "$trust_level" == "6" && -z "${extra:-}" ]] ||
+    die "owner-trust records must use GnuPG ultimate trust (6)"
+  [[ -z "${seen_trusted[$fingerprint]:-}" ]] || die "duplicate owner-trust fingerprint: $fingerprint"
+  seen_trusted[$fingerprint]=1
   printf '%s\n' "$fingerprint"
-done <"$KEYRING_DIR/nymarea-trusted" | sort -u >"$tmp_trusted"
+done <"$KEYRING_DIR/nymarea-trusted" | sort >"$tmp_trusted"
 
 [[ -s "$tmp_trusted" ]] || die "nymarea-trusted must contain at least one owner-trust record"
 grep -Fxq "$EXPECTED_FINGERPRINT" "$tmp_trusted" \
