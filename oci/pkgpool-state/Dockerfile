@@ -7,9 +7,9 @@ LABEL org.opencontainers.image.source="https://github.com/Nymarea/pkgpool"
 # Keep large, independently bounded data sets in separate OCI layers.
 # Repository package entries may be symlinks into archive/packages, so both
 # trees must be captured and restored together with symlinks preserved.
-COPY --chown=643:643 ahriman.db /var/lib/ahriman/ahriman.db
-COPY --chown=643:643 archive/packages/ /var/lib/ahriman/archive/packages/
-COPY --chown=643:643 archive/repos/ /var/lib/ahriman/archive/repos/
-COPY --chown=643:643 repository/ /var/lib/ahriman/repository/
-COPY --chown=643:643 .config/ahriman/ /var/lib/ahriman/.config/ahriman/
+COPY --chown=${AHRIMAN_UID}:${AHRIMAN_GID} ahriman.db /var/lib/ahriman/ahriman.db
+COPY --chown=${AHRIMAN_UID}:${AHRIMAN_GID} archive/packages/ /var/lib/ahriman/archive/packages/
+COPY --chown=${AHRIMAN_UID}:${AHRIMAN_GID} archive/repos/ /var/lib/ahriman/archive/repos/
+COPY --chown=${AHRIMAN_UID}:${AHRIMAN_GID} repository/ /var/lib/ahriman/repository/
+COPY --chown=${AHRIMAN_UID}:${AHRIMAN_GID} .config/ahriman/ /var/lib/ahriman/.config/ahriman/
 COPY metadata/manifest.json /metadata/manifest.json
