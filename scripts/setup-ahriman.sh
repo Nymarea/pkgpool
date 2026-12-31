@@ -20,7 +20,9 @@ REPOSITORY="$(pkgpool_repository)"
 ARCHITECTURE="$(pkgpool_architecture)"
 readonly REPOSITORY ARCHITECTURE
 
-[[ "$REPOSITORY" == nymarea-stable && "$ARCHITECTURE" == x86_64 ]] || die "unsupported repository/architecture"
+AHRIMAN_UID="$(pkgpool_ahriman_uid)"
+AHRIMAN_GID="$(pkgpool_ahriman_gid)"
+readonly AHRIMAN_UID AHRIMAN_GID
 command -v git >/dev/null 2>&1 || die "Git is required to record the initialized source revision"
 PKGPOOL_SOURCE_COMMIT="$(git -C "$ROOT_DIR" rev-parse --verify 'HEAD^{commit}' 2>/dev/null)" ||
   die "could not determine the checked-out source commit for the initial State watermark"
@@ -35,7 +37,7 @@ if [[ "${PKGPOOL_STATE_ALREADY_PULLED:-false}" != "true" ]]; then
 fi
 [[ ! -e "$PKGPOOL_STATE_MANIFEST" ]] || die "Ahriman state already exists; refusing to initialize over it"
 [[ ! -s "$PKGPOOL_STATE_DIR/ahriman.db" ]] || die "Ahriman database already exists; refusing to initialize over it"
-sudo chown -R 643:643 "$PKGPOOL_STATE_DIR"
+sudo chown -R "$AHRIMAN_UID:$AHRIMAN_GID" "$PKGPOOL_STATE_DIR"
 
 docker run --rm --init \
   --entrypoint ahriman \
@@ -56,7 +58,7 @@ docker run --rm --init \
 
 # Ahriman creates the service configuration; ensure the empty repository's
 # stable archive and repository roots exist before the first State snapshot.
-sudo install -d -o 643 -g 643 \
+sudo install -d -o "$AHRIMAN_UID" -g "$AHRIMAN_GID" \
   "$PKGPOOL_STATE_DIR/archive/packages" \
   "$PKGPOOL_STATE_DIR/archive/repos" \
   "$PKGPOOL_STATE_DIR/repository/$REPOSITORY/$ARCHITECTURE"
