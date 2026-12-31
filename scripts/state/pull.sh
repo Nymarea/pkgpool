@@ -8,8 +8,7 @@ readonly ROOT_DIR
 # shellcheck source=scripts/lib/pkgpool-config.sh
 source "$ROOT_DIR/scripts/lib/pkgpool-config.sh"
 
-die() { printf 'error: %s
-' "$*" >&2; exit 1; }
+die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 : "${PKGPOOL_STATE_IMAGE:?PKGPOOL_STATE_IMAGE is required}"
 : "${PKGPOOL_STATE_TAG:?PKGPOOL_STATE_TAG is required}"
 : "${PKGPOOL_STATE_DIR:?PKGPOOL_STATE_DIR is required}"
@@ -66,17 +65,14 @@ if ! pull_output="$(docker pull "$IMAGE" 2>&1)"; then
   if [[ "${PKGPOOL_ALLOW_MISSING_STATE:-false}" == "true" ]] &&
      grep -Eqi 'manifest unknown|manifest not found|not found: manifest' <<<"$pull_output"; then
     [[ -e "$PKGPOOL_STATE_DIR" ]] || mkdir -p "$PKGPOOL_STATE_DIR"
-    printf 'No prior state image exists; continuing with an empty state for first initialization.
-'
+    printf 'No prior state image exists; continuing with an empty state for first initialization.\n'
     exit 0
   fi
-  printf '%s
-' "$pull_output" >&2
+  printf '%s\n' "$pull_output" >&2
   die "could not pull canonical Ahriman state image $IMAGE"
 fi
 trap cleanup EXIT
-printf '%s
-' "$pull_output"
+printf '%s\n' "$pull_output"
 
 container_id="$(docker create "$IMAGE" /bin/true)"
 staging_parent="$(mktemp -d "$state_parent/.pkgpool-state-restore.XXXXXX")"
@@ -148,5 +144,4 @@ sudo rmdir -- "$staging_parent"
 staging_parent=""
 restore_committed=true
 
-printf 'Restored and verified Repository State from %s into %s.
-' "$IMAGE" "$PKGPOOL_STATE_DIR"
+printf 'Restored and verified Repository State from %s into %s.\n' "$IMAGE" "$PKGPOOL_STATE_DIR"
