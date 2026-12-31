@@ -9,7 +9,7 @@ mkdir -p "$tmp/bin" "$tmp/state" "$tmp/packages/demo"
 printf 'database\n' > "$tmp/state/ahriman.db"
 printf '[build]\n' > "$tmp/ahriman.ini"
 printf 'pkgbase=demo\n' > "$tmp/packages/demo/PKGBUILD"
-chown -R 643:643 "$tmp/state"
+chown -R "$(python3 "$ROOT_DIR/scripts/pkgpool-config.py" ahriman.uid):$(python3 "$ROOT_DIR/scripts/pkgpool-config.py" ahriman.gid)" "$tmp/state"
 
 cat > "$tmp/bin/docker" <<'MOCK'
 #!/usr/bin/env bash
