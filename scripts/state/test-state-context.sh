@@ -4,6 +4,13 @@ set -Eeuo pipefail
 
 ROOT_DIR="$(cd -- "$(dirname -- "$0")/../.." && pwd -P)"
 readonly ROOT_DIR
+# shellcheck source=scripts/lib/pkgpool-config.sh
+source "$ROOT_DIR/scripts/lib/pkgpool-config.sh"
+REPOSITORY="$(pkgpool_repository)"
+ARCHITECTURE="$(pkgpool_architecture)"
+AHRIMAN_UID="$(pkgpool_ahriman_uid)"
+AHRIMAN_GID="$(pkgpool_ahriman_gid)"
+readonly REPOSITORY ARCHITECTURE AHRIMAN_UID AHRIMAN_GID
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 
 for command_name in jq tar df du find grep awk; do
@@ -19,12 +26,12 @@ fake_bin="$tmp/bin"
 mkdir -p \
   "$state_dir/archive/packages" \
   "$state_dir/archive/repos" \
-  "$state_dir/repository/nymarea-stable/x86_64" \
+  "$state_dir/repository/$REPOSITORY/$ARCHITECTURE" \
   "$state_dir/.config/ahriman/pacman.conf.d" \
   "$state_dir/chroot" "$state_dir/cache" "$state_dir/pacman" \
   "$fake_bin"
 printf 'synthetic-state-db\\n' > "$state_dir/ahriman.db"
-chown -R 643:643 "$state_dir"
+chown -R "$AHRIMAN_UID:$AHRIMAN_GID" "$state_dir"
 
 cat > "$fake_bin/sudo" <<'SUDO'
 #!/usr/bin/env bash
@@ -88,8 +95,8 @@ export PKGPOOL_STATE_DIR="$state_dir"
 export PKGPOOL_SOURCE_COMMIT=0000000000000000000000000000000000000000
 export PKGPOOL_AHRIMAN_VERSION=2.24.0
 export PKGPOOL_AHRIMAN_IMAGE_DIGEST=sha256:0123456789abcdef
-export PKGPOOL_REPOSITORY=nymarea-stable
-export PKGPOOL_ARCHITECTURE=x86_64
+export PKGPOOL_REPOSITORY="$REPOSITORY"
+export PKGPOOL_ARCHITECTURE="$ARCHITECTURE"
 export PKGPOOL_STATE_STAGE=initialized
 export PKGPOOL_UPDATE_MAIN=false
 export RUNNER_TEMP="$tmp"
