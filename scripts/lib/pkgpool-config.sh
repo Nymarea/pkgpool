@@ -26,12 +26,7 @@ pkgpool_release_tag() {
 }
 
 pkgpool_github_repository() {
-  local repository="${PKGPOOL_GITHUB_REPOSITORY:-${GITHUB_REPOSITORY:-}}"
-  if [[ -n "$repository" ]]; then
-    printf '%s\n' "$repository"
-  else
-    pkgpool_config_value github.repository
-  fi
+  pkgpool_config_value github.repository
 }
 
 pkgpool_ahriman_uid() {
