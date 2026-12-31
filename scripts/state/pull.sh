@@ -27,7 +27,9 @@ ARCHITECTURE="$(pkgpool_architecture)"
 readonly REPOSITORY ARCHITECTURE
 AHRIMAN_UID="$(pkgpool_ahriman_uid)"
 AHRIMAN_GID="$(pkgpool_ahriman_gid)"
-readonly AHRIMAN_UID AHRIMAN_GID\nPKGPOOL_TOML_CONFIG_PATH="$(pkgpool_toml_config_path)"\nreadonly PKGPOOL_TOML_CONFIG_PATH
+readonly AHRIMAN_UID AHRIMAN_GID
+PKGPOOL_TOML_CONFIG_PATH="$(pkgpool_toml_config_path)"
+readonly PKGPOOL_TOML_CONFIG_PATH
 state_parent="$(dirname -- "$PKGPOOL_STATE_DIR")"
 manifest_parent="$(dirname -- "$PKGPOOL_STATE_MANIFEST")"
 
