@@ -31,7 +31,7 @@ RELEASE_SERVER="https://github.com/$GITHUB_REPOSITORY/releases/download/\$repo-\
 grep -Fq "readonly KEY_FINGERPRINT=\"$KEY_FINGERPRINT\"" "$INSTALLER"
 grep -Fq "readonly KEY_URL=\"$KEY_URL\"" "$INSTALLER"
 grep -Fq "readonly REPOSITORY_NAME=\"$REPOSITORY_NAME\"" "$INSTALLER"
-grep -Fq "readonly RELEASE_BASE=\"$RELEASE_BASE\"" "$INSTALLER"
+grep -Fq "readonly RELEASE_SERVER='$RELEASE_SERVER'" "$INSTALLER"
 grep -Fq "releases/download/\$repo-\$arch" "$INSTALLER"
 grep -Fq "readonly REPOSITORY_CONFIG=\"$REPOSITORY_CONFIG\"" "$INSTALLER"
 grep -Fq "readonly PACMAN_CONFIG=\"$PACMAN_CONFIG\"" "$INSTALLER"
