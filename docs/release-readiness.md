@@ -78,8 +78,8 @@ A partial manual build preserves the previous source watermark so unrelated merg
 The transaction is:
 
 1. Build restores canonical State `:main` and optionally restores Build Cache `:main`.
-2. GHCR credentials are removed before any PKGBUILD code executes. The Build job has no signing key, GHCR write permission, or Release-write permission.
-3. Ahriman processes selected package bases in an isolated candidate State. The workflow packages the candidate and binds metadata to the workflow run, attempt, and source commit.
+2. GHCR credentials are removed before any PKGBUILD code executes. The Build job has no signing key, GHCR write permission, or Release-write permission. Its Ahriman build container is not fully unprivileged: the narrowly scoped devtools permissions described above are required.
+3. Ahriman processes selected package bases in an isolated candidate State. Only `package-add --now` receives `SYS_ADMIN` plus the `/sys/fs/cgroup` bind mount required by Ahriman devtools; `service-config-validate` and `package-remove` run without those additions. The Build job remains credential-isolated and receives no signing or write credentials. The workflow packages the candidate and binds metadata to the workflow run, attempt, and source commit.
 4. The trusted reusable publisher validates and safely extracts the candidate. Its signing preflight has already succeeded.
 5. The `pkgpool-state` staging job publishes the candidate State and, best-effort, an optional Cache candidate.
 6. The protected Publish job signs canonical package archives with Nymarea's narrow signer, uses Ahriman `repo-sign` for repository database signing, and verifies the detached signatures.
