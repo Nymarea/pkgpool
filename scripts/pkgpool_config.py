@@ -92,6 +92,8 @@ def read_value(config: dict[str, Any], dotted_key: str) -> str:
         if not component or not isinstance(value, dict) or component not in value:
             raise ConfigError(f"configuration key {dotted_key!r} does not exist")
         value = value[component]
-    if not isinstance(value, str) or not value or any(c in value for c in "\r\n\0"):
-        raise ConfigError(f"configuration value {dotted_key!r} must be a non-empty single-line string")
-    return value
+    if isinstance(value, str) and value and not any(c in value for c in "\r\n\0"):
+        return value
+    if isinstance(value, int) and not isinstance(value, bool):
+        return str(value)
+    raise ConfigError(f"configuration value {dotted_key!r} must be a non-empty scalar string or integer")
