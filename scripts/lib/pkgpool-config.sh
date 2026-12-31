@@ -7,28 +7,18 @@ pkgpool_config_value() {
   python "$PKGPOOL_CONFIG_ROOT/scripts/pkgpool-config.py" "$1"
 }
 
-pkgpool_config_or_environment() {
-  local environment_name="$1"
-  local config_key="$2"
-  local environment_value="${!environment_name:-}"
-
-  if [[ -n "$environment_value" ]]; then
-    printf '%s\n' "$environment_value"
-  else
-    pkgpool_config_value "$config_key"
-  fi
-}
-
+# Repository identity is configuration, not an environment override. Every
+# consumer and validator must agree on the one selected TOML target.
 pkgpool_repository() {
-  pkgpool_config_or_environment PKGPOOL_REPOSITORY repository.name
+  pkgpool_config_value repository.name
 }
 
 pkgpool_architecture() {
-  pkgpool_config_or_environment PKGPOOL_ARCHITECTURE repository.architecture
+  pkgpool_config_value repository.architecture
 }
 
 pkgpool_release_tag() {
-  pkgpool_config_or_environment PKGPOOL_RELEASE_TAG repository.release_tag
+  pkgpool_config_value repository.release_tag
 }
 
 pkgpool_github_repository() {
