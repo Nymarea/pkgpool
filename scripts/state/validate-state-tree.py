@@ -19,20 +19,32 @@ CACHE_ROOTS = {"chroot", "cache", "pacman"}
 ALLOWED_ROOTS = STATE_ROOTS | CACHE_ROOTS | {"packages"}
 PACKAGE_ASSET = re.compile(r"^.+\.pkg\.tar\.zst(?:\.sig)?$")
 PACKAGE_BASE = re.compile(r"^[A-Za-z0-9@._+-]{1,255}$")
-REPOSITORY_METADATA: set[str] = set()\nREPOSITORY_ALIASES: dict[str, str] = {}\n\n\ndef configure_identity(config_path: Path | None) -> None:\n    global REPOSITORY, ARCHITECTURE, OWNER_UID, OWNER_GID\n    global REPOSITORY_METADATA, REPOSITORY_ALIASES\n    try:\n        config = load_config(config_path)\n        REPOSITORY, ARCHITECTURE = repository_identity(config)\n        OWNER_UID, OWNER_GID = ahriman_owner(config)\n    except ConfigError as error:\n        fail(str(error))\n    REPOSITORY_METADATA = {
-    f"{REPOSITORY}.db", f"{REPOSITORY}.db.sig",
-    f"{REPOSITORY}.db.tar.gz", f"{REPOSITORY}.db.tar.gz.sig",
-    f"{REPOSITORY}.db.tar.gz.old",
-    f"{REPOSITORY}.files", f"{REPOSITORY}.files.sig",
-    f"{REPOSITORY}.files.tar.gz", f"{REPOSITORY}.files.tar.gz.sig",
-    f"{REPOSITORY}.files.tar.gz.old",
-}
-REPOSITORY_ALIASES = {
-    f"{REPOSITORY}.db": f"{REPOSITORY}.db.tar.gz",
-    f"{REPOSITORY}.files": f"{REPOSITORY}.files.tar.gz",
-    f"{REPOSITORY}.db.sig": f"{REPOSITORY}.db.tar.gz.sig",
-}
+REPOSITORY_METADATA: set[str] = set()
+REPOSITORY_ALIASES: dict[str, str] = {}
 
+
+def configure_identity(config_path: Path | None) -> None:
+    global REPOSITORY, ARCHITECTURE, OWNER_UID, OWNER_GID
+    global REPOSITORY_METADATA, REPOSITORY_ALIASES
+    try:
+        config = load_config(config_path)
+        REPOSITORY, ARCHITECTURE = repository_identity(config)
+        OWNER_UID, OWNER_GID = ahriman_owner(config)
+    except ConfigError as error:
+        fail(str(error))
+    REPOSITORY_METADATA = {
+        f"{REPOSITORY}.db", f"{REPOSITORY}.db.sig",
+        f"{REPOSITORY}.db.tar.gz", f"{REPOSITORY}.db.tar.gz.sig",
+        f"{REPOSITORY}.db.tar.gz.old",
+        f"{REPOSITORY}.files", f"{REPOSITORY}.files.sig",
+        f"{REPOSITORY}.files.tar.gz", f"{REPOSITORY}.files.tar.gz.sig",
+        f"{REPOSITORY}.files.tar.gz.old",
+    }
+    REPOSITORY_ALIASES = {
+        f"{REPOSITORY}.db": f"{REPOSITORY}.db.tar.gz",
+        f"{REPOSITORY}.files": f"{REPOSITORY}.files.tar.gz",
+        f"{REPOSITORY}.db.sig": f"{REPOSITORY}.db.tar.gz.sig",
+    }
 
 def fail(message: str) -> None:
     raise SystemExit(f"invalid Ahriman State: {message}")
@@ -55,7 +67,7 @@ def require_regular_file(root: Path, relative: str) -> Path:
 def check_owner(path: Path, *, directory: bool, writable: bool = False) -> None:
     info = path.lstat()
     if (info.st_uid, info.st_gid) != (OWNER_UID, OWNER_GID):
-        fail(f"wrong owner for {path}: {info.st_uid}:{info.st_gid}, expected 643:643")
+        fail(f"wrong owner for {path}: {info.st_uid}:{info.st_gid}, expected {OWNER_UID}:{OWNER_GID}")
     if directory and not (info.st_mode & stat.S_IWUSR and info.st_mode & stat.S_IXUSR):
         fail(f"directory is not owner-writable/searchable: {path}")
     if not directory and not (info.st_mode & stat.S_IRUSR):
