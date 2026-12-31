@@ -49,12 +49,19 @@ with tempfile.TemporaryDirectory(prefix="pkgpool-config-identity.") as temporary
         assert result.stdout.strip() == expected
 
     state = temp / "state"
+
+    def set_state_owner() -> None:
+        if os.getuid() == 0:
+            for item in (state, *state.rglob("*")):
+                os.chown(item, test_uid, test_gid, follow_symlinks=False)
+
     repo = state / "repository/example-stable/aarch64"
     (state / "archive/packages").mkdir(parents=True)
     (state / "archive/repos").mkdir()
     (state / ".config/ahriman/pacman.conf.d").mkdir(parents=True)
     repo.mkdir(parents=True)
     (state / "ahriman.db").write_bytes(b"synthetic database")
+    set_state_owner()
 
     # The tree validator must derive its required repository path and aliases
     # from the alternate TOML rather than the Nymarea production identity.
@@ -72,6 +79,7 @@ with tempfile.TemporaryDirectory(prefix="pkgpool-config-identity.") as temporary
     package = archive_dir / "demo-1.0-1-aarch64.pkg.tar.zst"
     package.write_bytes(b"synthetic package")
     (repo / package.name).symlink_to("../../../archive/packages/d/demo/" + package.name)
+    set_state_owner()
     metadata = temp / "candidate.json"
     metadata.write_text(json.dumps({
         "schema_version": 1,
