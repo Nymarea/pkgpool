@@ -24,19 +24,22 @@ case "$schema" in
   1)
     # Schema 1 is the existing monolithic State format. It is accepted only
     # to allow the one-time extraction of legacy cache directories.
-    jq -e '.repository_root == "/var/lib/ahriman" and (.repositories | type == "array" and length == 1) and
-      .repositories[0].name == "nymarea-stable" and .repositories[0].architecture == "x86_64"' \
-      "$PKGPOOL_STATE_MANIFEST" >/dev/null || die "malformed legacy state manifest"
+    jq -e --arg repo "$PKGPOOL_REPOSITORY" --arg arch "$PKGPOOL_ARCHITECTURE" '
+      .repository_root == "/var/lib/ahriman" and
+      (.repositories | type == "array" and length == 1) and
+      .repositories[0].name == $repo and .repositories[0].architecture == $arch
+    ' "$PKGPOOL_STATE_MANIFEST" >/dev/null || die "malformed legacy state manifest"
     ;;
   2)
     : "${PKGPOOL_AHRIMAN_IMAGE_DIGEST:?PKGPOOL_AHRIMAN_IMAGE_DIGEST is required for schema-2 State}"
-    jq -e --arg digest "$PKGPOOL_AHRIMAN_IMAGE_DIGEST" '
+    jq -e --arg digest "$PKGPOOL_AHRIMAN_IMAGE_DIGEST" \
+      --arg repo "$PKGPOOL_REPOSITORY" --arg arch "$PKGPOOL_ARCHITECTURE" '
       .kind == "state" and
       .repository_root == "/var/lib/ahriman" and
       .ahriman_image_digest == $digest and
       (.repositories | type == "array" and length == 1) and
-      .repositories[0].name == "nymarea-stable" and
-      .repositories[0].architecture == "x86_64" and
+      .repositories[0].name == $repo and
+      .repositories[0].architecture == $arch and
       (.stage | IN("candidate", "published", "initialized")) and
       (.workflow_run_id | type == "string" and test("^[0-9]+$")) and
       (.workflow_run_attempt | type == "string" and test("^[0-9]+$"))
