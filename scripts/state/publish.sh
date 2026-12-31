@@ -21,7 +21,7 @@ PKGPOOL_ARCHITECTURE="$(pkgpool_architecture)"
 readonly PKGPOOL_REPOSITORY PKGPOOL_ARCHITECTURE
 AHRIMAN_UID="$(pkgpool_ahriman_uid)"
 AHRIMAN_GID="$(pkgpool_ahriman_gid)"
-readonly AHRIMAN_UID AHRIMAN_GID
+readonly AHRIMAN_UID AHRIMAN_GID\nPKGPOOL_TOML_CONFIG_PATH="$(pkgpool_toml_config_path)"\nreadonly PKGPOOL_TOML_CONFIG_PATH
 : "${PKGPOOL_STATE_STAGE:?PKGPOOL_STATE_STAGE is required}"
 
 [[ -s "$PKGPOOL_STATE_DIR/ahriman.db" ]] || die "Ahriman database is missing; refusing to snapshot"
@@ -52,7 +52,7 @@ sudo install -d -o "$AHRIMAN_UID" -g "$AHRIMAN_GID" "$PKGPOOL_STATE_DIR/archive/
 state_root="$(sudo realpath -e -- "$PKGPOOL_STATE_DIR")"
 # Enforce the same canonical link and ownership contract used by restore and
 # candidate extraction. Optional Cache roots are validated here but omitted from the State OCI allowlist.
-sudo python3 "$ROOT_DIR/scripts/state/validate-state-tree.py" --allow-cache --permissions "$state_root"
+sudo python3 "$ROOT_DIR/scripts/state/validate-state-tree.py" --allow-cache --permissions --config "$PKGPOOL_TOML_CONFIG_PATH" "$state_root"
 
 # The State image is built from an explicit allowlist. The GPG home and
 # GitHub credentials are mounted only outside this tree in the Publish job.
