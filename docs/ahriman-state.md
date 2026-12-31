@@ -26,7 +26,7 @@ Generated `.config/ahriman` files are created by Ahriman's `service-setup`. They
 
 ## Permission and symlink contract
 
-Ahriman currently runs as UID/GID `643:643`, read from `[ahriman].uid` and `[ahriman].gid` in `config/pkgpool.toml`. The State root, SQLite database, archive, repository, generated configuration, and State OCI layer ownership all derive from those values. All directories under `archive/packages`, `archive/repos`, `repository`, and `.config/ahriman` must be owner-writable/searchable; regular State files must remain owner-readable. Restore normalizes directory ownership and write/search bits without recursively changing package-file modes. Disposable Cache ownership is not rewritten by the State restore path.
+Ahriman currently runs as UID/GID `643:643`, read from `[ahriman].uid` and `[ahriman].gid` in `config/pkgpool.toml` and validated against the explicit `[[ahriman.supported_identities]]` list. The pair must match the pinned image's actual service account. The State root, SQLite database, archive, repository, generated configuration, and State OCI layer ownership all derive from those values. All directories under `archive/packages`, `archive/repos`, `repository`, and `.config/ahriman` must be owner-writable/searchable; regular State files must remain owner-readable. Restore normalizes directory ownership and write/search bits without recursively changing package-file modes. Disposable Cache ownership is not rewritten by the State restore path.
 
 Repository symlinks are constrained to the repository architecture directory:
 
