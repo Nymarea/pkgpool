@@ -24,8 +24,6 @@ export PKGPOOL_PACKAGES_DIR="$tmp/packages"
 export PKGPOOL_STATE_DIR="$tmp/state"
 export PKGPOOL_CONFIG_FILE="$tmp/ahriman.ini"
 export PKGPOOL_AHRIMAN_IMAGE="example.invalid/ahriman:test"
-export PKGPOOL_REPOSITORY="$(python3 "$ROOT_DIR/scripts/pkgpool-config.py" repository.name)"
-export PKGPOOL_ARCHITECTURE="$(python3 "$ROOT_DIR/scripts/pkgpool-config.py" repository.architecture)"
 
 # Remove and build in one State candidate; removal must precede package-add.
 PKGPOOL_REMOVED_PACKAGE_BASES=retired \
