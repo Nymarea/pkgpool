@@ -39,3 +39,11 @@ pkgpool_github_repository() {
     pkgpool_config_value github.repository
   fi
 }
+
+pkgpool_ahriman_uid() {
+  pkgpool_config_value ahriman.uid
+}
+
+pkgpool_ahriman_gid() {
+  pkgpool_config_value ahriman.gid
+}
