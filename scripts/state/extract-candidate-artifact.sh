@@ -21,7 +21,7 @@ if ! sudo python3 "$ROOT_DIR/scripts/state/extract-candidate-artifact.py" \
   sudo rm -rf -- "$PKGPOOL_STATE_DIR"
   die "candidate artifact failed safe extraction"
 fi
-if ! sudo chown 643:643 "$PKGPOOL_STATE_DIR" || ! sudo chmod u+rwx "$PKGPOOL_STATE_DIR"; then
+if ! sudo chown "$AHRIMAN_UID:$AHRIMAN_GID" "$PKGPOOL_STATE_DIR" || ! sudo chmod u+rwx "$PKGPOOL_STATE_DIR"; then
   sudo rm -rf -- "$PKGPOOL_STATE_DIR"
   die "could not enforce Ahriman ownership on candidate State root"
 fi
