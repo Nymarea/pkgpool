@@ -5,7 +5,7 @@ set -Eeuo pipefail
 ROOT_DIR="$(cd -- "$(dirname -- "$0")/.." && pwd -P)"
 tmp="$(mktemp -d)"
 trap 'rm -rf -- "$tmp"' EXIT
-mkdir -p "$tmp/bin" "$tmp/state"
+mkdir -p "$tmp/bin" "$tmp/state" "$tmp/packages/demo"
 printf 'database\n' > "$tmp/state/ahriman.db"
 printf '[build]\n' > "$tmp/ahriman.ini"
 chown -R 643:643 "$tmp/state"
@@ -18,18 +18,18 @@ MOCK
 chmod +x "$tmp/bin/docker"
 
 export PATH="$tmp/bin:$PATH"
-export PKGPOOL_DOCKER_LOG="$tmp/docker.log"
+export PKGPOOL_DOCKER_LOG="$tmp/docker.log"\nexport PKGPOOL_PACKAGES_DIR="$tmp/packages"
 export PKGPOOL_STATE_DIR="$tmp/state"
 export PKGPOOL_CONFIG_FILE="$tmp/ahriman.ini"
 export PKGPOOL_AHRIMAN_IMAGE="example.invalid/ahriman:test"
-export PKGPOOL_REPOSITORY="nymarea-stable"
-export PKGPOOL_ARCHITECTURE="x86_64"
+export PKGPOOL_REPOSITORY="$(python3 "$ROOT_DIR/scripts/pkgpool-config.py" repository.name)"
+export PKGPOOL_ARCHITECTURE="$(python3 "$ROOT_DIR/scripts/pkgpool-config.py" repository.architecture)"
 
 # Remove and build in one State candidate; removal must precede package-add.
 PKGPOOL_REMOVED_PACKAGE_BASES=retired \
-  bash "$ROOT_DIR/scripts/build-repository.sh" bootc
+  bash "$ROOT_DIR/scripts/build-repository.sh" demo
 grep -Fq 'package-remove retired' "$PKGPOOL_DOCKER_LOG"
-grep -Fq 'package-add --source local --no-changes --no-increment --refresh --now /workspace/packages/bootc' "$PKGPOOL_DOCKER_LOG"
+grep -Fq 'package-add --source local --no-changes --no-increment --refresh --now /workspace/packages/demo' "$PKGPOOL_DOCKER_LOG"
 ! grep -Fq -- '--privileged' "$PKGPOOL_DOCKER_LOG"
 ! grep -F 'service-config-validate' "$PKGPOOL_DOCKER_LOG" | grep -Eq -- '--cap-add=SYS_ADMIN|/sys/fs/cgroup'
 grep -F 'package-remove retired' "$PKGPOOL_DOCKER_LOG" | grep -Eq -- '--cap-add=SYS_ADMIN|/sys/fs/cgroup' && {
