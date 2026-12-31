@@ -16,7 +16,10 @@ die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 : "${PKGPOOL_AHRIMAN_VERSION:?PKGPOOL_AHRIMAN_VERSION is required}"
 PKGPOOL_REPOSITORY="$(pkgpool_repository)"
 PKGPOOL_ARCHITECTURE="$(pkgpool_architecture)"
-readonly PKGPOOL_REPOSITORY PKGPOOL_ARCHITECTURE\nAHRIMAN_UID="$(pkgpool_ahriman_uid)"\nAHRIMAN_GID="$(pkgpool_ahriman_gid)"\nreadonly AHRIMAN_UID AHRIMAN_GID
+readonly PKGPOOL_REPOSITORY PKGPOOL_ARCHITECTURE
+AHRIMAN_UID="$(pkgpool_ahriman_uid)"
+AHRIMAN_GID="$(pkgpool_ahriman_gid)"
+readonly AHRIMAN_UID AHRIMAN_GID
 : "${PKGPOOL_AHRIMAN_IMAGE_DIGEST:?PKGPOOL_AHRIMAN_IMAGE_DIGEST is required}"
 command -v docker >/dev/null 2>&1 || die "Docker is required"
 command -v jq >/dev/null 2>&1 || die "jq is required"
