@@ -46,14 +46,14 @@ jobs:
     name: Static validation
     runs-on: ubuntu-24.04
     container:
-      image: archlinux:base-devel
+      image: archlinux/archlinux@sha256:20faa2c296e825bdef504ae099e133661d6f0d52b05202f9461e2f354045fdbf
     timeout-minutes: 30
     steps:
       - name: Install validation tools
         run: pacman -Syu --noconfirm --needed git namcap shellcheck actionlint util-linux gnupg libarchive jq python sudo
 
       - name: Check out source
-        uses: actions/checkout@v4
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
         with:
           persist-credentials: false
 
@@ -70,7 +70,7 @@ jobs:
       PKGPOOL_VALIDATION_GNUPGHOME: /tmp/ahriman-validation-gnupg
     steps:
       - name: Check out source
-        uses: actions/checkout@v4
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
         with:
           persist-credentials: false
 

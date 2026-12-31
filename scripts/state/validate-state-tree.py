@@ -224,6 +224,8 @@ def main() -> None:
     config = require_directory(root, ".config")
     ahriman_config = require_directory(root, ".config/ahriman")
     require_directory(root, ".config/ahriman/pacman.conf.d")
+    if {entry.name for entry in config.iterdir()} != {"ahriman"}:
+        fail(".config must contain only the canonical ahriman/ directory")
 
     if {entry.name for entry in archive.iterdir()} != {"packages", "repos"}:
         fail("archive must contain only the canonical packages/ and repos/ directories")

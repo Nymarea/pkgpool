@@ -100,7 +100,27 @@ require(re.search(r"^      packages: read$", builder, re.MULTILINE) is not None,
         "package build job must have read-only GHCR permission")
 require(re.search(r"^      packages: write$", builder, re.MULTILINE) is None,
         "package build job must never receive GHCR write permission")
-require("actions/upload-artifact@v4" in builder and
+checkout_pin = "actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a"
+upload_pin = "actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f"
+download_pin = "actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53"
+for workflow_name, workflow_text in (
+    ("Build", builder),
+    ("Publish", publisher_workflow),
+    ("Initialize", initialize),
+    ("Validate", validation),
+    ("bootc validation", bootc_validation),
+):
+    require(checkout_pin in workflow_text,
+            f"{workflow_name} workflow must pin actions/checkout to a reviewed commit")
+    require(not re.search(r"uses:\s*actions/(?:checkout|upload-artifact|download-artifact)@v", workflow_text),
+            f"{workflow_name} workflow must not use floating third-party Action tags")
+require(upload_pin in builder and download_pin in publisher_workflow,
+        "artifact Actions must use reviewed full commit SHAs")
+arch_image = "archlinux/archlinux@sha256:20faa2c296e825bdef504ae099e133661d6f0d52b05202f9461e2f354045fdbf"
+require(arch_image in validation and arch_image in bootc_validation,
+        "Arch validation jobs must use the reviewed immutable container image digest")
+
+require("actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f" in builder and
         "scripts/state/package-candidate-artifact.sh" in builder and
         "candidate.json" in builder and
         "overwrite: true" in builder and
@@ -151,7 +171,7 @@ require("if: github.ref == 'refs/heads/main'" in stager and
         "snapshot-${{ github.run_id }}" in publisher and
         "github.event.workflow_run" not in publisher_workflow,
         "candidate staging and publishing must use run-stable identities and retain the producer attempt")
-require("actions/download-artifact@v4" in stager and
+require("actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53" in stager and
         "github-token:" not in stager and "run-id:" not in stager and
         "--run-attempt" not in stager,
         "reusable publisher must download the candidate from its own workflow run")

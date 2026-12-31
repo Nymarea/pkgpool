@@ -33,7 +33,7 @@ Repository symlinks are constrained to the repository architecture directory:
 - Package and package-signature links must resolve to the same-named file in Ahriman’s canonical `archive/packages/{first-letter}/{package-base}/` tree.
 - The `.db`, `.files`, and `.db.sig` compatibility aliases may point only to their corresponding canonical `.tar.gz` files in the same repository directory.
 - No other repository symlink, nested repository directory, special file, or unexpected repository asset is accepted.
-- Symlinks are not permitted in `archive` or generated configuration. Cache symlinks must remain inside their own Cache root; absolute symlinks are permitted only inside the devtools chroot, where they are interpreted after chroot.
+- Symlinks are not permitted in `archive` or generated configuration. `.config/` must contain only the canonical `ahriman/` directory; every entry below `.config/ahriman/` is checked for expected UID/GID when permission validation is enabled. Cache symlinks must remain inside their own Cache root; absolute symlinks are permitted only inside the devtools chroot, where they are interpreted after chroot.
 
 The shared `validate-state-tree.py` validator applies the same layout, inventory, link, and optional ownership checks to Restore, candidate packaging, and State snapshots.
 
@@ -77,10 +77,10 @@ The Build job restores State `:main`, updates it after package processing, and u
 Tags:
 
 - `:main`: last successfully published State.
-- `:candidate-<run-id>-<attempt>`: unsigned State awaiting publication.
-- `:snapshot-<run-id>-<attempt>`: unique post-publication State snapshot.
+- `:candidate-<run-id>`: unsigned State awaiting publication.
+- `:snapshot-<run-id>`: unique post-publication State snapshot.
 
-Do not reuse an existing run-scoped tag. Tags are unique by workflow run ID and attempt, but GHCR tag immutability is not enforced by these scripts; operators must not repoint them. Keep the current and previous known-good State snapshots.
+Do not reuse an existing run-scoped tag. Tag names are unique by workflow run ID. The manifest separately records and validates the producer attempt. GHCR tag immutability is not enforced by these scripts; operators must not repoint an existing run-scoped tag. Keep the current and previous known-good State snapshots.
 
 ## Recovery
 

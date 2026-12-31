@@ -44,7 +44,7 @@ jobs:
 
     steps:
       - name: Check out source
-        uses: actions/checkout@v4
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -167,7 +167,7 @@ jobs:
             > "${{ runner.temp }}/candidate-artifact/candidate.json"
 
       - name: Upload candidate State artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: pkgpool-candidate-${{ github.run_id }}
           path: ${{ runner.temp }}/candidate-artifact/

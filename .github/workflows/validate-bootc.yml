@@ -22,14 +22,14 @@ jobs:
     name: Build bootc in a clean Arch environment
     runs-on: ubuntu-24.04
     container:
-      image: archlinux:base-devel
+      image: archlinux/archlinux@sha256:20faa2c296e825bdef504ae099e133661d6f0d52b05202f9461e2f354045fdbf
     timeout-minutes: 60
     steps:
       - name: Install bootc build and runtime dependencies
         run: pacman -Syu --noconfirm --needed cargo go-md2man namcap ostree composefs skopeo systemd util-linux zstd openssl pcre2 zlib glib2 pkgconf libarchive
 
       - name: Check out source
-        uses: actions/checkout@v4
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
         with:
           persist-credentials: false
 

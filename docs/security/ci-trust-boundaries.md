@@ -34,22 +34,19 @@ The Build workflow runs only on `main`; its trusted reusable Publish workflow is
 
 ## Main branch policy
 
-The repository has a ruleset named **Protect main** targeting the default branch. Its enforcement is **Active** (checked 2026-12-29), with no bypass actors. It already protects `main` with deletion and non-fast-forward prevention, pull-request requirement, required conversation resolution, linear history, and both validation status checks. Two settings differ from the preferred project policy:
+The repository has a ruleset named **Protect main** targeting the default branch. Its enforcement is **Active** (checked 2026-12-31), with no bypass actors. It protects `main` with deletion and non-fast-forward prevention, pull-request requirement, required conversation resolution, linear history, and both validation status checks. Strict/up-to-date required status checks are disabled. Squash and merge-commit methods are allowed; rebase is not allowed.
 
-- Strict/up-to-date required status checks are currently disabled.
-- Merge, squash, and rebase are all allowed; the preferred policy is Squash only.
-
-The desired settings are:
+The current settings are:
 
 - Enforcement: **Active** (already configured).
 - Bypass actors: none (already configured).
 - Required status checks: `Static validation` and `Validate Ahriman 2.24.0 profiles` (already configured).
-- Require branches to be up to date: **enable** (currently disabled).
+- Require branches to be up to date: **disabled**.
 - Pull requests: required; approvals **0**; conversation resolution required (already configured).
-- Merge methods: **Squash only** (currently merge and rebase are also allowed).
+- Merge methods: **Squash and merge** and **Create a merge commit** are allowed; **Rebase and merge** is disabled.
 - Deletion, force-push prevention, and linear history: enabled (already configured).
 
-The connected GitHub integration can read rulesets but does not have an available mutation action for enabling or editing them. This is a maintainer-side GitHub Settings task; until completed, PR discipline is procedural rather than server-enforced.
+The connected GitHub integration can read rulesets but does not have an available mutation action for editing them. Treat this as the recorded policy state, not as an already-enforced Squash-only or strict-check requirement.
 
 ## Manual operations
 
