@@ -112,7 +112,7 @@ for workflow_name, workflow_text in (
 ):
     require(checkout_pin in workflow_text,
             f"{workflow_name} workflow must pin actions/checkout to a reviewed commit")
-    require(not re.search(r"uses:\\s*actions/(?:checkout|upload-artifact|download-artifact)@v", workflow_text),
+    require(not re.search(r"uses:\s*actions/(?:checkout|upload-artifact|download-artifact)@v", workflow_text),
             f"{workflow_name} workflow must not use floating third-party Action tags")
 require(upload_pin in builder and download_pin in publisher_workflow,
         "artifact Actions must use reviewed full commit SHAs")
