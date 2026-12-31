@@ -162,6 +162,7 @@ require("--privileged" not in build_script and
 require("--privileged" not in validation and "service-setup --build-as-user ahriman" in validation,
         "Ahriman setup validation must use the image's service account without privileged container mode")
 require("--privileged" not in setup_ahriman and setup_ahriman.count("docker run --rm --init") == 2 and
+        "pkgpool_ahriman_uid" in setup_ahriman and "pkgpool_ahriman_gid" in setup_ahriman and
         "service-setup --build-as-user ahriman" in setup_ahriman,
         "first-time Ahriman initialization must use its service account without privileged container mode")
 require("run_privileged()" in check_script and "sudo -v" in check_script and
