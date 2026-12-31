@@ -21,7 +21,9 @@ PKGPOOL_ARCHITECTURE="$(pkgpool_architecture)"
 readonly PKGPOOL_REPOSITORY PKGPOOL_ARCHITECTURE
 AHRIMAN_UID="$(pkgpool_ahriman_uid)"
 AHRIMAN_GID="$(pkgpool_ahriman_gid)"
-readonly AHRIMAN_UID AHRIMAN_GID\nPKGPOOL_TOML_CONFIG_PATH="$(pkgpool_toml_config_path)"\nreadonly PKGPOOL_TOML_CONFIG_PATH
+readonly AHRIMAN_UID AHRIMAN_GID
+PKGPOOL_TOML_CONFIG_PATH="$(pkgpool_toml_config_path)"
+readonly PKGPOOL_TOML_CONFIG_PATH
 : "${PKGPOOL_STATE_STAGE:?PKGPOOL_STATE_STAGE is required}"
 
 [[ -s "$PKGPOOL_STATE_DIR/ahriman.db" ]] || die "Ahriman database is missing; refusing to snapshot"
