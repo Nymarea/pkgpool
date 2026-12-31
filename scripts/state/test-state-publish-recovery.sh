@@ -4,6 +4,10 @@ set -Eeuo pipefail
 
 ROOT_DIR="$(cd -- "$(dirname -- "$0")/../.." && pwd -P)"
 readonly ROOT_DIR
+REPOSITORY="$(python3 "$ROOT_DIR/scripts/pkgpool-config.py" repository.name)"
+ARCHITECTURE="$(python3 "$ROOT_DIR/scripts/pkgpool-config.py" repository.architecture)"
+AHRIMAN_UID="$(python3 "$ROOT_DIR/scripts/pkgpool-config.py" ahriman.uid)"
+AHRIMAN_GID="$(python3 "$ROOT_DIR/scripts/pkgpool-config.py" ahriman.gid)"
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 for command_name in bash jq tar du df python3; do
   command -v "$command_name" >/dev/null 2>&1 || die "$command_name is required"
@@ -17,10 +21,10 @@ trap cleanup EXIT
 state="$tmp/state"
 fake_bin="$tmp/bin"
 mkdir -p "$state/archive/packages" "$state/archive/repos" \
-  "$state/repository/nymarea-stable/x86_64" \
+  "$state/repository/$REPOSITORY/$ARCHITECTURE" \
   "$state/.config/ahriman/pacman.conf.d" "$fake_bin"
 printf 'synthetic Ahriman database\n' > "$state/ahriman.db"
-chown -R 643:643 "$state"
+chown -R "$AHRIMAN_UID:$AHRIMAN_GID" "$state"
 
 cat > "$fake_bin/sudo" <<'SUDO'
 #!/usr/bin/env bash
@@ -97,11 +101,13 @@ write_manifest() {
     --arg commit "$PKGPOOL_SOURCE_COMMIT" \
     --arg run_id "$PKGPOOL_WORKFLOW_RUN_ID" \
     --arg attempt "$attempt" \
+    --arg repository "$REPOSITORY" \
+    --arg architecture "$ARCHITECTURE" \
     '{schema_version: 2, kind: "state", ahriman_version: $version,
       ahriman_image_digest: $digest, repository_root: "/var/lib/ahriman",
       source_commit: $commit, workflow_run_id: $run_id,
       workflow_run_attempt: $attempt, stage: "published",
-      repositories: [{name: "nymarea-stable", architecture: "x86_64"}]}' \
+      repositories: [{name: $repository, architecture: $architecture}]}' \
     > "$tmp/recovered-manifest.json"
   export PKGPOOL_TEST_RECOVERED_MANIFEST="$tmp/recovered-manifest.json"
 }
