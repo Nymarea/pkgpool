@@ -34,7 +34,7 @@ printf 'synthetic-sqlite-database\n' > "$source_state/ahriman.db"
 printf '{"schema_version":2,"kind":"state"}\n' > "$source_manifest"
 chown -R "$AHRIMAN_UID:$AHRIMAN_GID" "$source_state"
 chmod 555 "$source_state" "$source_state/archive" "$source_state/archive/packages" \
-  "$source_state/archive/packages/b" "$source_state/archive/packages/d/demo" "$source_state/archive/repos" \
+  "$source_state/archive/packages/d" "$source_state/archive/packages/d/demo" "$source_state/archive/repos" \
   "$source_state/repository" "$source_state/repository/$REPOSITORY" "$source_state/repository/$REPOSITORY/$ARCHITECTURE"
 chmod 444 "$source_state/ahriman.db"
 
