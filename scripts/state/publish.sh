@@ -18,7 +18,7 @@ die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 : "${PKGPOOL_AHRIMAN_IMAGE_DIGEST:?PKGPOOL_AHRIMAN_IMAGE_DIGEST is required}"
 PKGPOOL_REPOSITORY="$(pkgpool_repository)"
 PKGPOOL_ARCHITECTURE="$(pkgpool_architecture)"
-readonly PKGPOOL_REPOSITORY PKGPOOL_ARCHITECTURE
+readonly PKGPOOL_REPOSITORY PKGPOOL_ARCHITECTURE\nAHRIMAN_UID="$(pkgpool_ahriman_uid)"\nAHRIMAN_GID="$(pkgpool_ahriman_gid)"\nreadonly AHRIMAN_UID AHRIMAN_GID
 : "${PKGPOOL_STATE_STAGE:?PKGPOOL_STATE_STAGE is required}"
 
 [[ -s "$PKGPOOL_STATE_DIR/ahriman.db" ]] || die "Ahriman database is missing; refusing to snapshot"
@@ -45,7 +45,7 @@ fi
 [[ -d "$PKGPOOL_STATE_DIR/repository/$PKGPOOL_REPOSITORY/$PKGPOOL_ARCHITECTURE" ]] || die "Ahriman repository directory is missing"
 [[ -d "$PKGPOOL_STATE_DIR/.config/ahriman" ]] || die "generated Ahriman service configuration is missing"
 [[ -d "$PKGPOOL_STATE_DIR/.config/ahriman/pacman.conf.d" ]] || die "Ahriman devtools pacman configuration directory is missing"
-sudo install -d -o 643 -g 643 "$PKGPOOL_STATE_DIR/archive/repos"
+sudo install -d -o "$AHRIMAN_UID" -g "$AHRIMAN_GID" "$PKGPOOL_STATE_DIR/archive/repos"
 
 state_root="$(sudo realpath -e -- "$PKGPOOL_STATE_DIR")"
 # Enforce the same canonical link and ownership contract used by restore and
