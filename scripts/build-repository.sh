@@ -67,7 +67,27 @@ for package_base in "${removed_package_bases[@]}"; do
 done
 
 run_ahriman() {
-  docker run --rm --privileged --init \
+  local privilege_profile="$1"
+  shift
+  local -a docker_permissions=()
+  case "$privilege_profile" in
+    routine)
+      # Configuration validation and repository bookkeeping do not run devtools.
+      ;;
+    build)
+      # Ahriman's official Docker guidance identifies SYS_ADMIN for tmpfs and
+      # cgroup access for systemd-nspawn. Grant these only to package-add.
+      docker_permissions=(
+        --cap-add=SYS_ADMIN
+        --mount "type=bind,src=/sys/fs/cgroup,dst=/sys/fs/cgroup"
+      )
+      ;;
+    *)
+      die "unknown Ahriman Docker permission profile: $privilege_profile"
+      ;;
+  esac
+
+  docker run --rm --init "${docker_permissions[@]}" \
     --entrypoint ahriman \
     --env "AHRIMAN_REPOSITORY=$REPOSITORY" \
     --env "AHRIMAN_ARCHITECTURE=$ARCHITECTURE" \
@@ -78,19 +98,19 @@ run_ahriman() {
     "$IMAGE" --log-handler console -a "$ARCHITECTURE" -r "$REPOSITORY" "$@"
 }
 
-run_ahriman service-config-validate --exit-code
+run_ahriman routine service-config-validate --exit-code
 
 if (("${#removed_package_bases[@]}" > 0)); then
   printf 'Retiring package bases from Ahriman: %s\n' "${removed_package_bases[*]}"
   # Ahriman updates its local repository database and removes archived package
-  # files. No UploadTrigger is configured in this unprivileged build profile.
-  run_ahriman package-remove "${removed_package_bases[@]}"
+  # files. No UploadTrigger is configured in this credential-isolated Build profile; this bookkeeping command runs without devtools capabilities.
+  run_ahriman routine package-remove "${removed_package_bases[@]}"
 fi
 
 if (("${#package_dirs[@]}" > 0)); then
   printf 'Building package bases: %s\n' "${package_bases[*]}"
-  # No UploadTrigger, signing key, or Release token is available in this job.
-  run_ahriman package-add --source local --no-changes --no-increment --refresh --now "${package_dirs[@]}"
+  # No UploadTrigger, signing key, or Release token is available in this job. Only this devtools build invocation receives SYS_ADMIN and the cgroup mount.
+  run_ahriman build package-add --source local --no-changes --no-increment --refresh --now "${package_dirs[@]}"
 fi
 
 docker image rm "$IMAGE" >/dev/null 2>&1 || true
