@@ -60,7 +60,7 @@ with tempfile.TemporaryDirectory(prefix="pkgpool-config-identity.") as temporary
     # from the alternate TOML rather than the Nymarea production identity.
     tree_args = [sys.executable, str(ROOT / "scripts/state/validate-state-tree.py"),
                  "--config", str(config)]
-    if os.getuid() > 0 and os.getgid() > 0:
+    if os.getuid() == 0 or (os.getuid() > 0 and os.getgid() > 0):
         tree_args.append("--permissions")
     result = run([*tree_args, str(state)])
     assert result.returncode == 0, result.stderr
@@ -122,7 +122,8 @@ with tempfile.TemporaryDirectory(prefix="pkgpool-config-identity.") as temporary
     verifier_env.update({
         "PKGPOOL_TOML_CONFIG": str(config),
         "PKGPOOL_STATE_MANIFEST": str(manifest),
-        "PKGPOOL_STATE_DIR": str(state),
+        **({"PKGPOOL_STATE_DIR": str(state)}
+           if os.getuid() == 0 or (os.getuid() > 0 and os.getgid() > 0) else {}),
         "PKGPOOL_AHRIMAN_VERSION": "2.24.0",
         "PKGPOOL_AHRIMAN_IMAGE_DIGEST": "sha256:0123456789abcdef",
     })
