@@ -44,6 +44,7 @@ validation = validation_path.read_text(encoding="utf-8")
 check_script = check_script_path.read_text(encoding="utf-8")
 bootc_validation = bootc_validation_path.read_text(encoding="utf-8")
 state_publish = state_publish_path.read_text(encoding="utf-8")
+state_dockerfile = (Path(__file__).resolve().parents[1] / "oci/pkgpool-state/Dockerfile").read_text(encoding="utf-8")
 release_verify = release_verify_path.read_text(encoding="utf-8")
 setup_ahriman = setup_ahriman_path.read_text(encoding="utf-8")
 restore_or_initialize = restore_or_initialize_path.read_text(encoding="utf-8")
@@ -152,6 +153,11 @@ require("scripts/check.sh" in validation and
         'unexpected key "queue" for "concurrency" section' in check_script,
         "the shared validation entry point must own the narrowly scoped actionlint concurrency.queue suppression")
 
+require('ARG AHRIMAN_UID' in state_dockerfile and 'ARG AHRIMAN_GID' in state_dockerfile and
+        'COPY --chown=${AHRIMAN_UID}:${AHRIMAN_GID}' in state_dockerfile and
+        '--build-arg "AHRIMAN_UID=$AHRIMAN_UID"' in state_publish and
+        '--build-arg "AHRIMAN_GID=$AHRIMAN_GID"' in state_publish,
+        "State OCI layer ownership must be passed from central Ahriman UID/GID settings")
 require("--privileged" not in build_script and
         "run_ahriman routine service-config-validate" in build_script and
         "run_ahriman routine package-remove" in build_script and
