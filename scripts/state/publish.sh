@@ -8,8 +8,7 @@ readonly ROOT_DIR
 
 # shellcheck source=scripts/lib/pkgpool-config.sh
 source "$ROOT_DIR/scripts/lib/pkgpool-config.sh"
-die() { printf 'error: %s
-' "$*" >&2; exit 1; }
+die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 
 : "${PKGPOOL_STATE_IMAGE:?PKGPOOL_STATE_IMAGE is required}"
 : "${PKGPOOL_STATE_TAG:?PKGPOOL_STATE_TAG is required}"
@@ -120,8 +119,7 @@ tagged_image="$PKGPOOL_STATE_IMAGE:$PKGPOOL_STATE_TAG"
 if [[ "${PKGPOOL_UPDATE_MAIN:-false}" == "true" && "$PKGPOOL_STATE_STAGE" == "published" ]]; then
   snapshot_pull_output=""
   if snapshot_pull_output="$(docker pull "$tagged_image" 2>&1)"; then
-    printf '%s
-' "$snapshot_pull_output"
+    printf '%s\n' "$snapshot_pull_output"
     container_id="$(docker create "$tagged_image" /bin/true)"
     recovered_manifest="$metadata_dir/recovered-manifest.json"
     docker cp "$container_id:/metadata/manifest.json" "$recovered_manifest"
@@ -143,17 +141,14 @@ if [[ "${PKGPOOL_UPDATE_MAIN:-false}" == "true" && "$PKGPOOL_STATE_STAGE" == "pu
     container_id=""
     docker tag "$tagged_image" "$PKGPOOL_STATE_IMAGE:main"
     docker push "$PKGPOOL_STATE_IMAGE:main"
-    printf 'Recovered State promotion from existing snapshot %s; :main now references the verified run snapshot.
-' "$tagged_image"
+    printf 'Recovered State promotion from existing snapshot %s; :main now references the verified run snapshot.\n' "$tagged_image"
     exit 0
   fi
   if ! grep -Eqi 'manifest unknown|manifest not found|not found: manifest|no such manifest' <<<"$snapshot_pull_output"; then
-    printf '%s
-' "$snapshot_pull_output" >&2
+    printf '%s\n' "$snapshot_pull_output" >&2
     die "could not determine whether the run-scoped State snapshot exists; refusing to rebuild or advance :main"
   fi
-  printf 'No prior State snapshot exists for this run; creating it before advancing :main.
-'
+  printf 'No prior State snapshot exists for this run; creating it before advancing :main.\n'
 fi
 
 # Stream selected authoritative paths into Docker. This avoids a second full
@@ -175,5 +170,4 @@ if [[ "${PKGPOOL_UPDATE_MAIN:-false}" == "true" ]]; then
   docker tag "$tagged_image" "$PKGPOOL_STATE_IMAGE:main"
   docker push "$PKGPOOL_STATE_IMAGE:main"
 fi
-printf 'Published Repository State image %s.
-' "$tagged_image"
+printf 'Published Repository State image %s.\n' "$tagged_image"
