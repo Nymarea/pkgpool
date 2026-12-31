@@ -96,10 +96,10 @@ The build job:
 4. restores the optional Cache `:main` only when a build is required;
 5. preserves legacy chroot/cache/pacman paths during the one-time schema-1 migration if no compatible split Cache is available;
 6. logs out of GHCR before executing PKGBUILD code;
-7. builds all selected package bases with one shared devtools chroot;
+7. processes all selected package bases with one shared devtools chroot; Ahriman may consume a valid prebuilt artifact where one is already available and build from the local PKGBUILD when needed;
 8. packages the updated State into a short-lived candidate artifact with run metadata and uploads it to the Actions artifact store; it does not push to GHCR.
 
-For a manual run, `package_bases=all` builds every current package base, applies all pending PKGBUILD retirements since the State watermark, and advances the watermark to the current commit. A manual run naming only selected package bases keeps the previous watermark, ensuring unselected package changes and retirements are picked up by a later push or full manual run. This may rebuild the manually selected packages on that later run, which is an intentional simple and safe trade-off instead of maintaining per-package watermark metadata.
+Package processing does not imply that every selected package must be rebuilt from source on every run. Reuse of valid prebuilt artifacts is an intentional Ahriman workflow; in particular, the `bootc` and `nymarea-keyring` artifacts reused by the verified Stable run were expected behavior, not a build failure. Do not add a force-rebuild rule merely to make every run compile those packages again.\n\nFor a manual run, `package_bases=all` builds every current package base, applies all pending PKGBUILD retirements since the State watermark, and advances the watermark to the current commit. A manual run naming only selected package bases keeps the previous watermark, ensuring unselected package changes and retirements are picked up by a later push or full manual run. This may rebuild the manually selected packages on that later run, which is an intentional simple and safe trade-off instead of maintaining per-package watermark metadata.
 
 The Build job has no signing key, GHCR write permission, or GitHub Release write permission. The Ahriman container receives neither the GHCR login token nor the GitHub Release token.
 
