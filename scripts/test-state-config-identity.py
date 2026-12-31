@@ -144,4 +144,14 @@ with tempfile.TemporaryDirectory(prefix="pkgpool-config-identity.") as temporary
     assert result.returncode != 0
     assert "unsupported repository target" in result.stderr
 
-print("Central identity regression passed: State tree, candidate inventory, and artifact extraction follow TOML.")
+    unsupported_owner = temp / "unsupported-owner.toml"
+    unsupported_owner.write_text(
+        source.replace(f"uid = {test_uid}", f"uid = {test_uid + 1}", 1),
+        encoding="utf-8",
+    )
+    result = run([sys.executable, str(ROOT / "scripts/pkgpool-config.py"),
+                  "--config", str(unsupported_owner), "ahriman.uid"])
+    assert result.returncode != 0
+    assert "unsupported Ahriman service identity" in result.stderr
+
+print("Central identity regression passed: repository and Ahriman identity changes are consistently validated from TOML.")
