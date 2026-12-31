@@ -69,7 +69,7 @@ done
 run_ahriman() {
   local privilege_profile="$1"
   shift
-  local -a docker_permissions=()
+  local -a docker_command=(docker run --rm --init)
   case "$privilege_profile" in
     routine)
       # Configuration validation and repository bookkeeping do not run devtools.
@@ -77,7 +77,7 @@ run_ahriman() {
     build)
       # Ahriman's official Docker guidance identifies SYS_ADMIN for tmpfs and
       # cgroup access for systemd-nspawn. Grant these only to package-add.
-      docker_permissions=(
+      docker_command+=(
         --cap-add=SYS_ADMIN
         --mount "type=bind,src=/sys/fs/cgroup,dst=/sys/fs/cgroup"
       )
@@ -87,7 +87,7 @@ run_ahriman() {
       ;;
   esac
 
-  docker run --rm --init "${docker_permissions[@]}" \
+  "${docker_command[@]}" \
     --entrypoint ahriman \
     --env "AHRIMAN_REPOSITORY=$REPOSITORY" \
     --env "AHRIMAN_ARCHITECTURE=$ARCHITECTURE" \
