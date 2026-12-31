@@ -6,7 +6,7 @@ ROOT_DIR="$(cd -- "$(dirname -- "$0")/../.." && pwd -P)"
 readonly ROOT_DIR
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 
-for command_name in chown chmod stat cp setpriv; do
+for command_name in chown chmod stat cp setpriv python3; do
   command -v "$command_name" >/dev/null 2>&1 || die "$command_name is required"
 done
 
@@ -121,4 +121,30 @@ database_permissions="$(stat -c '%A' "$restored_state/ahriman.db")"
 [[ "${database_permissions:1:2}" == "rw" ]] || die "restored SQLite database lacks owner read/write permissions: $database_permissions"
 [[ -s "$manifest_out" ]] || die "State manifest was not restored"
 
-printf 'State permission test passed: root and SQLite database ownership and owner-write bits are correct for Ahriman UID/GID 643.\n'
+# Exercise the shared State validator against a minimal canonical State tree.
+# Unexpected direct .config children and incorrect generated-config ownership
+# must fail closed.
+validator_state="$tmp/validator-state"
+mkdir -p \
+  "$validator_state/archive/packages" \
+  "$validator_state/archive/repos" \
+  "$validator_state/repository/nymarea-stable/x86_64" \
+  "$validator_state/.config/ahriman/pacman.conf.d"
+printf 'synthetic-sqlite-database\n' > "$validator_state/ahriman.db"
+chown -R 643:643 "$validator_state"
+python3 "$ROOT_DIR/scripts/state/validate-state-tree.py" --permissions "$validator_state" >/dev/null \
+  || die "valid canonical State tree was rejected"
+
+mkdir "$validator_state/.config/unexpected"
+if python3 "$ROOT_DIR/scripts/state/validate-state-tree.py" "$validator_state" >/dev/null 2>&1; then
+  die "State validator accepted an unexpected direct .config child"
+fi
+rmdir "$validator_state/.config/unexpected"
+
+printf 'unexpected-config-owner\n' > "$validator_state/.config/ahriman/unexpected-owner"
+chown 0:0 "$validator_state/.config/ahriman/unexpected-owner"
+if python3 "$ROOT_DIR/scripts/state/validate-state-tree.py" --permissions "$validator_state" >/dev/null 2>&1; then
+  die "State validator accepted generated config with incorrect ownership"
+fi
+
+printf 'State permission test passed: restore ownership, canonical .config inventory, and recursive generated-config ownership are enforced.\n'
