@@ -78,10 +78,10 @@ jobs:
         run: |
           set -Eeuo pipefail
           {
-            printf "PKGPOOL_REPOSITORY=%s\\n" "$(python scripts/pkgpool-config.py repository.name)"
-            printf "PKGPOOL_ARCHITECTURE=%s\\n" "$(python scripts/pkgpool-config.py repository.architecture)"
-            printf "AHRIMAN_UID=%s\\n" "$(python scripts/pkgpool-config.py ahriman.uid)"
-            printf "AHRIMAN_GID=%s\\n" "$(python scripts/pkgpool-config.py ahriman.gid)"
+            printf "PKGPOOL_REPOSITORY=%s\n" "$(python scripts/pkgpool-config.py repository.name)"
+            printf "PKGPOOL_ARCHITECTURE=%s\n" "$(python scripts/pkgpool-config.py repository.architecture)"
+            printf "AHRIMAN_UID=%s\n" "$(python scripts/pkgpool-config.py ahriman.uid)"
+            printf "AHRIMAN_GID=%s\n" "$(python scripts/pkgpool-config.py ahriman.gid)"
           } >> "$GITHUB_ENV"
 
       - name: Initialize temporary validation root
