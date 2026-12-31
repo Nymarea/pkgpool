@@ -8,7 +8,8 @@ readonly ROOT_DIR
 # shellcheck source=scripts/lib/pkgpool-config.sh
 source "$ROOT_DIR/scripts/lib/pkgpool-config.sh"
 
-readonly PACKAGES_DIR="$(realpath -e -- "${PKGPOOL_PACKAGES_DIR:-$ROOT_DIR/packages}")"
+PACKAGES_DIR="$(realpath -e -- "${PKGPOOL_PACKAGES_DIR:-$ROOT_DIR/packages}")"
+readonly PACKAGES_DIR
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 
 : "${PKGPOOL_STATE_DIR:?PKGPOOL_STATE_DIR is required}"
