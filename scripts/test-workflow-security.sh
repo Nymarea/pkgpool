@@ -265,7 +265,7 @@ require('"docs/**"' in validation,
 require('Exercise Ahriman native repository signing without upload' in validation and
         'repo-sign' in validation and
         '$PKGPOOL_REPOSITORY.db.tar.gz.sig' in validation and
-        'docker run --rm --init --user 643:643' in validation and
+        'docker run --rm --init --user "$AHRIMAN_UID:$AHRIMAN_GID"' in validation and
         '--entrypoint gpg' in validation and
         '--verify \\' in validation and
         'repository/$PKGPOOL_REPOSITORY/$PKGPOOL_ARCHITECTURE/$PKGPOOL_REPOSITORY.db.tar.gz' in validation,
