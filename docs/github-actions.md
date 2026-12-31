@@ -143,12 +143,14 @@ Each independently copied State data layer has an 8 GiB safety ceiling, below GH
 
 ## Local validation
 
-On Arch Linux:
+On a prepared Arch Linux host, use the same entry point as CI:
 
 ```sh
-bash -n scripts/*.sh
-find scripts -type f -name '*.sh' -print0 | xargs -0 -n1 bash -n
-bash scripts/validate-packages.sh
+bash scripts/check.sh
 ```
 
-The GitHub validation workflow additionally runs ShellCheck and actionlint. Its actionlint invocation narrowly ignores the known `concurrency.queue` schema diagnostic in actionlint 1.7.12; GitHub's documented `queue: max` behavior and all other actionlint checks remain enabled.
+For a fresh host, `bash scripts/setup-dev.sh` installs the validation toolchain and invokes that entry point. The suite runs Bash syntax checks, ShellCheck, actionlint, configuration and installer tests, State/Cache safety and recovery tests, package metadata checks, signing isolation, Release verification, and a small keyring package build/inspection.
+
+The real Cache OCI round-trip runs only when Docker is available; otherwise it is explicitly reported as skipped. The suite does not compile bootc, build every package, use the production signing key, or publish a Release. Individual test scripts may be run for focused diagnosis, but they are not a substitute for the shared suite.
+
+Third-party Actions are pinned to reviewed full commit SHAs, and Arch validation containers are pinned by immutable image digest. Update these pins deliberately after verifying the upstream release and image digest; update this guide in the same PR.
