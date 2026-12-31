@@ -13,7 +13,9 @@ die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 : "${PKGPOOL_AHRIMAN_VERSION:?PKGPOOL_AHRIMAN_VERSION is required}"
 PKGPOOL_REPOSITORY="$(pkgpool_repository)"
 PKGPOOL_ARCHITECTURE="$(pkgpool_architecture)"
-readonly PKGPOOL_REPOSITORY PKGPOOL_ARCHITECTURE\nPKGPOOL_TOML_CONFIG_PATH="$(pkgpool_toml_config_path)"\nreadonly PKGPOOL_TOML_CONFIG_PATH
+readonly PKGPOOL_REPOSITORY PKGPOOL_ARCHITECTURE
+PKGPOOL_TOML_CONFIG_PATH="$(pkgpool_toml_config_path)"
+readonly PKGPOOL_TOML_CONFIG_PATH
 [[ -s "$PKGPOOL_STATE_MANIFEST" ]] || die "state manifest is missing"
 command -v jq >/dev/null 2>&1 || die "jq is required"
 command -v sudo >/dev/null 2>&1 || die "sudo is required"
