@@ -35,9 +35,9 @@ printf 'repository database\n' > "$repository_dir/$REPOSITORY.db.tar.gz"
 printf 'repository files\n' > "$repository_dir/$REPOSITORY.files.tar.gz"
 printf 'database signature\n' > "$repository_dir/$REPOSITORY.db.tar.gz.sig"
 printf 'old database\n' > "$repository_dir/$REPOSITORY.db.tar.gz.old"
-ln -s $REPOSITORY.db.tar.gz "$repository_dir/nymarea-stable.db"
-ln -s $REPOSITORY.files.tar.gz "$repository_dir/nymarea-stable.files"
-ln -s $REPOSITORY.db.tar.gz.sig "$repository_dir/nymarea-stable.db.sig"
+ln -s "$REPOSITORY.db.tar.gz" "$repository_dir/$REPOSITORY.db"
+ln -s "$REPOSITORY.files.tar.gz" "$repository_dir/$REPOSITORY.files"
+ln -s "$REPOSITORY.db.tar.gz.sig" "$repository_dir/$REPOSITORY.db.sig"
 ln -s /usr/bin "$source/chroot/root/usr/bin"
 chown -R "$AHRIMAN_UID:$AHRIMAN_GID" "$source"
 python3 "$ROOT_DIR/scripts/state/validate-state-tree.py" --include-cache --permissions --config "$PKGPOOL_TOML_CONFIG_PATH" "$source"
@@ -82,8 +82,8 @@ python3 "$ROOT_DIR/scripts/state/extract-candidate-artifact.py" --config "$PKGPO
   die "chroot absolute symlink was not preserved"
 [[ "$(realpath -e "$restored_dir/repository/$REPOSITORY/$ARCHITECTURE/pkg.pkg.tar.zst")" == \
    "$restored_dir/archive/packages/p/pkg/pkg.pkg.tar.zst" ]] || die "repository symlink target changed"
-[[ "$(readlink "$restored_dir/repository/$REPOSITORY/$ARCHITECTURE/nymarea-stable.db")" == "$REPOSITORY.db.tar.gz" ]] || die "database alias changed"
-[[ "$(readlink "$restored_dir/repository/$REPOSITORY/$ARCHITECTURE/nymarea-stable.files")" == "$REPOSITORY.files.tar.gz" ]] || die "files alias changed"
+[[ "$(readlink "$restored_dir/repository/$REPOSITORY/$ARCHITECTURE/$REPOSITORY.db")" == "$REPOSITORY.db.tar.gz" ]] || die "database alias changed"
+[[ "$(readlink "$restored_dir/repository/$REPOSITORY/$ARCHITECTURE/$REPOSITORY.files")" == "$REPOSITORY.files.tar.gz" ]] || die "files alias changed"
 
 # A repository link may not redirect to another State path even when the
 # target remains inside the extraction root.
