@@ -79,12 +79,14 @@ jobs:
           set -Eeuo pipefail
           printf "PKGPOOL_REPOSITORY=%s\n" "$(python scripts/pkgpool-config.py repository.name)" >> "$GITHUB_ENV"
           printf "PKGPOOL_ARCHITECTURE=%s\n" "$(python scripts/pkgpool-config.py repository.architecture)" >> "$GITHUB_ENV"
+          printf "AHRIMAN_UID=%s\n" "$(python scripts/pkgpool-config.py ahriman.uid)" >> "$GITHUB_ENV"
+          printf "AHRIMAN_GID=%s\n" "$(python scripts/pkgpool-config.py ahriman.gid)" >> "$GITHUB_ENV"
 
       - name: Initialize temporary validation root
         run: |
           set -Eeuo pipefail
           mkdir -p "$PKGPOOL_VALIDATION_STATE"
-          sudo chown -R 643:643 "$PKGPOOL_VALIDATION_STATE"
+          sudo chown -R "$AHRIMAN_UID:$AHRIMAN_GID" "$PKGPOOL_VALIDATION_STATE"
           docker run --rm --init \
             --entrypoint ahriman \
             --env "AHRIMAN_REPOSITORY=$PKGPOOL_REPOSITORY" \
@@ -118,7 +120,7 @@ jobs:
           [[ "$fingerprint" =~ ^[A-F0-9]{40}$ ]]
           install -d -m 0755 "$PKGPOOL_VALIDATION_GNUPGHOME/bin"
           install -m 0755 scripts/ahriman-gpg-wrapper.sh "$PKGPOOL_VALIDATION_GNUPGHOME/bin/gpg"
-          sudo chown -R 643:643 "$PKGPOOL_VALIDATION_GNUPGHOME"
+          sudo chown -R "$AHRIMAN_UID:$AHRIMAN_GID" "$PKGPOOL_VALIDATION_GNUPGHOME"
           printf 'fingerprint=%s\n' "$fingerprint" >> "$GITHUB_OUTPUT"
 
       - name: Validate publish-only profile with temporary signing key
@@ -144,7 +146,7 @@ jobs:
           PKGPOOL_GITHUB_TOKEN: validation-token-not-a-secret
         run: |
           set -Eeuo pipefail
-          docker run --rm --init --user 643:643 \
+          docker run --rm --init --user "$AHRIMAN_UID:$AHRIMAN_GID" \
             --entrypoint ahriman \
             --env "PKGPOOL_GPG_KEY=$PKGPOOL_GPG_KEY" \
             --env "PKGPOOL_GITHUB_TOKEN=$PKGPOOL_GITHUB_TOKEN" \
@@ -157,7 +159,7 @@ jobs:
           database="$PKGPOOL_VALIDATION_STATE/repository/$PKGPOOL_REPOSITORY/$PKGPOOL_ARCHITECTURE/$PKGPOOL_REPOSITORY.db.tar.gz"
           database_signature="$PKGPOOL_VALIDATION_STATE/repository/$PKGPOOL_REPOSITORY/$PKGPOOL_ARCHITECTURE/$PKGPOOL_REPOSITORY.db.tar.gz.sig"
           [[ -s "$database" && -s "$database_signature" ]]
-          docker run --rm --init --user 643:643 \
+          docker run --rm --init --user "$AHRIMAN_UID:$AHRIMAN_GID" \
             --entrypoint gpg \
             --env "GNUPGHOME=/run/ahriman-gnupg" \
             --env "PATH=/run/ahriman-gnupg/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin" \
