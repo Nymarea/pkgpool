@@ -5,7 +5,8 @@ ARG AHRIMAN_GID
 
 LABEL org.opencontainers.image.title="Nymarea pkgpool Repository State"
 LABEL org.opencontainers.image.description="Authoritative Ahriman repository state; build caches are excluded"
-LABEL org.opencontainers.image.source="https://github.com/Nymarea/pkgpool"
+ARG PKGPOOL_SOURCE_REPOSITORY
+LABEL org.opencontainers.image.source="https://github.com/${PKGPOOL_SOURCE_REPOSITORY}"
 
 # Keep large, independently bounded data sets in separate OCI layers.
 # Repository package entries may be symlinks into archive/packages, so both
