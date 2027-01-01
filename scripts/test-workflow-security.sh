@@ -93,16 +93,22 @@ def require(condition: bool, message: str) -> None:
 require("if: github.ref == 'refs/heads/main'" in builder,
         "package build job must be restricted to main")
 require("repository.name" in builder and "repository.architecture" in builder and
-        "repository.release_tag" in builder,
-        "build workflow must load repository identity from central configuration")
+        "repository.release_tag" in builder and "oci.state_image" in builder and "oci.cache_image" in builder,
+        "build workflow must load repository and OCI image identity from central configuration")
 require("repository.name" in stager and "repository.architecture" in stager and
-        "repository.release_tag" in stager and
+        "repository.release_tag" in stager and "oci.state_image" in stager and "oci.cache_image" in stager and
         "repository.name" in publisher and "repository.architecture" in publisher and
-        "repository.release_tag" in publisher,
+        "repository.release_tag" in publisher and "oci.state_image" in publisher and "oci.cache_image" in publisher,
         "publisher jobs must load repository identity from central configuration")
 require("repository.name" in initializer and "repository.architecture" in initializer and
-        "repository.release_tag" in initializer,
+        "repository.release_tag" in initializer and "oci.state_image" in initializer,
         "initialization workflow must load repository identity from central configuration")
+require("ghcr.io/nymarea/pkgpool-state" not in build and
+        "ghcr.io/nymarea/pkgpool-build-cache" not in build and
+        "ghcr.io/nymarea/pkgpool-state" not in publisher_workflow and
+        "ghcr.io/nymarea/pkgpool-build-cache" not in publisher_workflow and
+        "ghcr.io/nymarea/pkgpool-state" not in initialize,
+        "workflow YAML must not duplicate GHCR image repository names from config/pkgpool.toml")
 require(re.search(r"^      packages: read$", builder, re.MULTILINE) is not None,
         "package build job must have read-only GHCR permission")
 require(re.search(r"^      packages: write$", builder, re.MULTILINE) is None,
