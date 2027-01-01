@@ -156,16 +156,12 @@ def ahriman_runtime(config: dict[str, Any]) -> tuple[str, str, str]:
     ahriman = _table(config, "ahriman")
     version = _required_string(ahriman, "version", "ahriman")
     image = _required_string(ahriman, "image", "ahriman")
-    image_digest = _required_string(ahriman, "image_digest", "ahriman")
     if not AHRIMAN_VERSION_TOKEN.fullmatch(version):
         raise ConfigError("ahriman.version must be a pinned semantic version")
     image_match = AHRIMAN_IMAGE_TOKEN.fullmatch(image)
     if image_match is None:
         raise ConfigError("ahriman.image must be an OCI image reference pinned by sha256 digest")
-    if not AHRIMAN_DIGEST_TOKEN.fullmatch(image_digest):
-        raise ConfigError("ahriman.image_digest must be a full sha256 digest")
-    if image_match.group(1) != image_digest.removeprefix("sha256:"):
-        raise ConfigError("ahriman.image digest and ahriman.image_digest must match")
+    image_digest = f"sha256:{image_match.group(1)}"
 
     uid, gid = ahriman.get("uid"), ahriman.get("gid")
     if (isinstance(uid, bool) or not isinstance(uid, int) or uid <= 0
@@ -209,6 +205,8 @@ def ahriman_owner(config: dict[str, Any]) -> tuple[int, int]:
 
 
 def read_value(config: dict[str, Any], dotted_key: str) -> str:
+    if dotted_key == "ahriman.image_digest":
+        return ahriman_runtime(config)[2]
     value: Any = config
     for component in dotted_key.split("."):
         if not component or not isinstance(value, dict) or component not in value:
