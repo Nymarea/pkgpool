@@ -39,3 +39,7 @@ signature_policy = "PackageRequired DatabaseRequired TrustedOnly"
 
 [github]
 repository = "Nymarea/pkgpool"
+
+[oci]
+state_image = "ghcr.io/nymarea/pkgpool-state"
+cache_image = "ghcr.io/nymarea/pkgpool-build-cache"
