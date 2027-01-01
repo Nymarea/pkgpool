@@ -14,6 +14,7 @@ ARCHITECTURE_TOKEN = re.compile(r"^[A-Za-z0-9_+-]+$")
 AHRIMAN_VERSION_TOKEN = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+$")
 AHRIMAN_IMAGE_TOKEN = re.compile(r"^[a-z0-9][a-z0-9./:_-]*@sha256:([a-f0-9]{64})$")
 AHRIMAN_DIGEST_TOKEN = re.compile(r"^sha256:[a-f0-9]{64}$")
+GITHUB_REPOSITORY_TOKEN = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
 
 
 class ConfigError(ValueError):
@@ -80,6 +81,15 @@ def repository_identity(config: dict[str, Any]) -> tuple[str, str]:
             "the selected identity must exactly match repository.supported_targets"
         )
     return name, architecture
+
+
+
+def github_repository(config: dict[str, Any]) -> str:
+    github = _table(config, "github")
+    repository = _required_string(github, "repository", "github")
+    if not GITHUB_REPOSITORY_TOKEN.fullmatch(repository):
+        raise ConfigError("github.repository must use the owner/repository form")
+    return repository
 
 
 def ahriman_runtime(config: dict[str, Any]) -> tuple[str, str, str]:
