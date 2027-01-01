@@ -10,7 +10,9 @@ REPOSITORY="$(pkgpool_repository)"
 ARCHITECTURE="$(pkgpool_architecture)"
 AHRIMAN_UID="$(pkgpool_ahriman_uid)"
 AHRIMAN_GID="$(pkgpool_ahriman_gid)"
-readonly REPOSITORY ARCHITECTURE AHRIMAN_UID AHRIMAN_GID
+AHRIMAN_VERSION="$(pkgpool_ahriman_version)"
+AHRIMAN_IMAGE_DIGEST="$(pkgpool_ahriman_image_digest)"
+readonly REPOSITORY ARCHITECTURE AHRIMAN_UID AHRIMAN_GID AHRIMAN_VERSION AHRIMAN_IMAGE_DIGEST
 
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 for command_name in docker jq sudo tar stat setpriv python3; do
@@ -51,11 +53,12 @@ chmod 0640 "$source_root/chroot/$REPOSITORY/root/etc/ahriman-owned"
 sudo chown 0:0 "$source_root/chroot/$REPOSITORY/root/etc/root-owned"
 sudo chown "$AHRIMAN_UID:$AHRIMAN_GID" "$source_root/chroot/$REPOSITORY/root/etc/ahriman-owned"
 
-jq -n --arg repository "$REPOSITORY" --arg architecture "$ARCHITECTURE" '{
+jq -n --arg repository "$REPOSITORY" --arg architecture "$ARCHITECTURE" \
+  --arg version "$AHRIMAN_VERSION" --arg digest "$AHRIMAN_IMAGE_DIGEST" '{
   schema_version: 1,
   kind: "build-cache",
-  ahriman_version: "2.24.0",
-  ahriman_image_digest: "sha256:roundtrip-test",
+  ahriman_version: $version,
+  ahriman_image_digest: $digest,
   repositories: [{name: $repository, architecture: $architecture}]
 }' > "$metadata_dir/manifest.json"
 
@@ -98,6 +101,6 @@ printf 'Restored Ahriman file metadata: owner=%s mode=%s\n' "$actual_owner" "$ac
 [[ "$(readlink "$symlink")" == "../usr/lib/os-release" ]] || die "chroot symlink target changed"
 [[ "$(cat "$restore_root/cache/source.tar")" == cached-source ]] || die "source cache content changed"
 [[ "$(cat "$restore_root/pacman/$REPOSITORY/$ARCHITECTURE/sync.db")" == pacman-sync ]] || die "pacman cache content changed"
-jq -e '.kind == "build-cache" and .ahriman_version == "2.24.0"' "$manifest_out" >/dev/null || die "Cache manifest did not survive the OCI round-trip"
+jq -e --arg version "$AHRIMAN_VERSION" '.kind == "build-cache" and .ahriman_version == $version' "$manifest_out" >/dev/null || die "Cache manifest did not survive the OCI round-trip"
 
 printf 'Build Cache OCI round-trip passed: ownership, modes, symlinks, cache data, and manifest verified.\n'

@@ -113,6 +113,8 @@ jobs:
             printf 'PKGPOOL_REPOSITORY=%s\n' "$(python scripts/pkgpool-config.py repository.name)"
             printf 'PKGPOOL_ARCHITECTURE=%s\n' "$(python scripts/pkgpool-config.py repository.architecture)"
             printf 'PKGPOOL_RELEASE_TAG=%s\n' "$(python scripts/pkgpool-config.py repository.release_tag)"
+            printf 'PKGPOOL_STATE_IMAGE=%s\n' "$(python scripts/pkgpool-config.py oci.state_image)"
+            printf 'PKGPOOL_CACHE_IMAGE=%s\n' "$(python scripts/pkgpool-config.py oci.cache_image)"
           } >> "$GITHUB_ENV"
 
       - name: Download candidate artifact from this workflow run
@@ -154,16 +156,12 @@ jobs:
       - name: Publish candidate Repository State
         if: steps.metadata.outputs.package_bases != '' || steps.metadata.outputs.removed_package_bases != ''
         env:
-          PKGPOOL_STATE_IMAGE: ghcr.io/nymarea/pkgpool-state
           PKGPOOL_STATE_TAG: candidate-${{ github.run_id }}
           PKGPOOL_STATE_STAGE: candidate
-          PKGPOOL_AHRIMAN_IMAGE: ghcr.io/arcan1s/ahriman@sha256:2a0f935c3e4638097e63d19a156b2b19456f4fe1f21f6303648272f3fc38b7ba
           PKGPOOL_STATE_DIR: ${{ runner.temp }}/ahriman-state
           PKGPOOL_SOURCE_COMMIT: ${{ steps.metadata.outputs.source_commit }}
           PKGPOOL_WORKFLOW_RUN_ID: ${{ github.run_id }}
           PKGPOOL_WORKFLOW_RUN_ATTEMPT: ${{ steps.metadata.outputs.workflow_run_attempt }}
-          PKGPOOL_AHRIMAN_VERSION: "2.24.0"
-          PKGPOOL_AHRIMAN_IMAGE_DIGEST: "sha256:2a0f935c3e4638097e63d19a156b2b19456f4fe1f21f6303648272f3fc38b7ba"
           PKGPOOL_UPDATE_MAIN: "false"
         run: bash scripts/state/publish.sh
 
@@ -173,14 +171,11 @@ jobs:
         timeout-minutes: 15
         continue-on-error: true
         env:
-          PKGPOOL_CACHE_IMAGE: ghcr.io/nymarea/pkgpool-build-cache
           PKGPOOL_CACHE_TAG: candidate-${{ github.run_id }}
           PKGPOOL_STATE_DIR: ${{ runner.temp }}/ahriman-state
           PKGPOOL_SOURCE_COMMIT: ${{ steps.metadata.outputs.source_commit }}
           PKGPOOL_WORKFLOW_RUN_ID: ${{ github.run_id }}
           PKGPOOL_WORKFLOW_RUN_ATTEMPT: ${{ steps.metadata.outputs.workflow_run_attempt }}
-          PKGPOOL_AHRIMAN_VERSION: "2.24.0"
-          PKGPOOL_AHRIMAN_IMAGE_DIGEST: "sha256:2a0f935c3e4638097e63d19a156b2b19456f4fe1f21f6303648272f3fc38b7ba"
         run: bash scripts/state/publish-cache.sh
 
   publish:
@@ -209,6 +204,8 @@ jobs:
             printf 'PKGPOOL_REPOSITORY=%s\n' "$(python scripts/pkgpool-config.py repository.name)"
             printf 'PKGPOOL_ARCHITECTURE=%s\n' "$(python scripts/pkgpool-config.py repository.architecture)"
             printf 'PKGPOOL_RELEASE_TAG=%s\n' "$(python scripts/pkgpool-config.py repository.release_tag)"
+            printf 'PKGPOOL_STATE_IMAGE=%s\n' "$(python scripts/pkgpool-config.py oci.state_image)"
+            printf 'PKGPOOL_CACHE_IMAGE=%s\n' "$(python scripts/pkgpool-config.py oci.cache_image)"
           } >> "$GITHUB_ENV"
 
       - name: Prepare Docker
@@ -222,7 +219,6 @@ jobs:
 
       - name: Restore candidate Repository State
         env:
-          PKGPOOL_STATE_IMAGE: ghcr.io/nymarea/pkgpool-state
           PKGPOOL_STATE_TAG: candidate-${{ github.run_id }}
           PKGPOOL_STATE_DIR: ${{ runner.temp }}/ahriman-state
           PKGPOOL_STATE_MANIFEST: ${{ runner.temp }}/state-manifest.json
@@ -233,8 +229,6 @@ jobs:
         env:
           PKGPOOL_STATE_DIR: ${{ runner.temp }}/ahriman-state
           PKGPOOL_STATE_MANIFEST: ${{ runner.temp }}/state-manifest.json
-          PKGPOOL_AHRIMAN_VERSION: "2.24.0"
-          PKGPOOL_AHRIMAN_IMAGE_DIGEST: "sha256:2a0f935c3e4638097e63d19a156b2b19456f4fe1f21f6303648272f3fc38b7ba"
           PKGPOOL_EXPECTED_STAGE: candidate
           PKGPOOL_EXPECTED_SOURCE_COMMIT: ${{ needs.stage-candidate.outputs.source_commit }}
           PKGPOOL_EXPECTED_WORKFLOW_RUN_ID: ${{ github.run_id }}
@@ -245,7 +239,6 @@ jobs:
         env:
           PKGPOOL_STATE_DIR: ${{ runner.temp }}/ahriman-state
           PKGPOOL_CONFIG_FILE: ${{ github.workspace }}/config/ahriman/pkgpool-publish.ini.example
-          PKGPOOL_AHRIMAN_IMAGE: ghcr.io/arcan1s/ahriman@sha256:2a0f935c3e4638097e63d19a156b2b19456f4fe1f21f6303648272f3fc38b7ba
           PKGPOOL_RELEASE_SIGNING_KEY: ${{ secrets.PKGPOOL_REPOSITORY_SIGNING_KEY }}
           PKGPOOL_GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: bash scripts/publish-repository.sh
@@ -264,15 +257,12 @@ jobs:
 
       - name: Publish run-scoped Repository State snapshot and advance main
         env:
-          PKGPOOL_STATE_IMAGE: ghcr.io/nymarea/pkgpool-state
           PKGPOOL_STATE_TAG: snapshot-${{ github.run_id }}
           PKGPOOL_STATE_STAGE: published
           PKGPOOL_STATE_DIR: ${{ runner.temp }}/ahriman-state
           PKGPOOL_SOURCE_COMMIT: ${{ needs.stage-candidate.outputs.source_commit }}
           PKGPOOL_WORKFLOW_RUN_ID: ${{ github.run_id }}
           PKGPOOL_WORKFLOW_RUN_ATTEMPT: ${{ needs.stage-candidate.outputs.producer_run_attempt }}
-          PKGPOOL_AHRIMAN_VERSION: "2.24.0"
-          PKGPOOL_AHRIMAN_IMAGE_DIGEST: "sha256:2a0f935c3e4638097e63d19a156b2b19456f4fe1f21f6303648272f3fc38b7ba"
           PKGPOOL_UPDATE_MAIN: "true"
         run: bash scripts/state/publish.sh
 
@@ -281,11 +271,8 @@ jobs:
         timeout-minutes: 10
         continue-on-error: true
         env:
-          PKGPOOL_CACHE_IMAGE: ghcr.io/nymarea/pkgpool-build-cache
           PKGPOOL_CACHE_CANDIDATE_TAG: ${{ needs.stage-candidate.outputs.cache_candidate_tag }}
           PKGPOOL_CACHE_SNAPSHOT_TAG: snapshot-${{ github.run_id }}
-          PKGPOOL_AHRIMAN_VERSION: "2.24.0"
-          PKGPOOL_AHRIMAN_IMAGE_DIGEST: "sha256:2a0f935c3e4638097e63d19a156b2b19456f4fe1f21f6303648272f3fc38b7ba"
           PKGPOOL_SOURCE_COMMIT: ${{ needs.stage-candidate.outputs.source_commit }}
           PKGPOOL_WORKFLOW_RUN_ID: ${{ github.run_id }}
           PKGPOOL_WORKFLOW_RUN_ATTEMPT: ${{ needs.stage-candidate.outputs.producer_run_attempt }}

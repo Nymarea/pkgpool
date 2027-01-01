@@ -18,9 +18,9 @@ target = github
 
 [github]
 type = github
-owner = Nymarea
-repository = pkgpool
-username = Nymarea
+owner = $PKGPOOL_GITHUB_OWNER
+repository = $PKGPOOL_GITHUB_REPOSITORY_NAME
+username = $PKGPOOL_GITHUB_USERNAME
 password = $PKGPOOL_GITHUB_TOKEN
 use_full_release_name = yes
 

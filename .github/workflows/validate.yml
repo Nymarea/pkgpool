@@ -61,11 +61,10 @@ jobs:
         run: bash scripts/check.sh
 
   validate-ahriman-config:
-    name: Validate Ahriman 2.24.0 profiles
+    name: Validate pinned Ahriman profiles
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
-      PKGPOOL_AHRIMAN_IMAGE: ghcr.io/arcan1s/ahriman@sha256:2a0f935c3e4638097e63d19a156b2b19456f4fe1f21f6303648272f3fc38b7ba
       PKGPOOL_VALIDATION_STATE: /tmp/ahriman-validation-state
       PKGPOOL_VALIDATION_GNUPGHOME: /tmp/ahriman-validation-gnupg
     steps:
@@ -82,6 +81,11 @@ jobs:
             printf "PKGPOOL_ARCHITECTURE=%s\n" "$(python scripts/pkgpool-config.py repository.architecture)"
             printf "AHRIMAN_UID=%s\n" "$(python scripts/pkgpool-config.py ahriman.uid)"
             printf "AHRIMAN_GID=%s\n" "$(python scripts/pkgpool-config.py ahriman.gid)"
+            github_repository="$(python scripts/pkgpool-config.py github.repository)"
+            printf "PKGPOOL_GITHUB_OWNER=%s\n" "${github_repository%%/*}"
+            printf "PKGPOOL_GITHUB_REPOSITORY_NAME=%s\n" "${github_repository#*/}"
+            printf "PKGPOOL_GITHUB_USERNAME=%s\n" "${github_repository%%/*}"
+            printf "PKGPOOL_AHRIMAN_IMAGE=%s\n" "$(python scripts/pkgpool-config.py ahriman.image)"
           } >> "$GITHUB_ENV"
 
       - name: Initialize temporary validation root
@@ -135,6 +139,9 @@ jobs:
             --entrypoint ahriman \
             --env "PKGPOOL_GPG_KEY=$PKGPOOL_GPG_KEY" \
             --env "PKGPOOL_GITHUB_TOKEN=$PKGPOOL_GITHUB_TOKEN" \
+            --env "PKGPOOL_GITHUB_OWNER=$PKGPOOL_GITHUB_OWNER" \
+            --env "PKGPOOL_GITHUB_REPOSITORY_NAME=$PKGPOOL_GITHUB_REPOSITORY_NAME" \
+            --env "PKGPOOL_GITHUB_USERNAME=$PKGPOOL_GITHUB_USERNAME" \
             --env "GNUPGHOME=/run/ahriman-gnupg" \
             --env "PATH=/run/ahriman-gnupg/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin" \
             --mount "type=bind,src=$PKGPOOL_VALIDATION_GNUPGHOME,dst=/run/ahriman-gnupg" \
@@ -152,6 +159,9 @@ jobs:
             --entrypoint ahriman \
             --env "PKGPOOL_GPG_KEY=$PKGPOOL_GPG_KEY" \
             --env "PKGPOOL_GITHUB_TOKEN=$PKGPOOL_GITHUB_TOKEN" \
+            --env "PKGPOOL_GITHUB_OWNER=$PKGPOOL_GITHUB_OWNER" \
+            --env "PKGPOOL_GITHUB_REPOSITORY_NAME=$PKGPOOL_GITHUB_REPOSITORY_NAME" \
+            --env "PKGPOOL_GITHUB_USERNAME=$PKGPOOL_GITHUB_USERNAME" \
             --env "GNUPGHOME=/run/ahriman-gnupg" \
             --env "PATH=/run/ahriman-gnupg/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin" \
             --mount "type=bind,src=$PKGPOOL_VALIDATION_GNUPGHOME,dst=/run/ahriman-gnupg" \

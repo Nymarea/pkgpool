@@ -23,12 +23,12 @@ The selected repository name, architecture, and Release tag are validated agains
 
 Search the fork for the Nymarea repository identity and update every applicable occurrence:
 
-- `config/ahriman/pkgpool-publish.ini.example`: set the Ahriman GitHub `owner`, `repository`, and `username` to the fork owner/repository.
-- `.github/workflows/build-stable.yml` and `.github/workflows/initialize-ahriman.yml`: change State and Cache image names, repository name, Release tag, and any Nymarea-specific defaults.
-- `config/pkgpool.toml`: set `[github].repository` to the fork's owner/repository slug; the State and Release scripts read it from TOML and do not accept an environment override.
+- `config/ahriman/pkgpool-publish.ini.example`: keep the GitHub identity placeholders intact; the publisher injects owner/repository values derived from `[github].repository`.
+- `config/pkgpool.toml`: set `[github].repository` to the fork's owner/repository slug and `[oci].state_image` / `[oci].cache_image` to the fork's GHCR repositories. State, Release, Ahriman upload, and OCI metadata paths derive their values from these settings; do not duplicate owner/repository or image names in workflows or Ahriman profiles.
 - `scripts/build-repository.sh`, `scripts/publish-repository.sh`, `scripts/state/publish.sh`, and `scripts/state/verify.sh`: these consume the central repository identity; keep their behavior aligned with the fork's supported-target tuple rather than adding local identity guards.
-- `oci/pkgpool-state/Dockerfile`, `scripts/state/publish.sh`, `scripts/state/publish-cache.sh`, and `docs/`: update source URLs, labels, and image references.
+- `oci/pkgpool-state/Dockerfile`, `scripts/state/publish.sh`, `scripts/state/publish-cache.sh`, and `docs/`: keep source labels derived from `[github].repository` and image names derived from `[oci]`.
 - `packages/nymarea-keyring/`, `scripts/validate-keyring.sh`, and the key-management/client documentation: replace the package name, keyring filenames, trust records, fingerprints, and install hook for your own key.
+- `scripts/install-repository.sh`: change only the bootstrap repository locator and independent signing fingerprint; all operational installer settings are read from the fork's `config/pkgpool.toml`.
 
 Use a consistent search to find remaining references:
 
@@ -46,14 +46,14 @@ On a trusted Arch Linux machine, generate a dedicated OpenPGP signing key. The h
 - Keep the private key offline and out of Git.
 - Restrict both GitHub Environments, `pkgpool-state` and `pkgpool-publish`, to `main`.
 - Put the unencrypted ASCII-armored private key in repository Actions secret `PKGPOOL_REPOSITORY_SIGNING_KEY` under Settings → Secrets and variables → Actions. The main-only Build workflow explicitly passes it to the trusted reusable publisher; Ahriman 2.24.0 requires an unencrypted key for non-interactive signing.
-- Set the full uppercase 40-character primary-key fingerprint in `config/pkgpool.toml` under `[signing].public_key_fingerprint`; no Actions variable is required. Set `[ahriman].uid` and `[ahriman].gid` to the service identity used by the chosen Ahriman image, and update `[[ahriman.supported_identities]]` only after verifying that image's actual UID/GID.
+- Set the full uppercase 40-character primary-key fingerprint in `config/pkgpool.toml` under `[signing].public_key_fingerprint`; no Actions variable is required. Set `[ahriman].version` and `[ahriman].image` to the pinned runtime you intend to use; the image reference itself carries the SHA-256 digest, which is extracted and checked against the matching `[[ahriman.supported_runtimes]]` tuple. Set `[ahriman].uid` and `[ahriman].gid` to the service identity used by that image, and update `[[ahriman.supported_runtimes]]` with the exact version, image digest, and service UID/GID tuple only after verifying the image's actual identity. Runtime scripts read these values from TOML; the validation workflow reads the image reference for its direct Docker smoke tests.
 - Build your own `*-keyring` package with your public binary keyring, owner-trust file, and revoked-key file.
 - Update the package's install hook to call `pacman-key --populate <your-keyring-name>`.
 - Verify the package contents and fingerprint in CI.
 
 The keyring package cannot authenticate itself on first installation. Publish your fingerprint through an independent trusted channel and document the first-install bootstrap procedure for your users.
 
-**Important:** `scripts/install-repository.sh` is the Nymarea-specific standalone bootstrap. A fork must replace its pinned key URL, primary fingerprint, repository identity, Release URL, and pacman policy before offering it to fork users. Do not simply copy the upstream Nymarea installer unchanged.
+**Important:** `scripts/install-repository.sh` is the Nymarea-specific standalone bootstrap. A fork must change its bootstrap repository locator and independent primary-key fingerprint, then set and validate all operational values in the fork's `config/pkgpool.toml`. The installer reads repository identity, Release URL, key URL, pacman paths, signature policy, and keyring package name from that TOML through the shared validator. Do not offer the upstream bootstrap unchanged.
 
 See [key management](key-management.md) for the detailed signing and rotation model.
 

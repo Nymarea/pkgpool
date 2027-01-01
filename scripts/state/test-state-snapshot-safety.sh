@@ -36,8 +36,9 @@ export PKGPOOL_CANDIDATE_ARCHIVE="$archive"
 export PKGPOOL_STATE_IMAGE=ghcr.io/example/pkgpool-state
 export PKGPOOL_STATE_TAG=candidate-test
 export PKGPOOL_SOURCE_COMMIT=0123456789abcdef0123456789abcdef01234567
-export PKGPOOL_AHRIMAN_VERSION=2.24.0
-export PKGPOOL_AHRIMAN_IMAGE_DIGEST=sha256:0123456789abcdef
+PKGPOOL_AHRIMAN_VERSION="$(python3 "$ROOT_DIR/scripts/pkgpool-config.py" ahriman.version)"
+PKGPOOL_AHRIMAN_IMAGE_DIGEST="$(python3 "$ROOT_DIR/scripts/pkgpool-config.py" ahriman.image_digest)"
+export PKGPOOL_AHRIMAN_VERSION PKGPOOL_AHRIMAN_IMAGE_DIGEST
 export PKGPOOL_STATE_STAGE=candidate
 
 for suffix in -journal -wal -shm; do

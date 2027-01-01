@@ -23,9 +23,9 @@ Core invariants:
 | Ahriman repository | `nymarea-stable` |
 | Architecture | `x86_64` |
 | Release tag | `nymarea-stable-x86_64` |
-| Ahriman runtime | `ghcr.io/arcan1s/ahriman@sha256:2a0f935c3e4638097e63d19a156b2b19456f4fe1f21f6303648272f3fc38b7ba` (2.24.0) |
-| State image | `ghcr.io/nymarea/pkgpool-state` |
-| Cache image | `ghcr.io/nymarea/pkgpool-build-cache` |
+| Ahriman runtime | Pinned by digest; version, image reference, and digest are sourced from `[ahriman]` in `config/pkgpool.toml` |
+| State image | `[oci].state_image` in `config/pkgpool.toml` (`ghcr.io/nymarea/pkgpool-state`) |
+| Cache image | `[oci].cache_image` in `config/pkgpool.toml` (`ghcr.io/nymarea/pkgpool-build-cache`) |
 | Runner | Ephemeral GitHub-hosted `ubuntu-24.04` |
 | Package bases | `bootc`, `nymarea-keyring` |
 

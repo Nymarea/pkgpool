@@ -16,7 +16,8 @@ python3 - "$ROOT_DIR/.github/workflows/build-stable.yml" \
   "$ROOT_DIR/scripts/setup-ahriman.sh" \
   "$ROOT_DIR/scripts/restore-or-initialize-state.sh" \
   "$ROOT_DIR/scripts/setup-dev.sh" \
-  "$ROOT_DIR/scripts/build-repository.sh" <<'PY'
+  "$ROOT_DIR/scripts/build-repository.sh" \
+  "$ROOT_DIR/config/ahriman/pkgpool-publish.ini.example" <<'PY'
 from pathlib import Path
 import re
 import sys
@@ -35,6 +36,7 @@ import sys
     restore_or_initialize_path,
     setup_dev_path,
     build_script_path,
+    publish_profile_path,
 ) = map(Path, sys.argv[1:])
 build = build_path.read_text(encoding="utf-8")
 publisher_workflow = publisher_path.read_text(encoding="utf-8")
@@ -45,11 +47,13 @@ check_script = check_script_path.read_text(encoding="utf-8")
 bootc_validation = bootc_validation_path.read_text(encoding="utf-8")
 state_publish = state_publish_path.read_text(encoding="utf-8")
 state_dockerfile = (build_script_path.resolve().parents[1] / "oci/pkgpool-state/Dockerfile").read_text(encoding="utf-8")
+cache_publish_script = (build_script_path.resolve().parents[1] / "scripts/state/publish-cache.sh").read_text(encoding="utf-8")
 release_verify = release_verify_path.read_text(encoding="utf-8")
 setup_ahriman = setup_ahriman_path.read_text(encoding="utf-8")
 restore_or_initialize = restore_or_initialize_path.read_text(encoding="utf-8")
 setup_dev = setup_dev_path.read_text(encoding="utf-8")
 build_script = build_script_path.read_text(encoding="utf-8")
+publish_profile = publish_profile_path.read_text(encoding="utf-8")
 
 
 def job_block(source: str, name: str) -> str:
@@ -90,16 +94,22 @@ def require(condition: bool, message: str) -> None:
 require("if: github.ref == 'refs/heads/main'" in builder,
         "package build job must be restricted to main")
 require("repository.name" in builder and "repository.architecture" in builder and
-        "repository.release_tag" in builder,
-        "build workflow must load repository identity from central configuration")
+        "repository.release_tag" in builder and "oci.state_image" in builder and "oci.cache_image" in builder,
+        "build workflow must load repository and OCI image identity from central configuration")
 require("repository.name" in stager and "repository.architecture" in stager and
-        "repository.release_tag" in stager and
+        "repository.release_tag" in stager and "oci.state_image" in stager and "oci.cache_image" in stager and
         "repository.name" in publisher and "repository.architecture" in publisher and
-        "repository.release_tag" in publisher,
+        "repository.release_tag" in publisher and "oci.state_image" in publisher and "oci.cache_image" in publisher,
         "publisher jobs must load repository identity from central configuration")
 require("repository.name" in initializer and "repository.architecture" in initializer and
-        "repository.release_tag" in initializer,
+        "repository.release_tag" in initializer and "oci.state_image" in initializer,
         "initialization workflow must load repository identity from central configuration")
+require("ghcr.io/nymarea/pkgpool-state" not in build and
+        "ghcr.io/nymarea/pkgpool-build-cache" not in build and
+        "ghcr.io/nymarea/pkgpool-state" not in publisher_workflow and
+        "ghcr.io/nymarea/pkgpool-build-cache" not in publisher_workflow and
+        "ghcr.io/nymarea/pkgpool-state" not in initialize,
+        "workflow YAML must not duplicate GHCR image repository names from config/pkgpool.toml")
 require(re.search(r"^      packages: read$", builder, re.MULTILINE) is not None,
         "package build job must have read-only GHCR permission")
 require(re.search(r"^      packages: write$", builder, re.MULTILINE) is None,
@@ -156,7 +166,12 @@ require("scripts/check.sh" in validation and
 require('ARG AHRIMAN_UID' in state_dockerfile and 'ARG AHRIMAN_GID' in state_dockerfile and
         'COPY --chown=${AHRIMAN_UID}:${AHRIMAN_GID}' in state_dockerfile and
         '--build-arg "AHRIMAN_UID=$AHRIMAN_UID"' in state_publish and
-        '--build-arg "AHRIMAN_GID=$AHRIMAN_GID"' in state_publish,
+        '--build-arg "AHRIMAN_GID=$AHRIMAN_GID"' in state_publish and
+        "ARG PKGPOOL_SOURCE_REPOSITORY" in state_dockerfile and
+        "pkgpool_github_repository" in state_publish and
+        '--build-arg "PKGPOOL_SOURCE_REPOSITORY=$PKGPOOL_GITHUB_REPOSITORY"' in state_publish and
+        "pkgpool_github_repository" in cache_publish_script and
+        "https://github.com/$PKGPOOL_GITHUB_REPOSITORY" in cache_publish_script,
         "State OCI layer ownership must be passed from central Ahriman UID/GID settings")
 require("--privileged" not in build_script and
         "run_ahriman routine service-config-validate" in build_script and
@@ -214,6 +229,21 @@ require("needs: signing-preflight" in stager and
         "PKGPOOL_REPOSITORY_SIGNING_KEY" in publisher and
         "${{ secrets.PKGPOOL_GPG_PRIVATE_KEY }}" not in publisher,
         "candidate staging must wait for preflight and Release publishing must use the explicitly passed Actions signing secret")
+require("github.repository" in validation and
+        "PKGPOOL_GITHUB_OWNER" in validation and
+        "PKGPOOL_GITHUB_REPOSITORY_NAME" in validation and
+        '--env "PKGPOOL_GITHUB_OWNER=$PKGPOOL_GITHUB_OWNER"' in validation and
+        '--env "PKGPOOL_GITHUB_REPOSITORY_NAME=$PKGPOOL_GITHUB_REPOSITORY_NAME"' in validation and
+        '--env "PKGPOOL_GITHUB_USERNAME=$PKGPOOL_GITHUB_USERNAME"' in validation and
+        "PKGPOOL_GITHUB_USERNAME" in publish_script and
+        "pkgpool_github_owner" in publish_script and
+        "pkgpool_github_repository_name" in publish_script and
+        "owner = $PKGPOOL_GITHUB_OWNER" in publish_profile and
+        "repository = $PKGPOOL_GITHUB_REPOSITORY_NAME" in publish_profile and
+        "username = $PKGPOOL_GITHUB_USERNAME" in publish_profile and
+        "owner = Nymarea" not in publish_profile and
+        "repository = pkgpool" not in publish_profile,
+        "Ahriman GitHub upload target must be derived from the central github.repository setting")
 require("vars.PKGPOOL_GPG_KEY" not in publisher_workflow and
         "pkgpool_config_value signing.public_key_fingerprint" in publish_script,
         "the signing fingerprint must come from central config, not a duplicated Actions variable")

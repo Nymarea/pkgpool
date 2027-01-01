@@ -58,7 +58,6 @@ setpriv --reuid="$RUNNER_UID" --regid="$RUNNER_GID" --clear-groups \
     PATH="$fake_bin:$PATH" \
     PKGPOOL_STATE_DIR="$state_dir" \
     PKGPOOL_CONFIG_FILE="$ROOT_DIR/config/ahriman/pkgpool-build.ini.example" \
-    PKGPOOL_AHRIMAN_IMAGE="ghcr.io/arcan1s/ahriman:test" \
     PKGPOOL_PACKAGES_DIR="$tmp/packages" \
   bash "$ROOT_DIR/scripts/build-repository.sh" demo
 

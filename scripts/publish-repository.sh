@@ -21,7 +21,8 @@ PKGPOOL_GPG_KEY="$(pkgpool_config_value signing.public_key_fingerprint)"
 readonly PKGPOOL_GPG_KEY
 [[ "$PKGPOOL_GPG_KEY" =~ ^[A-F0-9]{40}$ ]] || die "config/pkgpool.toml signing.public_key_fingerprint must be a full uppercase 40-character fingerprint"
 
-readonly IMAGE="${PKGPOOL_AHRIMAN_IMAGE:?PKGPOOL_AHRIMAN_IMAGE is required}"
+IMAGE="$(pkgpool_ahriman_image)"
+readonly IMAGE
 REPOSITORY="$(pkgpool_repository)"
 ARCHITECTURE="$(pkgpool_architecture)"
 readonly REPOSITORY ARCHITECTURE
@@ -29,6 +30,10 @@ AHRIMAN_UID="$(pkgpool_ahriman_uid)"
 AHRIMAN_GID="$(pkgpool_ahriman_gid)"
 AHRIMAN_OWNER="$AHRIMAN_UID:$AHRIMAN_GID"
 readonly AHRIMAN_UID AHRIMAN_GID AHRIMAN_OWNER
+PKGPOOL_GITHUB_OWNER="$(pkgpool_github_owner)"
+PKGPOOL_GITHUB_REPOSITORY_NAME="$(pkgpool_github_repository_name)"
+PKGPOOL_GITHUB_USERNAME="$PKGPOOL_GITHUB_OWNER"
+readonly PKGPOOL_GITHUB_OWNER PKGPOOL_GITHUB_REPOSITORY_NAME PKGPOOL_GITHUB_USERNAME
 
 [[ "$PKGPOOL_GPG_KEY" =~ ^[A-F0-9]{40}$ ]] || die "PKGPOOL_GPG_KEY must be a full uppercase 40-character fingerprint"
 [[ -s "$PKGPOOL_STATE_DIR/ahriman.db" ]] || die "candidate Ahriman database is missing"
@@ -85,6 +90,9 @@ docker run --rm --init \
   --env "AHRIMAN_REPOSITORY=$REPOSITORY" \
   --env "AHRIMAN_ARCHITECTURE=$ARCHITECTURE" \
   --env "PKGPOOL_GITHUB_TOKEN=$PKGPOOL_GITHUB_TOKEN" \
+  --env "PKGPOOL_GITHUB_OWNER=$PKGPOOL_GITHUB_OWNER" \
+  --env "PKGPOOL_GITHUB_REPOSITORY_NAME=$PKGPOOL_GITHUB_REPOSITORY_NAME" \
+  --env "PKGPOOL_GITHUB_USERNAME=$PKGPOOL_GITHUB_USERNAME" \
   --env "PKGPOOL_GPG_KEY=$PKGPOOL_GPG_KEY" \
   --env GNUPGHOME=/run/ahriman-gnupg \
   --env PATH=/run/ahriman-gnupg/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin \
@@ -110,14 +118,14 @@ docker run --rm --init --user "$AHRIMAN_OWNER" \
   --mount "type=bind,src=$ROOT_DIR/scripts/sign-package-archives.sh,dst=/tmp/sign-package-archives.sh,readonly" \
   "$IMAGE" /tmp/sign-package-archives.sh
 
-# Ahriman 2.24.0 uses GPG without --yes for repository signatures. Remove only
+# The supported Ahriman runtime uses GPG without --yes for repository signatures. Remove only
 # the exact database signature so repo-sign can recreate it non-interactively.
 repository_dir="$PKGPOOL_STATE_DIR/repository/$REPOSITORY/$ARCHITECTURE"
 repository_dir_real="$(realpath -e -- "$repository_dir")"
 [[ "$repository_dir_real" == "$state_root/repository/$REPOSITORY/$ARCHITECTURE" ]] ||
   die "repository directory resolves outside its expected State location: $repository_dir -> $repository_dir_real"
 
-# Ahriman 2.24.0 signs Repo.repo_path (<repo>.db.tar.gz). Remove both
+# The supported Ahriman runtime signs Repo.repo_path (<repo>.db.tar.gz). Remove both
 # the legacy flat signature and any previous archive signature before signing.
 database_signature="$repository_dir/$REPOSITORY.db.sig"
 database_archive_signature="$repository_dir/$REPOSITORY.db.tar.gz.sig"
@@ -141,6 +149,9 @@ docker run --rm --init --user "$AHRIMAN_OWNER" \
   --env "AHRIMAN_REPOSITORY=$REPOSITORY" \
   --env "AHRIMAN_ARCHITECTURE=$ARCHITECTURE" \
   --env "PKGPOOL_GITHUB_TOKEN=$PKGPOOL_GITHUB_TOKEN" \
+  --env "PKGPOOL_GITHUB_OWNER=$PKGPOOL_GITHUB_OWNER" \
+  --env "PKGPOOL_GITHUB_REPOSITORY_NAME=$PKGPOOL_GITHUB_REPOSITORY_NAME" \
+  --env "PKGPOOL_GITHUB_USERNAME=$PKGPOOL_GITHUB_USERNAME" \
   --env "PKGPOOL_GPG_KEY=$PKGPOOL_GPG_KEY" \
   --env GNUPGHOME=/run/ahriman-gnupg \
   --env PATH=/run/ahriman-gnupg/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin \
@@ -192,6 +203,9 @@ docker run --rm --init --user "$AHRIMAN_OWNER" \
   --env "AHRIMAN_REPOSITORY=$REPOSITORY" \
   --env "AHRIMAN_ARCHITECTURE=$ARCHITECTURE" \
   --env "PKGPOOL_GITHUB_TOKEN=$PKGPOOL_GITHUB_TOKEN" \
+  --env "PKGPOOL_GITHUB_OWNER=$PKGPOOL_GITHUB_OWNER" \
+  --env "PKGPOOL_GITHUB_REPOSITORY_NAME=$PKGPOOL_GITHUB_REPOSITORY_NAME" \
+  --env "PKGPOOL_GITHUB_USERNAME=$PKGPOOL_GITHUB_USERNAME" \
   --env GNUPGHOME=/run/ahriman-gnupg \
   --env PATH=/run/ahriman-gnupg/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin \
   --mount "type=bind,src=$PKGPOOL_STATE_DIR,dst=/var/lib/ahriman" \

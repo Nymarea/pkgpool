@@ -9,13 +9,10 @@ readonly ROOT_DIR
 source "$ROOT_DIR/scripts/lib/pkgpool-config.sh"
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 
-: "${PKGPOOL_STATE_IMAGE:?PKGPOOL_STATE_IMAGE is required}"
+PKGPOOL_STATE_IMAGE="${PKGPOOL_STATE_IMAGE:-$(pkgpool_state_image)}"
 : "${PKGPOOL_STATE_DIR:?PKGPOOL_STATE_DIR is required}"
 : "${PKGPOOL_STATE_MANIFEST:?PKGPOOL_STATE_MANIFEST is required}"
 : "${PKGPOOL_CONFIG_FILE:?PKGPOOL_CONFIG_FILE is required}"
-: "${PKGPOOL_AHRIMAN_IMAGE:?PKGPOOL_AHRIMAN_IMAGE is required}"
-: "${PKGPOOL_AHRIMAN_IMAGE_DIGEST:?PKGPOOL_AHRIMAN_IMAGE_DIGEST is required}"
-: "${PKGPOOL_AHRIMAN_VERSION:?PKGPOOL_AHRIMAN_VERSION is required}"
 : "${GITHUB_TOKEN:?GITHUB_TOKEN is required}"
 
 REPOSITORY="$(pkgpool_repository)"

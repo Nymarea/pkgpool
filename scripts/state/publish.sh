@@ -10,15 +10,18 @@ readonly ROOT_DIR
 source "$ROOT_DIR/scripts/lib/pkgpool-config.sh"
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 
-: "${PKGPOOL_STATE_IMAGE:?PKGPOOL_STATE_IMAGE is required}"
+PKGPOOL_STATE_IMAGE="${PKGPOOL_STATE_IMAGE:-$(pkgpool_state_image)}"
 : "${PKGPOOL_STATE_TAG:?PKGPOOL_STATE_TAG is required}"
 : "${PKGPOOL_STATE_DIR:?PKGPOOL_STATE_DIR is required}"
 : "${PKGPOOL_SOURCE_COMMIT:?PKGPOOL_SOURCE_COMMIT is required}"
-: "${PKGPOOL_AHRIMAN_VERSION:?PKGPOOL_AHRIMAN_VERSION is required}"
-: "${PKGPOOL_AHRIMAN_IMAGE_DIGEST:?PKGPOOL_AHRIMAN_IMAGE_DIGEST is required}"
+PKGPOOL_AHRIMAN_VERSION="$(pkgpool_ahriman_version)"
+PKGPOOL_AHRIMAN_IMAGE_DIGEST="$(pkgpool_ahriman_image_digest)"
+readonly PKGPOOL_AHRIMAN_VERSION PKGPOOL_AHRIMAN_IMAGE_DIGEST
 PKGPOOL_REPOSITORY="$(pkgpool_repository)"
 PKGPOOL_ARCHITECTURE="$(pkgpool_architecture)"
 readonly PKGPOOL_REPOSITORY PKGPOOL_ARCHITECTURE
+PKGPOOL_GITHUB_REPOSITORY="$(pkgpool_github_repository)"
+readonly PKGPOOL_GITHUB_REPOSITORY
 AHRIMAN_UID="$(pkgpool_ahriman_uid)"
 AHRIMAN_GID="$(pkgpool_ahriman_gid)"
 readonly AHRIMAN_UID AHRIMAN_GID
@@ -162,6 +165,7 @@ sudo tar -cf - \
   docker build --pull=false \
     --build-arg "AHRIMAN_UID=$AHRIMAN_UID" \
     --build-arg "AHRIMAN_GID=$AHRIMAN_GID" \
+    --build-arg "PKGPOOL_SOURCE_REPOSITORY=$PKGPOOL_GITHUB_REPOSITORY" \
     --label "org.opencontainers.image.source=https://github.com/Nymarea/pkgpool" \
     --label "org.opencontainers.image.title=Nymarea pkgpool Repository State" \
     --label "org.opencontainers.image.version=$PKGPOOL_AHRIMAN_VERSION" \

@@ -29,10 +29,42 @@ pkgpool_github_repository() {
   pkgpool_config_value github.repository
 }
 
+pkgpool_github_owner() {
+  local repository
+  repository="$(pkgpool_github_repository)"
+  printf '%s\n' "${repository%%/*}"
+}
+
+pkgpool_github_repository_name() {
+  local repository
+  repository="$(pkgpool_github_repository)"
+  printf '%s\n' "${repository#*/}"
+}
+
 pkgpool_ahriman_uid() {
   pkgpool_config_value ahriman.uid
 }
 
 pkgpool_ahriman_gid() {
   pkgpool_config_value ahriman.gid
+}
+
+pkgpool_ahriman_version() {
+  pkgpool_config_value ahriman.version
+}
+
+pkgpool_ahriman_image() {
+  pkgpool_config_value ahriman.image
+}
+
+pkgpool_ahriman_image_digest() {
+  pkgpool_config_value ahriman.image_digest
+}
+
+pkgpool_state_image() {
+  pkgpool_config_value oci.state_image
+}
+
+pkgpool_cache_image() {
+  pkgpool_config_value oci.cache_image
 }

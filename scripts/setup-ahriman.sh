@@ -9,12 +9,13 @@ readonly ROOT_DIR
 source "$ROOT_DIR/scripts/lib/pkgpool-config.sh"
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 
-: "${PKGPOOL_STATE_IMAGE:?PKGPOOL_STATE_IMAGE is required}"
+PKGPOOL_STATE_IMAGE="${PKGPOOL_STATE_IMAGE:-$(pkgpool_state_image)}"
 : "${PKGPOOL_STATE_TAG:?PKGPOOL_STATE_TAG is required}"
 : "${PKGPOOL_STATE_DIR:?PKGPOOL_STATE_DIR is required}"
 : "${PKGPOOL_STATE_MANIFEST:?PKGPOOL_STATE_MANIFEST is required}"
 : "${PKGPOOL_CONFIG_FILE:?PKGPOOL_CONFIG_FILE is required}"
-: "${PKGPOOL_AHRIMAN_IMAGE:?PKGPOOL_AHRIMAN_IMAGE is required}"
+PKGPOOL_AHRIMAN_IMAGE="$(pkgpool_ahriman_image)"
+readonly PKGPOOL_AHRIMAN_IMAGE
 
 REPOSITORY="$(pkgpool_repository)"
 ARCHITECTURE="$(pkgpool_architecture)"
@@ -68,7 +69,8 @@ docker image rm "$PKGPOOL_AHRIMAN_IMAGE" >/dev/null 2>&1 || true
 export PKGPOOL_SOURCE_COMMIT
 export PKGPOOL_STATE_STAGE=initialized
 export PKGPOOL_UPDATE_MAIN=true
-export PKGPOOL_AHRIMAN_VERSION=2.24.0
+PKGPOOL_AHRIMAN_VERSION="$(pkgpool_ahriman_version)"
+export PKGPOOL_AHRIMAN_VERSION
 export PKGPOOL_REPOSITORY="$REPOSITORY"
 export PKGPOOL_ARCHITECTURE="$ARCHITECTURE"
 bash "$ROOT_DIR/scripts/state/publish.sh"

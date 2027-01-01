@@ -5,12 +5,19 @@ from __future__ import annotations
 import os
 import re
 import tomllib
+from urllib.parse import urlsplit
 from pathlib import Path
 from typing import Any
 
 DEFAULT_CONFIG = Path(__file__).resolve().parents[1] / "config" / "pkgpool.toml"
 REPOSITORY_TOKEN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._+-]*$")
 ARCHITECTURE_TOKEN = re.compile(r"^[A-Za-z0-9_+-]+$")
+AHRIMAN_VERSION_TOKEN = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+$")
+AHRIMAN_IMAGE_TOKEN = re.compile(r"^[a-z0-9][a-z0-9./:_-]*@sha256:([a-f0-9]{64})$")
+AHRIMAN_DIGEST_TOKEN = re.compile(r"^sha256:[a-f0-9]{64}$")
+GITHUB_REPOSITORY_TOKEN = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
+OCI_IMAGE_COMPONENT = re.compile(r"^[a-z0-9][a-z0-9._-]*$")
+PACKAGE_NAME_TOKEN = re.compile(r"^[a-z0-9][a-z0-9@._+-]*$")
 
 
 class ConfigError(ValueError):
@@ -79,40 +86,127 @@ def repository_identity(config: dict[str, Any]) -> tuple[str, str]:
     return name, architecture
 
 
-def ahriman_owner(config: dict[str, Any]) -> tuple[int, int]:
-    ahriman = _table(config, "ahriman")
-    selected: list[int] = []
-    for key in ("uid", "gid"):
-        raw = ahriman.get(key)
-        if isinstance(raw, bool) or not isinstance(raw, int) or raw <= 0:
-            raise ConfigError(f"ahriman.{key} must be a positive non-root integer")
-        selected.append(raw)
 
-    identities = ahriman.get("supported_identities")
-    if not isinstance(identities, list) or not identities:
-        raise ConfigError("ahriman.supported_identities must declare at least one supported image identity")
-    allowed: set[tuple[int, int]] = set()
-    for index, identity in enumerate(identities):
-        if not isinstance(identity, dict):
-            raise ConfigError(f"ahriman.supported_identities[{index}] must be a table")
-        uid, gid = identity.get("uid"), identity.get("gid")
-        if (isinstance(uid, bool) or not isinstance(uid, int) or uid <= 0
-                or isinstance(gid, bool) or not isinstance(gid, int) or gid <= 0):
-            raise ConfigError(f"ahriman.supported_identities[{index}] must contain positive non-root UID/GID integers")
-        pair = (uid, gid)
-        if pair in allowed:
-            raise ConfigError(f"duplicate supported Ahriman identity: {uid}:{gid}")
-        allowed.add(pair)
-    selected_pair = (selected[0], selected[1])
-    if selected_pair not in allowed:
+def signing_settings(config: dict[str, Any]) -> tuple[str, str]:
+    signing = _table(config, "signing")
+    fingerprint = _required_string(signing, "public_key_fingerprint", "signing")
+    key_url = _required_string(signing, "public_key_url", "signing")
+    parsed_url = urlsplit(key_url)
+    if not re.fullmatch(r"[A-F0-9]{40}", fingerprint):
+        raise ConfigError("signing.public_key_fingerprint must be a full uppercase 40-character fingerprint")
+    if (parsed_url.scheme != "https" or parsed_url.hostname != "raw.githubusercontent.com"
+            or parsed_url.username or parsed_url.password):
+        raise ConfigError("signing.public_key_url must be an HTTPS raw.githubusercontent.com URL")
+    return fingerprint, key_url
+
+
+def client_settings(config: dict[str, Any]) -> tuple[str, str, str, str]:
+    client = _table(config, "client")
+    repository_config_path = _required_string(client, "repository_config_path", "client")
+    pacman_config_path = _required_string(client, "pacman_config_path", "client")
+    signature_policy = _required_string(client, "signature_policy", "client")
+    keyring_package = _required_string(client, "keyring_package", "client")
+    for key, path in (
+        ("repository_config_path", repository_config_path),
+        ("pacman_config_path", pacman_config_path),
+    ):
+        parts = Path(path).parts
+        if not Path(path).is_absolute() or ".." in parts or not path.startswith("/etc/"):
+            raise ConfigError(f"client.{key} must be an absolute path beneath /etc without traversal")
+    repository = _table(config, "repository")
+    repository_name = _required_string(repository, "name", "repository")
+    expected_repository_config = f"/etc/pacman.d/{repository_name}.conf"
+    if repository_config_path != expected_repository_config:
+        raise ConfigError("client.repository_config_path must be /etc/pacman.d/<repository.name>.conf")
+    if Path(pacman_config_path).name != "pacman.conf":
+        raise ConfigError("client.pacman_config_path must name pacman.conf")
+    if pacman_config_path == repository_config_path:
+        raise ConfigError("client.pacman_config_path and repository_config_path must be different")
+    if signature_policy != "PackageRequired DatabaseRequired TrustedOnly":
+        raise ConfigError("client.signature_policy must require package and database signatures from trusted keys")
+    if not PACKAGE_NAME_TOKEN.fullmatch(keyring_package):
+        raise ConfigError("client.keyring_package contains unsupported characters")
+    return repository_config_path, pacman_config_path, signature_policy, keyring_package
+
+
+def oci_images(config: dict[str, Any]) -> tuple[str, str]:
+    oci = _table(config, "oci")
+    images: list[str] = []
+    for key in ("state_image", "cache_image"):
+        image = _required_string(oci, key, "oci")
+        parts = image.split("/")
+        if (len(parts) < 3 or parts[0] != "ghcr.io"
+                or any(not OCI_IMAGE_COMPONENT.fullmatch(part) for part in parts[1:])):
+            raise ConfigError(f"oci.{key} must be a GHCR repository reference without a tag or digest")
+        images.append(image)
+    if images[0] == images[1]:
+        raise ConfigError("oci.state_image and oci.cache_image must be distinct")
+    return images[0], images[1]
+
+
+def github_repository(config: dict[str, Any]) -> str:
+    github = _table(config, "github")
+    repository = _required_string(github, "repository", "github")
+    if not GITHUB_REPOSITORY_TOKEN.fullmatch(repository):
+        raise ConfigError("github.repository must use the owner/repository form")
+    return repository
+
+
+def ahriman_runtime(config: dict[str, Any]) -> tuple[str, str, str]:
+    ahriman = _table(config, "ahriman")
+    version = _required_string(ahriman, "version", "ahriman")
+    image = _required_string(ahriman, "image", "ahriman")
+    if not AHRIMAN_VERSION_TOKEN.fullmatch(version):
+        raise ConfigError("ahriman.version must be a pinned semantic version")
+    image_match = AHRIMAN_IMAGE_TOKEN.fullmatch(image)
+    if image_match is None:
+        raise ConfigError("ahriman.image must be an OCI image reference pinned by sha256 digest")
+    image_digest = f"sha256:{image_match.group(1)}"
+
+    uid, gid = ahriman.get("uid"), ahriman.get("gid")
+    if (isinstance(uid, bool) or not isinstance(uid, int) or uid <= 0
+            or isinstance(gid, bool) or not isinstance(gid, int) or gid <= 0):
+        raise ConfigError("ahriman.uid and ahriman.gid must be positive non-root integers")
+
+    runtimes = ahriman.get("supported_runtimes")
+    if not isinstance(runtimes, list) or not runtimes:
+        raise ConfigError("ahriman.supported_runtimes must declare at least one supported runtime tuple")
+    allowed: set[tuple[str, str, int, int]] = set()
+    for index, runtime in enumerate(runtimes):
+        if not isinstance(runtime, dict):
+            raise ConfigError(f"ahriman.supported_runtimes[{index}] must be a table")
+        supported_version = _required_string(runtime, "version", f"ahriman.supported_runtimes[{index}]")
+        supported_digest = _required_string(runtime, "image_digest", f"ahriman.supported_runtimes[{index}]")
+        supported_uid, supported_gid = runtime.get("uid"), runtime.get("gid")
+        if (not AHRIMAN_VERSION_TOKEN.fullmatch(supported_version)
+                or not AHRIMAN_DIGEST_TOKEN.fullmatch(supported_digest)
+                or isinstance(supported_uid, bool) or not isinstance(supported_uid, int) or supported_uid <= 0
+                or isinstance(supported_gid, bool) or not isinstance(supported_gid, int) or supported_gid <= 0):
+            raise ConfigError(f"ahriman.supported_runtimes[{index}] contains an invalid version, digest, or service identity")
+        runtime_tuple = (supported_version, supported_digest, supported_uid, supported_gid)
+        if runtime_tuple in allowed:
+            raise ConfigError(f"duplicate supported Ahriman runtime tuple: {runtime_tuple}")
+        allowed.add(runtime_tuple)
+
+    selected = (version, image_digest, uid, gid)
+    if selected not in allowed:
         raise ConfigError(
-            f"unsupported Ahriman service identity {selected_pair[0]}:{selected_pair[1]}; "
-            "it must match a declared ahriman.supported_identities entry"
+            "unsupported Ahriman runtime tuple "
+            f"version={version}, digest={image_digest}, uid={uid}, gid={gid}; "
+            "it must exactly match a declared ahriman.supported_runtimes entry"
         )
-    return selected_pair
+    return version, image, image_digest
+
+
+def ahriman_owner(config: dict[str, Any]) -> tuple[int, int]:
+    ahriman_runtime(config)
+    ahriman = _table(config, "ahriman")
+    return int(ahriman["uid"]), int(ahriman["gid"])
 
 
 def read_value(config: dict[str, Any], dotted_key: str) -> str:
+    if dotted_key == "ahriman.image_digest":
+        return ahriman_runtime(config)[2]
     value: Any = config
     for component in dotted_key.split("."):
         if not component or not isinstance(value, dict) or component not in value:
