@@ -47,6 +47,7 @@ check_script = check_script_path.read_text(encoding="utf-8")
 bootc_validation = bootc_validation_path.read_text(encoding="utf-8")
 state_publish = state_publish_path.read_text(encoding="utf-8")
 state_dockerfile = (build_script_path.resolve().parents[1] / "oci/pkgpool-state/Dockerfile").read_text(encoding="utf-8")
+cache_publish_script = (build_script_path.resolve().parents[1] / "scripts/state/publish-cache.sh").read_text(encoding="utf-8")
 release_verify = release_verify_path.read_text(encoding="utf-8")
 setup_ahriman = setup_ahriman_path.read_text(encoding="utf-8")
 restore_or_initialize = restore_or_initialize_path.read_text(encoding="utf-8")
@@ -165,7 +166,12 @@ require("scripts/check.sh" in validation and
 require('ARG AHRIMAN_UID' in state_dockerfile and 'ARG AHRIMAN_GID' in state_dockerfile and
         'COPY --chown=${AHRIMAN_UID}:${AHRIMAN_GID}' in state_dockerfile and
         '--build-arg "AHRIMAN_UID=$AHRIMAN_UID"' in state_publish and
-        '--build-arg "AHRIMAN_GID=$AHRIMAN_GID"' in state_publish,
+        '--build-arg "AHRIMAN_GID=$AHRIMAN_GID"' in state_publish and
+        "ARG PKGPOOL_SOURCE_REPOSITORY" in state_dockerfile and
+        "pkgpool_github_repository" in state_publish and
+        '--build-arg "PKGPOOL_SOURCE_REPOSITORY=$PKGPOOL_GITHUB_REPOSITORY"' in state_publish and
+        "pkgpool_github_repository" in cache_publish_script and
+        "https://github.com/$PKGPOOL_GITHUB_REPOSITORY" in cache_publish_script,
         "State OCI layer ownership must be passed from central Ahriman UID/GID settings")
 require("--privileged" not in build_script and
         "run_ahriman routine service-config-validate" in build_script and
