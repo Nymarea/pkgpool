@@ -21,7 +21,8 @@ PKGPOOL_GPG_KEY="$(pkgpool_config_value signing.public_key_fingerprint)"
 readonly PKGPOOL_GPG_KEY
 [[ "$PKGPOOL_GPG_KEY" =~ ^[A-F0-9]{40}$ ]] || die "config/pkgpool.toml signing.public_key_fingerprint must be a full uppercase 40-character fingerprint"
 
-readonly IMAGE="${PKGPOOL_AHRIMAN_IMAGE:?PKGPOOL_AHRIMAN_IMAGE is required}"
+IMAGE="$(pkgpool_ahriman_image)"
+readonly IMAGE
 REPOSITORY="$(pkgpool_repository)"
 ARCHITECTURE="$(pkgpool_architecture)"
 readonly REPOSITORY ARCHITECTURE
