@@ -29,6 +29,15 @@ class PkgpoolConfigTests(unittest.TestCase):
         self.assertEqual(self.read("repository.release_tag").stdout.strip(), "nymarea-stable-x86_64")
         self.assertEqual(self.read("ahriman.uid").stdout.strip(), "643")
         self.assertEqual(self.read("ahriman.gid").stdout.strip(), "643")
+        self.assertEqual(self.read("ahriman.version").stdout.strip(), "2.24.0")
+        self.assertEqual(
+            self.read("ahriman.image").stdout.strip(),
+            "ghcr.io/arcan1s/ahriman@sha256:2a0f935c3e4638097e63d19a156b2b19456f4fe1f21f6303648272f3fc38b7ba",
+        )
+        self.assertEqual(
+            self.read("ahriman.image_digest").stdout.strip(),
+            "sha256:2a0f935c3e4638097e63d19a156b2b19456f4fe1f21f6303648272f3fc38b7ba",
+        )
         self.assertEqual(self.read("github.repository").stdout.strip(), "Nymarea/pkgpool")
         self.assertEqual(
             self.read("client.signature_policy").stdout.strip(),
