@@ -29,7 +29,7 @@ mkdir -p "$state/archive/packages" "$state/archive/repos" \
 printf 'synthetic Ahriman database\n' > "$state/ahriman.db"
 printf 'stale legacy database signature\n' > "$state/repository/$REPOSITORY/$ARCHITECTURE/$REPOSITORY.db.sig"
 printf 'stale archive database signature\n' > "$state/repository/$REPOSITORY/$ARCHITECTURE/$REPOSITORY.db.tar.gz.sig"
-chown -R $AHRIMAN_UID:$AHRIMAN_GID "$state"
+chown -R "$AHRIMAN_UID:$AHRIMAN_GID" "$state"
 
 cat > "$fake_bin/sudo" <<'SUDO'
 #!/usr/bin/env bash
