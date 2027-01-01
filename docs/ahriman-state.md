@@ -22,7 +22,7 @@ The State image must be sufficient to restore Ahriman's published repository and
 
 The archive and repository directories are one consistency unit. Repository package entries may be symlinks into `archive/packages`; preserve both trees and their symlinks.
 
-Generated `.config/ahriman` files are created by Ahriman's `service-setup`. They are part of State because they describe the initialized service configuration. The pinned Ahriman version, OCI image reference, image digest, and service UID/GID are declared centrally in `config/pkgpool.toml` under `[ahriman]`; the selected UID/GID must match an explicit `supported_identities` entry. Initialization and configuration validation do not require Docker `--privileged`.
+Generated `.config/ahriman` files are created by Ahriman's `service-setup`. They are part of State because they describe the initialized service configuration. The pinned Ahriman version, OCI image reference, image digest, and service UID/GID are declared centrally in `config/pkgpool.toml` under `[ahriman]`; the selected version, image digest, and UID/GID must match one explicit `supported_runtimes` tuple. Initialization and configuration validation do not require Docker `--privileged`.
 
 ## Permission and symlink contract
 
