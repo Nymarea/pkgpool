@@ -8,7 +8,7 @@ readonly ROOT_DIR
 # shellcheck source=scripts/lib/pkgpool-config.sh
 source "$ROOT_DIR/scripts/lib/pkgpool-config.sh"
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
-: "${PKGPOOL_CACHE_IMAGE:?PKGPOOL_CACHE_IMAGE is required}"
+PKGPOOL_CACHE_IMAGE="${PKGPOOL_CACHE_IMAGE:-$(pkgpool_cache_image)}"
 : "${PKGPOOL_CACHE_TAG:?PKGPOOL_CACHE_TAG is required}"
 : "${PKGPOOL_STATE_DIR:?PKGPOOL_STATE_DIR is required}"
 : "${PKGPOOL_CACHE_MANIFEST:?PKGPOOL_CACHE_MANIFEST is required}"
