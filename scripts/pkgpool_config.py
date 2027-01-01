@@ -11,7 +11,7 @@ from typing import Any
 DEFAULT_CONFIG = Path(__file__).resolve().parents[1] / "config" / "pkgpool.toml"
 REPOSITORY_TOKEN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._+-]*$")
 ARCHITECTURE_TOKEN = re.compile(r"^[A-Za-z0-9_+-]+$")
-AHRIMAN_VERSION_TOKEN = re.compile(r"^[0-9]+\\.[0-9]+\\.[0-9]+$")
+AHRIMAN_VERSION_TOKEN = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+$")
 AHRIMAN_IMAGE_TOKEN = re.compile(r"^[a-z0-9][a-z0-9./:_-]*@sha256:([a-f0-9]{64})$")
 AHRIMAN_DIGEST_TOKEN = re.compile(r"^sha256:[a-f0-9]{64}$")
 
