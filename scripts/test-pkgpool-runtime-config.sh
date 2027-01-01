@@ -14,6 +14,8 @@ source "$ROOT_DIR/scripts/lib/pkgpool-config.sh"
 [[ "$(pkgpool_ahriman_version)" == "2.24.0" ]]
 [[ "$(pkgpool_ahriman_image)" == "ghcr.io/arcan1s/ahriman@sha256:2a0f935c3e4638097e63d19a156b2b19456f4fe1f21f6303648272f3fc38b7ba" ]]
 [[ "$(pkgpool_ahriman_image_digest)" == "sha256:2a0f935c3e4638097e63d19a156b2b19456f4fe1f21f6303648272f3fc38b7ba" ]]
+[[ "$(pkgpool_state_image)" == "ghcr.io/nymarea/pkgpool-state" ]]
+[[ "$(pkgpool_cache_image)" == "ghcr.io/nymarea/pkgpool-build-cache" ]]
 [[ "$(PKGPOOL_AHRIMAN_IMAGE=example.invalid/image:test pkgpool_ahriman_image)" == "ghcr.io/arcan1s/ahriman@sha256:2a0f935c3e4638097e63d19a156b2b19456f4fe1f21f6303648272f3fc38b7ba" ]]
 [[ "$(pkgpool_github_owner)" == "Nymarea" ]]
 [[ "$(pkgpool_github_repository_name)" == "pkgpool" ]]
