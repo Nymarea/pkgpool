@@ -23,7 +23,7 @@ export_tar="$tmp/unsafe-cache-export.tar"
 cache_manifest_source="$tmp/cache-manifest.json"
 mkdir -p "$fake_bin"
 
-python3 - "$export_tar" <<'PY'
+python3 - "$export_tar" <<PY
 import sys
 import tarfile
 
