@@ -4,6 +4,10 @@ set -Eeuo pipefail
 
 ROOT_DIR="$(cd -- "$(dirname -- "$0")/../.." && pwd -P)"
 readonly ROOT_DIR
+REPOSITORY="$(python3 "$ROOT_DIR/scripts/pkgpool-config.py" repository.name)"
+ARCHITECTURE="$(python3 "$ROOT_DIR/scripts/pkgpool-config.py" repository.architecture)"
+readonly REPOSITORY ARCHITECTURE
+export REPOSITORY ARCHITECTURE
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 
 for command_name in bash python3 jq sha256sum find; do
@@ -28,27 +32,27 @@ with tarfile.open(sys.argv[1], "w") as archive:
         "var/lib/ahriman/chroot",
         "var/lib/ahriman/cache",
         "var/lib/ahriman/pacman",
-        "var/lib/ahriman/chroot/nymarea-stable",
-        "var/lib/ahriman/chroot/nymarea-stable/root",
-        "var/lib/ahriman/chroot/nymarea-stable/root/etc",
+        "var/lib/ahriman/chroot/$REPOSITORY",
+        "var/lib/ahriman/chroot/$REPOSITORY/root",
+        "var/lib/ahriman/chroot/$REPOSITORY/root/etc",
     ):
         member = tarfile.TarInfo(name)
         member.type = tarfile.DIRTYPE
         archive.addfile(member)
-    link = tarfile.TarInfo("var/lib/ahriman/chroot/nymarea-stable/root/etc/escape")
+    link = tarfile.TarInfo("var/lib/ahriman/chroot/$REPOSITORY/root/etc/escape")
     link.type = tarfile.SYMTYPE
     link.linkname = "../../../../../../outside"
     archive.addfile(link)
 PY
 
-cat > "$cache_manifest_source" <<'JSON'
+cat > "$cache_manifest_source" <<JSON
 {
   "schema_version": 1,
   "kind": "build-cache",
   "ahriman_version": "2.24.0",
   "ahriman_image_digest": "sha256:0123456789abcdef",
   "repositories": [
-    {"name": "nymarea-stable", "architecture": "x86_64"}
+    {"name": "${REPOSITORY}", "architecture": "${ARCHITECTURE}"}
   ]
 }
 JSON
