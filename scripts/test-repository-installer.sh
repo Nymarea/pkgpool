@@ -38,7 +38,7 @@ KEYRING_PACKAGE="$(config_value client.keyring_package)"
 
 grep -Fq "BOOTSTRAP_REPOSITORY=\"Nymarea/pkgpool\"" "$INSTALLER"
 grep -Fq "BOOTSTRAP_KEY_FINGERPRINT=\"$KEY_FINGERPRINT\"" "$INSTALLER"
-grep -Fq 'CONFIG_BASE_URL="https://raw.githubusercontent.com/$BOOTSTRAP_REPOSITORY/main"' "$INSTALLER"
+grep -Fq "CONFIG_BASE_URL=\"https://raw.githubusercontent.com/\$BOOTSTRAP_REPOSITORY/main\"" "$INSTALLER"
 for duplicated_setting in \
   'readonly KEY_URL=' \
   'readonly REPOSITORY_NAME=' \
