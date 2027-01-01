@@ -43,7 +43,7 @@ Expected primary fingerprint:
 4A27CE5E2C48FEDD643E7C3F5700D60C23B28F76
 ```
 
-The installer requires `curl` and `gnupg`; if either is missing, it installs them with a normal `pacman -Syu` transaction before continuing. It then verifies the downloaded key, configures `nymarea-stable`, and installs the keyring package. See [repository installation and use](docs/repository-usage.md) and [key management](docs/key-management.md) for the trust model, rotation, and troubleshooting.
+The installer requires `curl`, `gnupg`, and Python 3; if any are missing, it installs them with a normal `pacman -Syu` transaction before continuing. It then verifies the downloaded key, configures `nymarea-stable`, and installs the keyring package. See [repository installation and use](docs/repository-usage.md) and [key management](docs/key-management.md) for the trust model, rotation, and troubleshooting.
 
 Install packages normally:
 
