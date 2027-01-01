@@ -87,6 +87,19 @@ class PkgpoolConfigTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("unsupported Ahriman runtime tuple", result.stderr)
 
+    def test_client_repository_path_tracks_repository_name(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            invalid_config = Path(directory) / "wrong-repository-path.toml"
+            source = CONFIG.read_text(encoding="utf-8").replace(
+                'repository_config_path = "/etc/pacman.d/nymarea-stable.conf"',
+                'repository_config_path = "/etc/pacman.d/other-repository.conf"',
+                1,
+            )
+            invalid_config.write_text(source, encoding="utf-8")
+            result = self.read("client.repository_config_path", invalid_config)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("must be /etc/pacman.d/<repository.name>.conf", result.stderr)
+
     def test_client_rejects_weakened_signature_policy(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             invalid_config = Path(directory) / "weak-policy.toml"
