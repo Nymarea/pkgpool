@@ -81,6 +81,10 @@ jobs:
             printf "PKGPOOL_ARCHITECTURE=%s\n" "$(python scripts/pkgpool-config.py repository.architecture)"
             printf "AHRIMAN_UID=%s\n" "$(python scripts/pkgpool-config.py ahriman.uid)"
             printf "AHRIMAN_GID=%s\n" "$(python scripts/pkgpool-config.py ahriman.gid)"
+            github_repository="$(python scripts/pkgpool-config.py github.repository)"
+            printf "PKGPOOL_GITHUB_OWNER=%s\\n" "${github_repository%%/*}"
+            printf "PKGPOOL_GITHUB_REPOSITORY_NAME=%s\\n" "${github_repository#*/}"
+            printf "PKGPOOL_GITHUB_USERNAME=%s\\n" "${github_repository%%/*}"
             printf "PKGPOOL_AHRIMAN_IMAGE=%s\n" "$(python scripts/pkgpool-config.py ahriman.image)"
           } >> "$GITHUB_ENV"
 
