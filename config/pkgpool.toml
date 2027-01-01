@@ -14,6 +14,9 @@ architecture = "x86_64"
 release_tag = "nymarea-stable-x86_64"
 
 [ahriman]
+version = "2.24.0"
+image = "ghcr.io/arcan1s/ahriman@sha256:2a0f935c3e4638097e63d19a156b2b19456f4fe1f21f6303648272f3fc38b7ba"
+image_digest = "sha256:2a0f935c3e4638097e63d19a156b2b19456f4fe1f21f6303648272f3fc38b7ba"
 uid = 643
 gid = 643
 
