@@ -35,6 +35,8 @@ jobs:
             printf 'PKGPOOL_REPOSITORY=%s\n' "$(python scripts/pkgpool-config.py repository.name)"
             printf 'PKGPOOL_ARCHITECTURE=%s\n' "$(python scripts/pkgpool-config.py repository.architecture)"
             printf 'PKGPOOL_RELEASE_TAG=%s\n' "$(python scripts/pkgpool-config.py repository.release_tag)"
+            printf 'PKGPOOL_STATE_IMAGE=%s\n' "$(python scripts/pkgpool-config.py oci.state_image)"
+            printf 'PKGPOOL_CACHE_IMAGE=%s\n' "$(python scripts/pkgpool-config.py oci.cache_image)"
           } >> "$GITHUB_ENV"
 
       - name: Prepare Docker
@@ -47,7 +49,6 @@ jobs:
 
       - name: Restore existing State or safely initialize the first snapshot
         env:
-          PKGPOOL_STATE_IMAGE: ghcr.io/nymarea/pkgpool-state
           PKGPOOL_STATE_DIR: ${{ runner.temp }}/ahriman-state
           PKGPOOL_STATE_MANIFEST: ${{ runner.temp }}/state-manifest.json
           PKGPOOL_CONFIG_FILE: ${{ github.workspace }}/config/ahriman/pkgpool-build.ini.example
