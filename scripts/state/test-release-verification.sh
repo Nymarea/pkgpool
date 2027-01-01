@@ -62,7 +62,8 @@ export PATH="$fake_bin:$PATH"
 export PKGPOOL_STATE_DIR="$local_state"
 export PKGPOOL_REPOSITORY="$REPOSITORY"
 export PKGPOOL_ARCHITECTURE="$ARCHITECTURE"
-export PKGPOOL_RELEASE_TAG="$(python3 "$ROOT_DIR/scripts/pkgpool-config.py" repository.release_tag)"
+PKGPOOL_RELEASE_TAG="$(python3 "$ROOT_DIR/scripts/pkgpool-config.py" repository.release_tag)"
+export PKGPOOL_RELEASE_TAG
 export PKGPOOL_GITHUB_TOKEN=test-token
 export PKGPOOL_TEST_REMOTE_ASSETS="$remote_assets"
 
