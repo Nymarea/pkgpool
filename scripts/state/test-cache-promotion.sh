@@ -67,6 +67,8 @@ write_manifest() {
     --arg run_id "$run_id" \
     --arg attempt "$attempt" \
     --arg commit "$commit" \
+    --arg repository "$REPOSITORY" \
+    --arg architecture "$ARCHITECTURE" \
     '{
       schema_version: 1,
       kind: "build-cache",
