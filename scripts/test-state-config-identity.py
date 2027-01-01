@@ -162,6 +162,6 @@ with tempfile.TemporaryDirectory(prefix="pkgpool-config-identity.") as temporary
     result = run([sys.executable, str(ROOT / "scripts/pkgpool-config.py"),
                   "--config", str(unsupported_owner), "ahriman.uid"])
     assert result.returncode != 0
-    assert "unsupported Ahriman service identity" in result.stderr
+    assert "unsupported Ahriman runtime tuple" in result.stderr
 
 print("Central identity regression passed: repository and Ahriman identity changes are consistently validated from TOML.")
