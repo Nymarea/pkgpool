@@ -14,7 +14,7 @@ trap 'rm -rf -- "$tmp"' EXIT
 repository_dir="$tmp/state/repository/$REPOSITORY/$ARCHITECTURE"
 fake_bin="$tmp/bin"
 mkdir -p "$repository_dir" "$fake_bin"
-for name in $REPOSITORY.db $REPOSITORY.db.sig \
+for name in "$REPOSITORY.db" "$REPOSITORY.db.sig" \
   example-1-1-any.pkg.tar.zst example-1-1-any.pkg.tar.zst.sig; do
   printf 'candidate %s\n' "$name" > "$repository_dir/$name"
 done
@@ -29,7 +29,7 @@ cat > "$fake_bin/gh" <<'GH'
 #!/usr/bin/env bash
 set -Eeuo pipefail
 if [[ "$1" == api && "$*" == *"releases/tags/"* ]]; then
-  printf '{"id":123,"tag_name":"%s"}\\n' "$PKGPOOL_RELEASE_TAG"
+  printf '{"id":123,"tag_name":"%s"}\n' "$PKGPOOL_RELEASE_TAG"
 elif [[ "$1" == api && "$*" == *"/assets"* && "$*" != *"--method DELETE"* ]]; then
   cat "$PKGPOOL_TEST_REMOTE_ASSETS"
 elif [[ "$1" == api && "$*" == *"--method DELETE"* ]]; then
@@ -65,8 +65,7 @@ export PKGPOOL_TEST_REMOTE_ASSETS="$tmp/remote-assets.tsv"
 export PKGPOOL_TEST_DELETED_ASSETS="$tmp/deleted-assets.log"
 export PKGPOOL_TEST_DELETE_COUNT="$tmp/delete-count"
 
-printf '1\\t%s.db\\n2\\t%s.db.sig\\n3\\texample-1-1-any.pkg.tar.zst\\n4\\texample-1-1-any.pkg.tar.zst.sig\\n5\\tretired-0.1-1-any.pkg.tar.zst\\n6\\tretired-0.1-1-any.pkg.tar.zst.sig\\n7\\t%s.db.tar.gz.old\\n' \\
-  "$REPOSITORY" "$REPOSITORY" "$REPOSITORY" > "$PKGPOOL_TEST_REMOTE_ASSETS"
+printf '1\t%s.db\n2\t%s.db.sig\n3\texample-1-1-any.pkg.tar.zst\n4\texample-1-1-any.pkg.tar.zst.sig\n5\tretired-0.1-1-any.pkg.tar.zst\n6\tretired-0.1-1-any.pkg.tar.zst.sig\n7\t%s.db.tar.gz.old\n' "$REPOSITORY" "$REPOSITORY" "$REPOSITORY" > "$PKGPOOL_TEST_REMOTE_ASSETS"
 
 # A failure after one successful deletion leaves a partially reconciled
 # Release. A fresh invocation must re-list the assets and finish safely.
