@@ -27,8 +27,8 @@ mkdir -p "$state/archive/packages" "$state/archive/repos" \
   "$state/repository/$REPOSITORY/$ARCHITECTURE" "$state/.config/ahriman/pacman.conf.d" \
   "$runner_temp" "$fake_bin"
 printf 'synthetic Ahriman database\n' > "$state/ahriman.db"
-printf 'stale legacy database signature\n' > "$state/repository/$REPOSITORY/$ARCHITECTURE/nymarea-stable.db.sig"
-printf 'stale archive database signature\n' > "$state/repository/$REPOSITORY/$ARCHITECTURE/nymarea-stable.db.tar.gz.sig"
+printf 'stale legacy database signature\n' > "$state/repository/$REPOSITORY/$ARCHITECTURE/$REPOSITORY.db.sig"
+printf 'stale archive database signature\n' > "$state/repository/$REPOSITORY/$ARCHITECTURE/$REPOSITORY.db.tar.gz.sig"
 chown -R $AHRIMAN_UID:$AHRIMAN_GID "$state"
 
 cat > "$fake_bin/sudo" <<'SUDO'
@@ -56,7 +56,7 @@ case "${1:-}" in
               exit 91
               ;;
           esac
-          [[ "$(stat -c '%u:%g' "$source_real")" == $AHRIMAN_UID:$AHRIMAN_GID ]] || exit 92
+          [[ "$(stat -c '%u:%g' "$source_real")" == "$AHRIMAN_UID:$AHRIMAN_GID" ]] || exit 92
           [[ "$(stat -c '%a' "$source_real")" == 700 ]] || exit 93
           [[ -s "$source_real/private-key.asc" ]] || exit 94
           [[ "$(stat -c '%a' "$source_real/private-key.asc")" == 600 ]] || exit 95
@@ -90,8 +90,8 @@ case "${1:-}" in
     fi
     if [[ " $* " == *" repo-sign "* ]]; then
       printf 'synthetic Ahriman database signature\n' \
-        > "$PKGPOOL_STATE_DIR/repository/$REPOSITORY/$ARCHITECTURE/nymarea-stable.db.tar.gz.sig"
-      chown $AHRIMAN_UID:$AHRIMAN_GID "$PKGPOOL_STATE_DIR/repository/$REPOSITORY/$ARCHITECTURE/nymarea-stable.db.tar.gz.sig"
+        > "$PKGPOOL_STATE_DIR/repository/$REPOSITORY/$ARCHITECTURE/$REPOSITORY.db.tar.gz.sig"
+      chown "$AHRIMAN_UID:$AHRIMAN_GID" "$PKGPOOL_STATE_DIR/repository/$REPOSITORY/$ARCHITECTURE/$REPOSITORY.db.tar.gz.sig"
     fi
     ;;
   image)
@@ -159,8 +159,8 @@ repo_sync_line="$(line_for repo-sync)"
 if grep -Fq 'repo-triggers' "$PKGPOOL_TEST_DOCKER_LOG"; then
   die "publisher must use Ahriman repo-sync instead of direct repo-triggers"
 fi
-database_signature="$state/repository/$REPOSITORY/$ARCHITECTURE/nymarea-stable.db.sig"
-database_archive_signature="$state/repository/$REPOSITORY/$ARCHITECTURE/nymarea-stable.db.tar.gz.sig"
+database_signature="$state/repository/$REPOSITORY/$ARCHITECTURE/$REPOSITORY.db.sig"
+database_archive_signature="$state/repository/$REPOSITORY/$ARCHITECTURE/$REPOSITORY.db.tar.gz.sig"
 [[ -L "$database_signature" && -s "$database_archive_signature" ]] ||
   die "publisher did not create the canonical pacman database signature symlink"
 [[ "$(realpath -e -- "$database_signature")" == "$(realpath -e -- "$database_archive_signature")" ]] ||
