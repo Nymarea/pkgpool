@@ -5,9 +5,7 @@ ROOT_DIR="$(cd -- "$(dirname -- "$0")/../.." && pwd -P)"
 readonly ROOT_DIR
 REPOSITORY="$(python3 "$ROOT_DIR/scripts/pkgpool-config.py" repository.name)"
 ARCHITECTURE="$(python3 "$ROOT_DIR/scripts/pkgpool-config.py" repository.architecture)"
-AHRIMAN_UID="$(python3 "$ROOT_DIR/scripts/pkgpool-config.py" ahriman.uid)"
-AHRIMAN_GID="$(python3 "$ROOT_DIR/scripts/pkgpool-config.py" ahriman.gid)"
-readonly REPOSITORY ARCHITECTURE AHRIMAN_UID AHRIMAN_GID
+readonly REPOSITORY ARCHITECTURE
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 command -v gpg >/dev/null 2>&1 || die "gpg is required"
 
