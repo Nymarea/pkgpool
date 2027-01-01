@@ -90,7 +90,7 @@ less nymarea-install.sh
 sudo bash nymarea-install.sh
 ```
 
-Read the script before running it. The expected fingerprint is `4A27CE5E2C48FEDD643E7C3F5700D60C23B28F76`; verify this value through an independently trusted Nymarea channel. The script refuses to continue if the downloaded key does not contain exactly that primary fingerprint.
+Read the script before running it. Its only duplicated trust settings are the bootstrap repository locator and the independent primary-key fingerprint `4A27CE5E2C48FEDD643E7C3F5700D60C23B28F76`; verify the fingerprint through an independently trusted Nymarea channel. The installer downloads `config/pkgpool.toml` and the shared config validator over HTTPS, checks that the TOML fingerprint matches the independent pin, and then verifies the downloaded public key against that same fingerprint. Repository name, architecture, Release URL, key URL, pacman paths, signature policy, and keyring package name all come from TOML rather than local copies.
 
 For a manual bootstrap:
 
