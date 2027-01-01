@@ -49,6 +49,20 @@ class PkgpoolConfigTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertRegex(result.stdout.strip(), r"^[A-F0-9]{40}$")
 
+    def test_ahriman_image_and_digest_must_match(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            invalid_config = Path(directory) / "invalid.toml"
+            source = CONFIG.read_text(encoding="utf-8")
+            source = source.replace(
+                'image_digest = "sha256:2a0f935c3e4638097e63d19a156b2b19456f4fe1f21f6303648272f3fc38b7ba"',
+                'image_digest = "sha256:' + "0" * 64 + '"',
+                1,
+            )
+            invalid_config.write_text(source, encoding="utf-8")
+            result = self.read("ahriman.image", invalid_config)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("image digest and ahriman.image_digest must match", result.stderr)
+
     def test_missing_key_fails_closed(self) -> None:
         result = self.read("repository.missing")
         self.assertNotEqual(result.returncode, 0)
