@@ -15,6 +15,7 @@ AHRIMAN_VERSION_TOKEN = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+$")
 AHRIMAN_IMAGE_TOKEN = re.compile(r"^[a-z0-9][a-z0-9./:_-]*@sha256:([a-f0-9]{64})$")
 AHRIMAN_DIGEST_TOKEN = re.compile(r"^sha256:[a-f0-9]{64}$")
 GITHUB_REPOSITORY_TOKEN = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
+OCI_IMAGE_COMPONENT = re.compile(r"^[a-z0-9][a-z0-9._-]*$")
 
 
 class ConfigError(ValueError):
@@ -82,6 +83,22 @@ def repository_identity(config: dict[str, Any]) -> tuple[str, str]:
         )
     return name, architecture
 
+
+
+
+def oci_images(config: dict[str, Any]) -> tuple[str, str]:
+    oci = _table(config, "oci")
+    images: list[str] = []
+    for key in ("state_image", "cache_image"):
+        image = _required_string(oci, key, "oci")
+        parts = image.split("/")
+        if (len(parts) < 3 or parts[0] != "ghcr.io"
+                or any(not OCI_IMAGE_COMPONENT.fullmatch(part) for part in parts[1:])):
+            raise ConfigError(f"oci.{key} must be a GHCR repository reference without a tag or digest")
+        images.append(image)
+    if images[0] == images[1]:
+        raise ConfigError("oci.state_image and oci.cache_image must be distinct")
+    return images[0], images[1]
 
 
 def github_repository(config: dict[str, Any]) -> str:
