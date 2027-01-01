@@ -4,6 +4,11 @@ set -Eeuo pipefail
 
 ROOT_DIR="$(cd -- "$(dirname -- "$0")/../.." && pwd -P)"
 readonly ROOT_DIR
+REPOSITORY="$(python3 "$ROOT_DIR/scripts/pkgpool-config.py" repository.name)"
+ARCHITECTURE="$(python3 "$ROOT_DIR/scripts/pkgpool-config.py" repository.architecture)"
+AHRIMAN_UID="$(python3 "$ROOT_DIR/scripts/pkgpool-config.py" ahriman.uid)"
+AHRIMAN_GID="$(python3 "$ROOT_DIR/scripts/pkgpool-config.py" ahriman.gid)"
+readonly REPOSITORY ARCHITECTURE AHRIMAN_UID AHRIMAN_GID
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 
 for command_name in bash realpath mktemp stat find grep awk python3 chown; do
@@ -19,12 +24,12 @@ state="$tmp/state"
 runner_temp="$tmp/runner-temp"
 fake_bin="$tmp/bin"
 mkdir -p "$state/archive/packages" "$state/archive/repos" \
-  "$state/repository/nymarea-stable/x86_64" "$state/.config/ahriman/pacman.conf.d" \
+  "$state/repository/$REPOSITORY/$ARCHITECTURE" "$state/.config/ahriman/pacman.conf.d" \
   "$runner_temp" "$fake_bin"
 printf 'synthetic Ahriman database\n' > "$state/ahriman.db"
-printf 'stale legacy database signature\n' > "$state/repository/nymarea-stable/x86_64/nymarea-stable.db.sig"
-printf 'stale archive database signature\n' > "$state/repository/nymarea-stable/x86_64/nymarea-stable.db.tar.gz.sig"
-chown -R 643:643 "$state"
+printf 'stale legacy database signature\n' > "$state/repository/$REPOSITORY/$ARCHITECTURE/nymarea-stable.db.sig"
+printf 'stale archive database signature\n' > "$state/repository/$REPOSITORY/$ARCHITECTURE/nymarea-stable.db.tar.gz.sig"
+chown -R $AHRIMAN_UID:$AHRIMAN_GID "$state"
 
 cat > "$fake_bin/sudo" <<'SUDO'
 #!/usr/bin/env bash
@@ -51,7 +56,7 @@ case "${1:-}" in
               exit 91
               ;;
           esac
-          [[ "$(stat -c '%u:%g' "$source_real")" == 643:643 ]] || exit 92
+          [[ "$(stat -c '%u:%g' "$source_real")" == $AHRIMAN_UID:$AHRIMAN_GID ]] || exit 92
           [[ "$(stat -c '%a' "$source_real")" == 700 ]] || exit 93
           [[ -s "$source_real/private-key.asc" ]] || exit 94
           [[ "$(stat -c '%a' "$source_real/private-key.asc")" == 600 ]] || exit 95
@@ -85,8 +90,8 @@ case "${1:-}" in
     fi
     if [[ " $* " == *" repo-sign "* ]]; then
       printf 'synthetic Ahriman database signature\n' \
-        > "$PKGPOOL_STATE_DIR/repository/nymarea-stable/x86_64/nymarea-stable.db.tar.gz.sig"
-      chown 643:643 "$PKGPOOL_STATE_DIR/repository/nymarea-stable/x86_64/nymarea-stable.db.tar.gz.sig"
+        > "$PKGPOOL_STATE_DIR/repository/$REPOSITORY/$ARCHITECTURE/nymarea-stable.db.tar.gz.sig"
+      chown $AHRIMAN_UID:$AHRIMAN_GID "$PKGPOOL_STATE_DIR/repository/$REPOSITORY/$ARCHITECTURE/nymarea-stable.db.tar.gz.sig"
     fi
     ;;
   image)
@@ -154,17 +159,17 @@ repo_sync_line="$(line_for repo-sync)"
 if grep -Fq 'repo-triggers' "$PKGPOOL_TEST_DOCKER_LOG"; then
   die "publisher must use Ahriman repo-sync instead of direct repo-triggers"
 fi
-database_signature="$state/repository/nymarea-stable/x86_64/nymarea-stable.db.sig"
-database_archive_signature="$state/repository/nymarea-stable/x86_64/nymarea-stable.db.tar.gz.sig"
+database_signature="$state/repository/$REPOSITORY/$ARCHITECTURE/nymarea-stable.db.sig"
+database_archive_signature="$state/repository/$REPOSITORY/$ARCHITECTURE/nymarea-stable.db.tar.gz.sig"
 [[ -L "$database_signature" && -s "$database_archive_signature" ]] ||
   die "publisher did not create the canonical pacman database signature symlink"
 [[ "$(realpath -e -- "$database_signature")" == "$(realpath -e -- "$database_archive_signature")" ]] ||
   die "pacman database signature symlink does not target Ahriman's archive signature"
 [[ "$(cat "$database_archive_signature")" == "synthetic Ahriman database signature" ]] ||
   die "publisher did not replace the stale Ahriman database signature"
-[[ "$(stat -c '%u:%g' "$database_signature")" == "643:643" ]] ||
+[[ "$(stat -c '%u:%g' "$database_signature")" == "$AHRIMAN_UID:$AHRIMAN_GID" ]] ||
   die "canonical pacman database signature symlink is not owned by Ahriman"
-[[ "$(stat -c '%u:%g' "$database_archive_signature")" == "643:643" ]] ||
+[[ "$(stat -c '%u:%g' "$database_archive_signature")" == "$AHRIMAN_UID:$AHRIMAN_GID" ]] ||
   die "canonical database archive signature owner changed unexpectedly"
 python3 "$ROOT_DIR/scripts/state/validate-state-tree.py" --permissions "$state" ||
   die "publisher output does not satisfy the complete State ownership validator"
