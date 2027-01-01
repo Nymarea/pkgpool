@@ -84,8 +84,6 @@ def repository_identity(config: dict[str, Any]) -> tuple[str, str]:
     return name, architecture
 
 
-
-
 def oci_images(config: dict[str, Any]) -> tuple[str, str]:
     oci = _table(config, "oci")
     images: list[str] = []
