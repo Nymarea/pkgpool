@@ -36,7 +36,6 @@ jobs:
             printf 'PKGPOOL_ARCHITECTURE=%s\n' "$(python scripts/pkgpool-config.py repository.architecture)"
             printf 'PKGPOOL_RELEASE_TAG=%s\n' "$(python scripts/pkgpool-config.py repository.release_tag)"
             printf 'PKGPOOL_STATE_IMAGE=%s\n' "$(python scripts/pkgpool-config.py oci.state_image)"
-            printf 'PKGPOOL_CACHE_IMAGE=%s\n' "$(python scripts/pkgpool-config.py oci.cache_image)"
           } >> "$GITHUB_ENV"
 
       - name: Prepare Docker
