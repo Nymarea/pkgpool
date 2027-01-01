@@ -3,6 +3,11 @@
 set -Eeuo pipefail
 
 ROOT_DIR="$(cd -- "$(dirname -- "$0")/../.." && pwd -P)"
+readonly ROOT_DIR
+REPOSITORY="$(python3 "$ROOT_DIR/scripts/pkgpool-config.py" repository.name)"
+ARCHITECTURE="$(python3 "$ROOT_DIR/scripts/pkgpool-config.py" repository.architecture)"
+RELEASE_TAG="$(python3 "$ROOT_DIR/scripts/pkgpool-config.py" repository.release_tag)"
+readonly REPOSITORY ARCHITECTURE RELEASE_TAG
 tmp="$(mktemp -d /tmp/pkgpool-release-reconcile.XXXXXX)"
 trap 'rm -rf -- "$tmp"' EXIT
 
@@ -53,7 +58,7 @@ export PATH="$fake_bin:$PATH"
 export PKGPOOL_STATE_DIR="$tmp/state"
 export PKGPOOL_REPOSITORY="$REPOSITORY"
 export PKGPOOL_ARCHITECTURE="$ARCHITECTURE"
-export PKGPOOL_RELEASE_TAG=$(python3 "$ROOT_DIR/scripts/pkgpool-config.py" repository.release_tag)
+export PKGPOOL_RELEASE_TAG="$RELEASE_TAG"
 export PKGPOOL_GITHUB_REPOSITORY=Nymarea/pkgpool
 export PKGPOOL_GITHUB_TOKEN=test-token
 export PKGPOOL_TEST_REMOTE_ASSETS="$tmp/remote-assets.tsv"
