@@ -33,7 +33,7 @@ Expected primary fingerprint:
 4A27CE5E2C48FEDD643E7C3F5700D60C23B28F76
 ```
 
-The installer is self-contained and does not require a Git checkout, Python, or any repository-relative files. It checks the downloaded key's exact primary fingerprint before importing or locally trusting it. If `curl` or `gnupg` is missing, it installs those bootstrap dependencies through a normal `pacman -Syu` transaction. It then writes the dedicated pacman repository drop-in, adds its Include line once, and installs `nymarea-keyring`.
+The installer does not require a Git checkout. It downloads `config/pkgpool.toml` and the shared config validator over HTTPS, then reads the repository name, architecture, Release URL, public-key URL, pacman paths, strict signature policy, and keyring package name from that single configuration source. It keeps only the bootstrap repository locator and an independent primary-key fingerprint pin in the installer itself. If `curl`, `gnupg`, or Python 3 is missing, it installs those bootstrap dependencies through a normal `pacman -Syu` transaction. It verifies the configured fingerprint against the independent pin and the downloaded key before importing or locally trusting it. It then writes the pacman repository drop-in, adds its Include line once, and installs the configured keyring package.
 
 The configured repository stanza is:
 
