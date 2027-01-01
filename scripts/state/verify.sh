@@ -10,7 +10,9 @@ source "$ROOT_DIR/scripts/lib/pkgpool-config.sh"
 
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 : "${PKGPOOL_STATE_MANIFEST:?PKGPOOL_STATE_MANIFEST is required}"
-: "${PKGPOOL_AHRIMAN_VERSION:?PKGPOOL_AHRIMAN_VERSION is required}"
+PKGPOOL_AHRIMAN_VERSION="$(pkgpool_ahriman_version)"
+PKGPOOL_AHRIMAN_IMAGE_DIGEST="$(pkgpool_ahriman_image_digest)"
+readonly PKGPOOL_AHRIMAN_VERSION PKGPOOL_AHRIMAN_IMAGE_DIGEST
 PKGPOOL_REPOSITORY="$(pkgpool_repository)"
 PKGPOOL_ARCHITECTURE="$(pkgpool_architecture)"
 readonly PKGPOOL_REPOSITORY PKGPOOL_ARCHITECTURE
@@ -33,7 +35,6 @@ case "$schema" in
     ' "$PKGPOOL_STATE_MANIFEST" >/dev/null || die "malformed legacy state manifest"
     ;;
   2)
-    : "${PKGPOOL_AHRIMAN_IMAGE_DIGEST:?PKGPOOL_AHRIMAN_IMAGE_DIGEST is required for schema-2 State}"
     jq -e --arg digest "$PKGPOOL_AHRIMAN_IMAGE_DIGEST" \
       --arg repo "$PKGPOOL_REPOSITORY" --arg arch "$PKGPOOL_ARCHITECTURE" '
       .kind == "state" and
