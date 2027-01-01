@@ -11,6 +11,9 @@ source "$ROOT_DIR/scripts/lib/pkgpool-config.sh"
 [[ "$(pkgpool_repository)" == "nymarea-stable" ]]
 [[ "$(pkgpool_architecture)" == "x86_64" ]]
 [[ "$(pkgpool_release_tag)" == "nymarea-stable-x86_64" ]]
+[[ "$(pkgpool_ahriman_version)" == "2.24.0" ]]
+[[ "$(pkgpool_ahriman_image)" == "ghcr.io/arcan1s/ahriman@sha256:2a0f935c3e4638097e63d19a156b2b19456f4fe1f21f6303648272f3fc38b7ba" ]]
+[[ "$(pkgpool_ahriman_image_digest)" == "sha256:2a0f935c3e4638097e63d19a156b2b19456f4fe1f21f6303648272f3fc38b7ba" ]]
 [[ "$(env -u PKGPOOL_GITHUB_REPOSITORY -u GITHUB_REPOSITORY bash -c 'source "$1"; pkgpool_github_repository' _ "$ROOT_DIR/scripts/lib/pkgpool-config.sh")" == "Nymarea/pkgpool" ]]
 
 # Repository identity must never drift from TOML through environment overrides.
