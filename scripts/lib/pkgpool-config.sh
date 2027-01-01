@@ -36,3 +36,15 @@ pkgpool_ahriman_uid() {
 pkgpool_ahriman_gid() {
   pkgpool_config_value ahriman.gid
 }
+
+pkgpool_ahriman_version() {
+  pkgpool_config_value ahriman.version
+}
+
+pkgpool_ahriman_image() {
+  pkgpool_config_value ahriman.image
+}
+
+pkgpool_ahriman_image_digest() {
+  pkgpool_config_value ahriman.image_digest
+}
