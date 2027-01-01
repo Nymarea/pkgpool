@@ -19,6 +19,8 @@ readonly PKGPOOL_AHRIMAN_VERSION PKGPOOL_AHRIMAN_IMAGE_DIGEST
 PKGPOOL_REPOSITORY="$(pkgpool_repository)"
 PKGPOOL_ARCHITECTURE="$(pkgpool_architecture)"
 readonly PKGPOOL_REPOSITORY PKGPOOL_ARCHITECTURE
+PKGPOOL_GITHUB_REPOSITORY="$(pkgpool_github_repository)"
+readonly PKGPOOL_GITHUB_REPOSITORY
 AHRIMAN_UID="$(pkgpool_ahriman_uid)"
 AHRIMAN_GID="$(pkgpool_ahriman_gid)"
 readonly AHRIMAN_UID AHRIMAN_GID
@@ -82,7 +84,7 @@ if ! sudo tar --numeric-owner --xattrs --xattrs-include='*' --acls --selinux \
   --transform='s,^chroot,var/lib/ahriman/chroot,;s,^cache,var/lib/ahriman/cache,;s,^pacman,var/lib/ahriman/pacman,;s,^manifest.json,metadata/manifest.json,' \
   -cf - -C "$PKGPOOL_STATE_DIR" chroot cache pacman -C "$metadata_dir" manifest.json |
   docker import \
-    --change "LABEL org.opencontainers.image.source=https://github.com/Nymarea/pkgpool" \
+    --change "LABEL org.opencontainers.image.source=https://github.com/$PKGPOOL_GITHUB_REPOSITORY" \
     --change 'LABEL org.opencontainers.image.title="Nymarea pkgpool Build Cache"' \
     --change "LABEL org.opencontainers.image.version=$PKGPOOL_AHRIMAN_VERSION" \
     - "$tagged_image"; then
