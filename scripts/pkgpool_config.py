@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import re
 import tomllib
+from urllib.parse import urlsplit
 from pathlib import Path
 from typing import Any
 
@@ -16,6 +17,7 @@ AHRIMAN_IMAGE_TOKEN = re.compile(r"^[a-z0-9][a-z0-9./:_-]*@sha256:([a-f0-9]{64})
 AHRIMAN_DIGEST_TOKEN = re.compile(r"^sha256:[a-f0-9]{64}$")
 GITHUB_REPOSITORY_TOKEN = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
 OCI_IMAGE_COMPONENT = re.compile(r"^[a-z0-9][a-z0-9._-]*$")
+PACKAGE_NAME_TOKEN = re.compile(r"^[a-z0-9][a-z0-9@._+-]*$")
 
 
 class ConfigError(ValueError):
@@ -82,6 +84,43 @@ def repository_identity(config: dict[str, Any]) -> tuple[str, str]:
             "the selected identity must exactly match repository.supported_targets"
         )
     return name, architecture
+
+
+
+def signing_settings(config: dict[str, Any]) -> tuple[str, str]:
+    signing = _table(config, "signing")
+    fingerprint = _required_string(signing, "public_key_fingerprint", "signing")
+    key_url = _required_string(signing, "public_key_url", "signing")
+    parsed_url = urlsplit(key_url)
+    if not re.fullmatch(r"[A-F0-9]{40}", fingerprint):
+        raise ConfigError("signing.public_key_fingerprint must be a full uppercase 40-character fingerprint")
+    if parsed_url.scheme != "https" or not parsed_url.netloc:
+        raise ConfigError("signing.public_key_url must be an absolute HTTPS URL")
+    return fingerprint, key_url
+
+
+def client_settings(config: dict[str, Any]) -> tuple[str, str, str, str]:
+    client = _table(config, "client")
+    repository_config_path = _required_string(client, "repository_config_path", "client")
+    pacman_config_path = _required_string(client, "pacman_config_path", "client")
+    signature_policy = _required_string(client, "signature_policy", "client")
+    keyring_package = _required_string(client, "keyring_package", "client")
+    for key, path in (
+        ("repository_config_path", repository_config_path),
+        ("pacman_config_path", pacman_config_path),
+    ):
+        parts = Path(path).parts
+        if not Path(path).is_absolute() or ".." in parts or not path.startswith("/etc/"):
+            raise ConfigError(f"client.{key} must be an absolute path beneath /etc without traversal")
+    if not repository_config_path.startswith("/etc/pacman.d/") or not repository_config_path.endswith(".conf"):
+        raise ConfigError("client.repository_config_path must be a .conf file beneath /etc/pacman.d")
+    if pacman_config_path == repository_config_path:
+        raise ConfigError("client.pacman_config_path and repository_config_path must be different")
+    if signature_policy != "PackageRequired DatabaseRequired TrustedOnly":
+        raise ConfigError("client.signature_policy must require package and database signatures from trusted keys")
+    if not PACKAGE_NAME_TOKEN.fullmatch(keyring_package):
+        raise ConfigError("client.keyring_package contains unsupported characters")
+    return repository_config_path, pacman_config_path, signature_policy, keyring_package
 
 
 def oci_images(config: dict[str, Any]) -> tuple[str, str]:
