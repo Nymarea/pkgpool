@@ -7,7 +7,15 @@ import argparse
 import sys
 from pathlib import Path
 
-from pkgpool_config import ConfigError, load_config, read_value, repository_identity, ahriman_runtime, github_repository, oci_images
+from pkgpool_config import (
+    ConfigError,
+    ahriman_runtime,
+    github_repository,
+    load_config,
+    oci_images,
+    read_value,
+    repository_identity,
+)
 
 
 def main() -> int:
