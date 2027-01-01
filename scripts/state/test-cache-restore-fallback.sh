@@ -101,8 +101,9 @@ export PKGPOOL_TEST_CACHE_MANIFEST_SOURCE="$cache_manifest_source"
 export PKGPOOL_TEST_EXPORT_TAR="$export_tar"
 export PKGPOOL_CACHE_IMAGE=ghcr.io/example/pkgpool-cache
 export PKGPOOL_CACHE_TAG=main
-export PKGPOOL_AHRIMAN_VERSION=2.24.0
-export PKGPOOL_AHRIMAN_IMAGE_DIGEST=sha256:0123456789abcdef
+PKGPOOL_AHRIMAN_VERSION="$(python3 "$ROOT_DIR/scripts/pkgpool-config.py" ahriman.version)"
+PKGPOOL_AHRIMAN_IMAGE_DIGEST="$(python3 "$ROOT_DIR/scripts/pkgpool-config.py" ahriman.image_digest)"
+export PKGPOOL_AHRIMAN_VERSION PKGPOOL_AHRIMAN_IMAGE_DIGEST
 export RUNNER_TEMP="$tmp"
 
 for schema in 1 2; do
