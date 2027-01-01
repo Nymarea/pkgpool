@@ -46,7 +46,7 @@ On a trusted Arch Linux machine, generate a dedicated OpenPGP signing key. The h
 - Keep the private key offline and out of Git.
 - Restrict both GitHub Environments, `pkgpool-state` and `pkgpool-publish`, to `main`.
 - Put the unencrypted ASCII-armored private key in repository Actions secret `PKGPOOL_REPOSITORY_SIGNING_KEY` under Settings → Secrets and variables → Actions. The main-only Build workflow explicitly passes it to the trusted reusable publisher; Ahriman 2.24.0 requires an unencrypted key for non-interactive signing.
-- Set the full uppercase 40-character primary-key fingerprint in `config/pkgpool.toml` under `[signing].public_key_fingerprint`; no Actions variable is required. Set `[ahriman].uid` and `[ahriman].gid` to the service identity used by the chosen Ahriman image, and update `[[ahriman.supported_identities]]` only after verifying that image's actual UID/GID.
+- Set the full uppercase 40-character primary-key fingerprint in `config/pkgpool.toml` under `[signing].public_key_fingerprint`; no Actions variable is required. Set `[ahriman].version`, `[ahriman].image`, and `[ahriman].image_digest` to the pinned runtime you intend to use; the image reference must contain the same SHA-256 digest. Set `[ahriman].uid` and `[ahriman].gid` to the service identity used by that image, and update `[[ahriman.supported_identities]]` only after verifying the image's actual UID/GID. Workflows and runtime scripts read these values from TOML.
 - Build your own `*-keyring` package with your public binary keyring, owner-trust file, and revoked-key file.
 - Update the package's install hook to call `pacman-key --populate <your-keyring-name>`.
 - Verify the package contents and fingerprint in CI.
