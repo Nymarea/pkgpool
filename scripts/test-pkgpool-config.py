@@ -39,6 +39,8 @@ class PkgpoolConfigTests(unittest.TestCase):
             "sha256:2a0f935c3e4638097e63d19a156b2b19456f4fe1f21f6303648272f3fc38b7ba",
         )
         self.assertEqual(self.read("github.repository").stdout.strip(), "Nymarea/pkgpool")
+        self.assertEqual(self.read("oci.state_image").stdout.strip(), "ghcr.io/nymarea/pkgpool-state")
+        self.assertEqual(self.read("oci.cache_image").stdout.strip(), "ghcr.io/nymarea/pkgpool-build-cache")
         self.assertEqual(
             self.read("client.signature_policy").stdout.strip(),
             "PackageRequired DatabaseRequired TrustedOnly",
