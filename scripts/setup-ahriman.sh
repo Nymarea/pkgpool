@@ -69,7 +69,8 @@ docker image rm "$PKGPOOL_AHRIMAN_IMAGE" >/dev/null 2>&1 || true
 export PKGPOOL_SOURCE_COMMIT
 export PKGPOOL_STATE_STAGE=initialized
 export PKGPOOL_UPDATE_MAIN=true
-export PKGPOOL_AHRIMAN_VERSION=2.24.0
+PKGPOOL_AHRIMAN_VERSION="$(pkgpool_ahriman_version)"
+export PKGPOOL_AHRIMAN_VERSION
 export PKGPOOL_REPOSITORY="$REPOSITORY"
 export PKGPOOL_ARCHITECTURE="$ARCHITECTURE"
 bash "$ROOT_DIR/scripts/state/publish.sh"
