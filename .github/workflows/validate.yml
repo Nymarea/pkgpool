@@ -81,9 +81,7 @@ jobs:
             printf "PKGPOOL_ARCHITECTURE=%s\n" "$(python scripts/pkgpool-config.py repository.architecture)"
             printf "AHRIMAN_UID=%s\n" "$(python scripts/pkgpool-config.py ahriman.uid)"
             printf "AHRIMAN_GID=%s\n" "$(python scripts/pkgpool-config.py ahriman.gid)"
-            printf "PKGPOOL_AHRIMAN_VERSION=%s\n" "$(python scripts/pkgpool-config.py ahriman.version)"
             printf "PKGPOOL_AHRIMAN_IMAGE=%s\n" "$(python scripts/pkgpool-config.py ahriman.image)"
-            printf "PKGPOOL_AHRIMAN_IMAGE_DIGEST=%s\n" "$(python scripts/pkgpool-config.py ahriman.image_digest)"
           } >> "$GITHUB_ENV"
 
       - name: Initialize temporary validation root
