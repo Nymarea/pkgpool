@@ -14,6 +14,8 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG = ROOT / "config/pkgpool.toml"
+sys.path.insert(0, str(ROOT / "scripts"))
+from pkgpool_config import ahriman_runtime, load_config
 
 
 def run(command: list[str], *, env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
@@ -35,6 +37,7 @@ with tempfile.TemporaryDirectory(prefix="pkgpool-config-identity.") as temporary
     source = re.sub(r"(?m)^uid = [0-9]+$", f"uid = {test_uid}", source)
     source = re.sub(r"(?m)^gid = [0-9]+$", f"gid = {test_gid}", source)
     config.write_text(source, encoding="utf-8")
+    ahriman_version, _, ahriman_image_digest = ahriman_runtime(load_config(config))
 
     # The shared CLI must expose the selected identity from the alternate TOML.
     for key, expected in (
@@ -117,8 +120,8 @@ with tempfile.TemporaryDirectory(prefix="pkgpool-config-identity.") as temporary
     manifest.write_text(json.dumps({
         "schema_version": 2,
         "kind": "state",
-        "ahriman_version": "2.24.0",
-        "ahriman_image_digest": "sha256:0123456789abcdef",
+        "ahriman_version": ahriman_version,
+        "ahriman_image_digest": ahriman_image_digest,
         "repository_root": "/var/lib/ahriman",
         "source_commit": "0123456789abcdef0123456789abcdef01234567",
         "workflow_run_id": "123",
@@ -132,8 +135,8 @@ with tempfile.TemporaryDirectory(prefix="pkgpool-config-identity.") as temporary
         "PKGPOOL_STATE_MANIFEST": str(manifest),
         **({"PKGPOOL_STATE_DIR": str(state)}
            if os.getuid() == 0 or (os.getuid() > 0 and os.getgid() > 0) else {}),
-        "PKGPOOL_AHRIMAN_VERSION": "2.24.0",
-        "PKGPOOL_AHRIMAN_IMAGE_DIGEST": "sha256:0123456789abcdef",
+        "PKGPOOL_AHRIMAN_VERSION": "999.0.0",
+        "PKGPOOL_AHRIMAN_IMAGE_DIGEST": "sha256:" + "0" * 64,
     })
     result = run(["bash", str(ROOT / "scripts/state/verify.sh")], env=verifier_env)
     assert result.returncode == 0, result.stderr
