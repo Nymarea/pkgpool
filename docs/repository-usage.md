@@ -43,7 +43,7 @@ SigLevel = PackageRequired DatabaseRequired TrustedOnly
 Server = https://github.com/Nymarea/pkgpool/releases/download/$repo-$arch
 ```
 
-The same stanza is available as [a standalone configuration file](../config/pacman/nymarea-stable.conf).
+The installer generates the same stanza from TOML; [the checked-in file](../config/pacman/nymarea-stable.conf) is reference output for manual review, not an independent settings source.
 
 ## Manual installation
 
