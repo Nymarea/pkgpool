@@ -113,8 +113,11 @@ def client_settings(config: dict[str, Any]) -> tuple[str, str, str, str]:
         parts = Path(path).parts
         if not Path(path).is_absolute() or ".." in parts or not path.startswith("/etc/"):
             raise ConfigError(f"client.{key} must be an absolute path beneath /etc without traversal")
-    if not repository_config_path.startswith("/etc/pacman.d/") or not repository_config_path.endswith(".conf"):
-        raise ConfigError("client.repository_config_path must be a .conf file beneath /etc/pacman.d")
+    repository = _table(config, "repository")
+    repository_name = _required_string(repository, "name", "repository")
+    expected_repository_config = f"/etc/pacman.d/{repository_name}.conf"
+    if repository_config_path != expected_repository_config:
+        raise ConfigError("client.repository_config_path must be /etc/pacman.d/<repository.name>.conf")
     if Path(pacman_config_path).name != "pacman.conf":
         raise ConfigError("client.pacman_config_path must name pacman.conf")
     if pacman_config_path == repository_config_path:
