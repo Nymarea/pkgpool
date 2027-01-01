@@ -232,6 +232,9 @@ require("needs: signing-preflight" in stager and
 require("github.repository" in validation and
         "PKGPOOL_GITHUB_OWNER" in validation and
         "PKGPOOL_GITHUB_REPOSITORY_NAME" in validation and
+        '--env "PKGPOOL_GITHUB_OWNER=$PKGPOOL_GITHUB_OWNER"' in validation and
+        '--env "PKGPOOL_GITHUB_REPOSITORY_NAME=$PKGPOOL_GITHUB_REPOSITORY_NAME"' in validation and
+        '--env "PKGPOOL_GITHUB_USERNAME=$PKGPOOL_GITHUB_USERNAME"' in validation and
         "PKGPOOL_GITHUB_USERNAME" in publish_script and
         "pkgpool_github_owner" in publish_script and
         "pkgpool_github_repository_name" in publish_script and
