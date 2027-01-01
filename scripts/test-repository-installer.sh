@@ -54,11 +54,15 @@ done
 
 test_root="$(mktemp -d /etc/pacman.d/pkgpool-installer-test.XXXXXX)"
 cleanup() {
+  rm -f -- "$repository_config"
   rm -rf -- "$test_root"
 }
 trap cleanup EXIT
 
-repository_config="$test_root/repository.conf"
+test_suffix="${test_root##*.}"
+TEST_REPOSITORY_NAME="pkgpool-installer-test-${test_suffix,,}"
+TEST_RELEASE_TAG="$TEST_REPOSITORY_NAME-$ARCHITECTURE"
+repository_config="/etc/pacman.d/$TEST_REPOSITORY_NAME.conf"
 pacman_config="$test_root/pacman.conf"
 test_config="$test_root/pkgpool.toml"
 expected_config="$test_root/expected.conf"
@@ -66,13 +70,16 @@ fake_bin="$test_root/bin"
 mkdir -p "$fake_bin"
 printf '# isolated pacman test configuration\n' > "$pacman_config"
 
-python3 - "$ROOT_DIR/config/pkgpool.toml" "$test_config" "$repository_config" "$pacman_config" <<'PY'
+python3 - "$ROOT_DIR/config/pkgpool.toml" "$test_config" "$repository_config" "$pacman_config" "$TEST_REPOSITORY_NAME" "$TEST_RELEASE_TAG" <<'PY'
 from pathlib import Path
 import re
 import sys
 
-source_path, target_path, repository_config, pacman_config = map(Path, sys.argv[1:])
+source_path, target_path, repository_config, pacman_config = map(Path, sys.argv[1:5])
+test_repository_name, test_release_tag = sys.argv[5:7]
 source = source_path.read_text(encoding="utf-8")
+source = source.replace('name = "nymarea-stable"', f'name = "{test_repository_name}"')
+source = source.replace('release_tag = "nymarea-stable-x86_64"', f'release_tag = "{test_release_tag}"')
 source = re.sub(
     r'(?m)^repository_config_path = .+$',
     f'repository_config_path = "{repository_config}"',
@@ -164,7 +171,7 @@ grep -Fqx "pkgname=$KEYRING_PACKAGE" "$ROOT_DIR/packages/nymarea-keyring/PKGBUIL
   die "client.keyring_package does not match the keyring PKGBUILD"
 cat > "$expected_config" <<EOF
 # Generated from config/pkgpool.toml; do not edit independently.
-[$REPOSITORY_NAME]
+[$TEST_REPOSITORY_NAME]
 SigLevel = $SIGNATURE_POLICY
 Server = $RELEASE_SERVER
 EOF
