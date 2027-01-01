@@ -1,5 +1,5 @@
 # Shared repository identity and client trust settings.
-# Ahriman profile settings remain in config/ahriman/; the service UID/GID are centralized here.
+# Ahriman service profiles remain in config/ahriman/; runtime pin and service identity live here.
 
 [repository]
 name = "nymarea-stable"
