@@ -53,8 +53,9 @@ for duplicated_setting in \
 done
 
 test_root="$(mktemp -d /etc/pacman.d/pkgpool-installer-test.XXXXXX)"
+repository_config=""
 cleanup() {
-  rm -f -- "$repository_config"
+  [[ -z "$repository_config" ]] || rm -f -- "$repository_config"
   rm -rf -- "$test_root"
 }
 trap cleanup EXIT
