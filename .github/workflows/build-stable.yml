@@ -56,6 +56,8 @@ jobs:
             printf 'PKGPOOL_REPOSITORY=%s\n' "$(python scripts/pkgpool-config.py repository.name)"
             printf 'PKGPOOL_ARCHITECTURE=%s\n' "$(python scripts/pkgpool-config.py repository.architecture)"
             printf 'PKGPOOL_RELEASE_TAG=%s\n' "$(python scripts/pkgpool-config.py repository.release_tag)"
+            printf 'PKGPOOL_STATE_IMAGE=%s\n' "$(python scripts/pkgpool-config.py oci.state_image)"
+            printf 'PKGPOOL_CACHE_IMAGE=%s\n' "$(python scripts/pkgpool-config.py oci.cache_image)"
           } >> "$GITHUB_ENV"
 
       - name: Prepare Docker and authenticate for restore
@@ -69,7 +71,6 @@ jobs:
 
       - name: Restore canonical Repository State
         env:
-          PKGPOOL_STATE_IMAGE: ghcr.io/nymarea/pkgpool-state
           PKGPOOL_STATE_TAG: main
           PKGPOOL_STATE_PULL_TAG: main
           PKGPOOL_ALLOW_MISSING_STATE: "false"
@@ -98,7 +99,6 @@ jobs:
       - name: Restore optional Build Cache
         if: steps.selection.outputs.package_bases != ''
         env:
-          PKGPOOL_CACHE_IMAGE: ghcr.io/nymarea/pkgpool-build-cache
           PKGPOOL_CACHE_TAG: main
           PKGPOOL_CACHE_MANIFEST: ${{ runner.temp }}/cache-manifest.json
           PKGPOOL_STATE_MANIFEST: ${{ runner.temp }}/state-manifest.json
