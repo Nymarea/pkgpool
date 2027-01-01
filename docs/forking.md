@@ -28,6 +28,7 @@ Search the fork for the Nymarea repository identity and update every applicable 
 - `scripts/build-repository.sh`, `scripts/publish-repository.sh`, `scripts/state/publish.sh`, and `scripts/state/verify.sh`: these consume the central repository identity; keep their behavior aligned with the fork's supported-target tuple rather than adding local identity guards.
 - `oci/pkgpool-state/Dockerfile`, `scripts/state/publish.sh`, `scripts/state/publish-cache.sh`, and `docs/`: keep source labels derived from `[github].repository` and image names derived from `[oci]`.
 - `packages/nymarea-keyring/`, `scripts/validate-keyring.sh`, and the key-management/client documentation: replace the package name, keyring filenames, trust records, fingerprints, and install hook for your own key.
+- `scripts/install-repository.sh`: change only the bootstrap repository locator and independent signing fingerprint; all operational installer settings are read from the fork's `config/pkgpool.toml`.
 
 Use a consistent search to find remaining references:
 
