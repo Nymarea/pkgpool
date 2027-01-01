@@ -30,6 +30,10 @@ AHRIMAN_UID="$(pkgpool_ahriman_uid)"
 AHRIMAN_GID="$(pkgpool_ahriman_gid)"
 AHRIMAN_OWNER="$AHRIMAN_UID:$AHRIMAN_GID"
 readonly AHRIMAN_UID AHRIMAN_GID AHRIMAN_OWNER
+PKGPOOL_GITHUB_OWNER="$(pkgpool_github_owner)"
+PKGPOOL_GITHUB_REPOSITORY_NAME="$(pkgpool_github_repository_name)"
+PKGPOOL_GITHUB_USERNAME="$PKGPOOL_GITHUB_OWNER"
+readonly PKGPOOL_GITHUB_OWNER PKGPOOL_GITHUB_REPOSITORY_NAME PKGPOOL_GITHUB_USERNAME
 
 [[ "$PKGPOOL_GPG_KEY" =~ ^[A-F0-9]{40}$ ]] || die "PKGPOOL_GPG_KEY must be a full uppercase 40-character fingerprint"
 [[ -s "$PKGPOOL_STATE_DIR/ahriman.db" ]] || die "candidate Ahriman database is missing"
@@ -86,6 +90,9 @@ docker run --rm --init \
   --env "AHRIMAN_REPOSITORY=$REPOSITORY" \
   --env "AHRIMAN_ARCHITECTURE=$ARCHITECTURE" \
   --env "PKGPOOL_GITHUB_TOKEN=$PKGPOOL_GITHUB_TOKEN" \
+  --env "PKGPOOL_GITHUB_OWNER=$PKGPOOL_GITHUB_OWNER" \
+  --env "PKGPOOL_GITHUB_REPOSITORY_NAME=$PKGPOOL_GITHUB_REPOSITORY_NAME" \
+  --env "PKGPOOL_GITHUB_USERNAME=$PKGPOOL_GITHUB_USERNAME" \
   --env "PKGPOOL_GPG_KEY=$PKGPOOL_GPG_KEY" \
   --env GNUPGHOME=/run/ahriman-gnupg \
   --env PATH=/run/ahriman-gnupg/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin \
@@ -142,6 +149,9 @@ docker run --rm --init --user "$AHRIMAN_OWNER" \
   --env "AHRIMAN_REPOSITORY=$REPOSITORY" \
   --env "AHRIMAN_ARCHITECTURE=$ARCHITECTURE" \
   --env "PKGPOOL_GITHUB_TOKEN=$PKGPOOL_GITHUB_TOKEN" \
+  --env "PKGPOOL_GITHUB_OWNER=$PKGPOOL_GITHUB_OWNER" \
+  --env "PKGPOOL_GITHUB_REPOSITORY_NAME=$PKGPOOL_GITHUB_REPOSITORY_NAME" \
+  --env "PKGPOOL_GITHUB_USERNAME=$PKGPOOL_GITHUB_USERNAME" \
   --env "PKGPOOL_GPG_KEY=$PKGPOOL_GPG_KEY" \
   --env GNUPGHOME=/run/ahriman-gnupg \
   --env PATH=/run/ahriman-gnupg/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin \
@@ -193,6 +203,9 @@ docker run --rm --init --user "$AHRIMAN_OWNER" \
   --env "AHRIMAN_REPOSITORY=$REPOSITORY" \
   --env "AHRIMAN_ARCHITECTURE=$ARCHITECTURE" \
   --env "PKGPOOL_GITHUB_TOKEN=$PKGPOOL_GITHUB_TOKEN" \
+  --env "PKGPOOL_GITHUB_OWNER=$PKGPOOL_GITHUB_OWNER" \
+  --env "PKGPOOL_GITHUB_REPOSITORY_NAME=$PKGPOOL_GITHUB_REPOSITORY_NAME" \
+  --env "PKGPOOL_GITHUB_USERNAME=$PKGPOOL_GITHUB_USERNAME" \
   --env GNUPGHOME=/run/ahriman-gnupg \
   --env PATH=/run/ahriman-gnupg/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin \
   --mount "type=bind,src=$PKGPOOL_STATE_DIR,dst=/var/lib/ahriman" \
