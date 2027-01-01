@@ -53,7 +53,7 @@ On a trusted Arch Linux machine, generate a dedicated OpenPGP signing key. The h
 
 The keyring package cannot authenticate itself on first installation. Publish your fingerprint through an independent trusted channel and document the first-install bootstrap procedure for your users.
 
-**Important:** `scripts/install-repository.sh` is the Nymarea-specific standalone bootstrap. A fork must replace its pinned key URL, primary fingerprint, repository identity, Release URL, and pacman policy before offering it to fork users. Do not simply copy the upstream Nymarea installer unchanged.
+**Important:** `scripts/install-repository.sh` is the Nymarea-specific standalone bootstrap. A fork must change its bootstrap repository locator and independent primary-key fingerprint, then set and validate all operational values in the fork's `config/pkgpool.toml`. The installer reads repository identity, Release URL, key URL, pacman paths, signature policy, and keyring package name from that TOML through the shared validator. Do not offer the upstream bootstrap unchanged.
 
 See [key management](key-management.md) for the detailed signing and rotation model.
 
