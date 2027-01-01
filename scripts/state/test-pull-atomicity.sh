@@ -114,6 +114,6 @@ bash "$ROOT_DIR/scripts/state/pull.sh"
 [[ -s "$manifest" ]] || die "retry did not restore the State manifest"
 grep -Fq "mv -T --" "$PKGPOOL_TEST_SUDO_LOG" || die "State directory promotion did not use privileged rename"
 [[ "$(stat -c '%u:%g' "$state_dir")" == "$AHRIMAN_UID:$AHRIMAN_GID" ]] || die "restored State root has incorrect ownership"
-[[ "$(stat -c '%u:%g' "$state_dir/ahriman.db")" == 643:643 ]] || die "restored database has incorrect ownership"
+[[ "$(stat -c '%u:%g' "$state_dir/ahriman.db")" == "$AHRIMAN_UID:$AHRIMAN_GID" ]] || die "restored database has incorrect ownership"
 
 printf 'State pull atomicity test passed: partial extraction is discarded and the same destination can be retried.\n'
