@@ -139,6 +139,9 @@ jobs:
             --entrypoint ahriman \
             --env "PKGPOOL_GPG_KEY=$PKGPOOL_GPG_KEY" \
             --env "PKGPOOL_GITHUB_TOKEN=$PKGPOOL_GITHUB_TOKEN" \
+            --env "PKGPOOL_GITHUB_OWNER=$PKGPOOL_GITHUB_OWNER" \
+            --env "PKGPOOL_GITHUB_REPOSITORY_NAME=$PKGPOOL_GITHUB_REPOSITORY_NAME" \
+            --env "PKGPOOL_GITHUB_USERNAME=$PKGPOOL_GITHUB_USERNAME" \
             --env "GNUPGHOME=/run/ahriman-gnupg" \
             --env "PATH=/run/ahriman-gnupg/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin" \
             --mount "type=bind,src=$PKGPOOL_VALIDATION_GNUPGHOME,dst=/run/ahriman-gnupg" \
@@ -156,6 +159,9 @@ jobs:
             --entrypoint ahriman \
             --env "PKGPOOL_GPG_KEY=$PKGPOOL_GPG_KEY" \
             --env "PKGPOOL_GITHUB_TOKEN=$PKGPOOL_GITHUB_TOKEN" \
+            --env "PKGPOOL_GITHUB_OWNER=$PKGPOOL_GITHUB_OWNER" \
+            --env "PKGPOOL_GITHUB_REPOSITORY_NAME=$PKGPOOL_GITHUB_REPOSITORY_NAME" \
+            --env "PKGPOOL_GITHUB_USERNAME=$PKGPOOL_GITHUB_USERNAME" \
             --env "GNUPGHOME=/run/ahriman-gnupg" \
             --env "PATH=/run/ahriman-gnupg/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin" \
             --mount "type=bind,src=$PKGPOOL_VALIDATION_GNUPGHOME,dst=/run/ahriman-gnupg" \
