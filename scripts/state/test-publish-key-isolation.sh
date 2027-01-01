@@ -153,6 +153,9 @@ package_sign_line="$(line_for /tmp/sign-package-archives.sh)"
 repo_sign_line="$(line_for repo-sign)"
 verify_line="$(line_for /tmp/verify-repository-signatures.sh)"
 repo_sync_line="$(line_for repo-sync)"
+grep -Fq 'PKGPOOL_GITHUB_OWNER=Nymarea' "$PKGPOOL_TEST_DOCKER_LOG" || die "Ahriman publisher did not receive the configured GitHub owner"
+grep -Fq 'PKGPOOL_GITHUB_REPOSITORY_NAME=pkgpool' "$PKGPOOL_TEST_DOCKER_LOG" || die "Ahriman publisher did not receive the configured GitHub repository"
+grep -Fq 'PKGPOOL_GITHUB_USERNAME=Nymarea' "$PKGPOOL_TEST_DOCKER_LOG" || die "Ahriman publisher did not receive the configured GitHub username"
 [[ -n "$package_sign_line" && -n "$repo_sign_line" && -n "$verify_line" && -n "$repo_sync_line" ]] ||
   die "publisher did not invoke the complete Ahriman signing and synchronization flow"
 (( package_sign_line < repo_sign_line && repo_sign_line < verify_line && verify_line < repo_sync_line )) ||
