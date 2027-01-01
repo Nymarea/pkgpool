@@ -65,15 +65,8 @@ export PKGPOOL_TEST_REMOTE_ASSETS="$tmp/remote-assets.tsv"
 export PKGPOOL_TEST_DELETED_ASSETS="$tmp/deleted-assets.log"
 export PKGPOOL_TEST_DELETE_COUNT="$tmp/delete-count"
 
-cat > "$PKGPOOL_TEST_REMOTE_ASSETS" <<'ASSETS'
-1	$REPOSITORY.db
-2	$REPOSITORY.db.sig
-3	example-1-1-any.pkg.tar.zst
-4	example-1-1-any.pkg.tar.zst.sig
-5	retired-0.1-1-any.pkg.tar.zst
-6	retired-0.1-1-any.pkg.tar.zst.sig
-7	$REPOSITORY.db.tar.gz.old
-ASSETS
+printf '1\\t%s.db\\n2\\t%s.db.sig\\n3\\texample-1-1-any.pkg.tar.zst\\n4\\texample-1-1-any.pkg.tar.zst.sig\\n5\\tretired-0.1-1-any.pkg.tar.zst\\n6\\tretired-0.1-1-any.pkg.tar.zst.sig\\n7\\t%s.db.tar.gz.old\\n' \\
+  "$REPOSITORY" "$REPOSITORY" "$REPOSITORY" > "$PKGPOOL_TEST_REMOTE_ASSETS"
 
 # A failure after one successful deletion leaves a partially reconciled
 # Release. A fresh invocation must re-list the assets and finish safely.
