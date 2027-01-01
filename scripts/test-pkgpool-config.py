@@ -87,6 +87,19 @@ class PkgpoolConfigTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("unsupported Ahriman runtime tuple", result.stderr)
 
+    def test_client_rejects_weakened_signature_policy(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            invalid_config = Path(directory) / "weak-policy.toml"
+            source = CONFIG.read_text(encoding="utf-8").replace(
+                'signature_policy = "PackageRequired DatabaseRequired TrustedOnly"',
+                'signature_policy = "Optional"',
+                1,
+            )
+            invalid_config.write_text(source, encoding="utf-8")
+            result = self.read("client.signature_policy", invalid_config)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("must require package and database signatures", result.stderr)
+
     def test_missing_key_fails_closed(self) -> None:
         result = self.read("repository.missing")
         self.assertNotEqual(result.returncode, 0)
