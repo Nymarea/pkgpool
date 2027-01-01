@@ -4,7 +4,7 @@
 
 [![Validation](https://github.com/Nymarea/pkgpool/actions/workflows/validate.yml/badge.svg?branch=main)](https://github.com/Nymarea/pkgpool/actions/workflows/validate.yml)
 
-> **Current target:** `nymarea-stable` · `x86_64` · Ahriman 2.24.0
+> **Current target:** `nymarea-stable` · `x86_64` · pinned Ahriman runtime (see `[ahriman]` in `config/pkgpool.toml`)
 
 ## What it provides
 
