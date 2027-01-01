@@ -7,7 +7,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from pkgpool_config import ConfigError, load_config, read_value, repository_identity, ahriman_owner
+from pkgpool_config import ConfigError, load_config, read_value, repository_identity, ahriman_owner, ahriman_runtime
 
 
 def main() -> int:
@@ -22,6 +22,7 @@ def main() -> int:
         # this prevents individual consumers from accepting an unsupported pair.
         repository_identity(config)
         ahriman_owner(config)
+        ahriman_runtime(config)
         print(read_value(config, args.key))
     except ConfigError as error:
         print(f"error: {error}", file=sys.stderr)
