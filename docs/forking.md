@@ -24,10 +24,9 @@ The selected repository name, architecture, and Release tag are validated agains
 Search the fork for the Nymarea repository identity and update every applicable occurrence:
 
 - `config/ahriman/pkgpool-publish.ini.example`: keep the GitHub identity placeholders intact; the publisher injects owner/repository values derived from `[github].repository`.
-- `config/pkgpool.toml`: set `[oci].state_image` and `[oci].cache_image` to the fork's GHCR repositories; workflows load these names from TOML.
-- `config/pkgpool.toml`: set `[github].repository` to the fork's owner/repository slug; the State and Release scripts read it from TOML and do not accept an environment override. Ahriman's `owner`, `repository`, and `username` fields are populated from that same setting at runtime; do not edit them as literals in the Ahriman profile.
+- `config/pkgpool.toml`: set `[github].repository` to the fork's owner/repository slug and `[oci].state_image` / `[oci].cache_image` to the fork's GHCR repositories. State, Release, Ahriman upload, and OCI metadata paths derive their values from these settings; do not duplicate owner/repository or image names in workflows or Ahriman profiles.
 - `scripts/build-repository.sh`, `scripts/publish-repository.sh`, `scripts/state/publish.sh`, and `scripts/state/verify.sh`: these consume the central repository identity; keep their behavior aligned with the fork's supported-target tuple rather than adding local identity guards.
-- `oci/pkgpool-state/Dockerfile`, `scripts/state/publish.sh`, `scripts/state/publish-cache.sh`, and `docs/`: update source URLs, labels, and image references.
+- `oci/pkgpool-state/Dockerfile`, `scripts/state/publish.sh`, `scripts/state/publish-cache.sh`, and `docs/`: keep source labels derived from `[github].repository` and image names derived from `[oci]`.
 - `packages/nymarea-keyring/`, `scripts/validate-keyring.sh`, and the key-management/client documentation: replace the package name, keyring filenames, trust records, fingerprints, and install hook for your own key.
 
 Use a consistent search to find remaining references:
