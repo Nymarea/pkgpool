@@ -9,6 +9,7 @@ ARCHITECTURE="$(python3 "$ROOT_DIR/scripts/pkgpool-config.py" repository.archite
 AHRIMAN_UID="$(python3 "$ROOT_DIR/scripts/pkgpool-config.py" ahriman.uid)"
 AHRIMAN_GID="$(python3 "$ROOT_DIR/scripts/pkgpool-config.py" ahriman.gid)"
 readonly REPOSITORY ARCHITECTURE AHRIMAN_UID AHRIMAN_GID
+export REPOSITORY ARCHITECTURE AHRIMAN_UID AHRIMAN_GID
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 
 for command_name in bash realpath mktemp stat find grep awk python3 chown; do
