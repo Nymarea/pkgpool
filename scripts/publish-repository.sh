@@ -118,14 +118,14 @@ docker run --rm --init --user "$AHRIMAN_OWNER" \
   --mount "type=bind,src=$ROOT_DIR/scripts/sign-package-archives.sh,dst=/tmp/sign-package-archives.sh,readonly" \
   "$IMAGE" /tmp/sign-package-archives.sh
 
-# Ahriman 2.24.0 uses GPG without --yes for repository signatures. Remove only
+# The supported Ahriman runtime uses GPG without --yes for repository signatures. Remove only
 # the exact database signature so repo-sign can recreate it non-interactively.
 repository_dir="$PKGPOOL_STATE_DIR/repository/$REPOSITORY/$ARCHITECTURE"
 repository_dir_real="$(realpath -e -- "$repository_dir")"
 [[ "$repository_dir_real" == "$state_root/repository/$REPOSITORY/$ARCHITECTURE" ]] ||
   die "repository directory resolves outside its expected State location: $repository_dir -> $repository_dir_real"
 
-# Ahriman 2.24.0 signs Repo.repo_path (<repo>.db.tar.gz). Remove both
+# The supported Ahriman runtime signs Repo.repo_path (<repo>.db.tar.gz). Remove both
 # the legacy flat signature and any previous archive signature before signing.
 database_signature="$repository_dir/$REPOSITORY.db.sig"
 database_archive_signature="$repository_dir/$REPOSITORY.db.tar.gz.sig"
