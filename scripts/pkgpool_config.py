@@ -94,8 +94,9 @@ def signing_settings(config: dict[str, Any]) -> tuple[str, str]:
     parsed_url = urlsplit(key_url)
     if not re.fullmatch(r"[A-F0-9]{40}", fingerprint):
         raise ConfigError("signing.public_key_fingerprint must be a full uppercase 40-character fingerprint")
-    if parsed_url.scheme != "https" or not parsed_url.netloc:
-        raise ConfigError("signing.public_key_url must be an absolute HTTPS URL")
+    if (parsed_url.scheme != "https" or parsed_url.hostname != "raw.githubusercontent.com"
+            or parsed_url.username or parsed_url.password):
+        raise ConfigError("signing.public_key_url must be an HTTPS raw.githubusercontent.com URL")
     return fingerprint, key_url
 
 
