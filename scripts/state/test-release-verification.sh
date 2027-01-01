@@ -4,6 +4,11 @@ set -Eeuo pipefail
 
 ROOT_DIR="$(cd -- "$(dirname -- "$0")/../.." && pwd -P)"
 readonly ROOT_DIR
+REPOSITORY="$(python3 "$ROOT_DIR/scripts/pkgpool-config.py" repository.name)"
+ARCHITECTURE="$(python3 "$ROOT_DIR/scripts/pkgpool-config.py" repository.architecture)"
+AHRIMAN_UID="$(python3 "$ROOT_DIR/scripts/pkgpool-config.py" ahriman.uid)"
+AHRIMAN_GID="$(python3 "$ROOT_DIR/scripts/pkgpool-config.py" ahriman.gid)"
+readonly REPOSITORY ARCHITECTURE AHRIMAN_UID AHRIMAN_GID
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 for command_name in bash jq sha256sum find; do
   command -v "$command_name" >/dev/null 2>&1 || die "$command_name is required"
@@ -16,11 +21,11 @@ chmod 755 "$tmp"
 local_state="$tmp/state"
 remote_assets="$tmp/remote-assets"
 fake_bin="$tmp/bin"
-mkdir -p "$local_state/repository/nymarea-stable/x86_64" "$remote_assets" "$fake_bin"
-repository_dir="$local_state/repository/nymarea-stable/x86_64"
+mkdir -p "$local_state/repository/$REPOSITORY/$ARCHITECTURE" "$remote_assets" "$fake_bin"
+repository_dir="$local_state/repository/$REPOSITORY/$ARCHITECTURE"
 
-printf 'database bytes\n' > "$repository_dir/nymarea-stable.db"
-printf 'database signature bytes\n' > "$repository_dir/nymarea-stable.db.sig"
+printf 'database bytes\n' > "$repository_dir/$REPOSITORY.db"
+printf 'database signature bytes\n' > "$repository_dir/$REPOSITORY.db.sig"
 printf 'package bytes\n' > "$repository_dir/example-1-1-any.pkg.tar.zst"
 printf 'package signature bytes\n' > "$repository_dir/example-1-1-any.pkg.tar.zst.sig"
 cp -a "$repository_dir/." "$remote_assets/"
@@ -57,9 +62,9 @@ chmod 755 "$fake_bin/sudo" "$fake_bin/gh"
 
 export PATH="$fake_bin:$PATH"
 export PKGPOOL_STATE_DIR="$local_state"
-export PKGPOOL_REPOSITORY=nymarea-stable
-export PKGPOOL_ARCHITECTURE=x86_64
-export PKGPOOL_RELEASE_TAG=nymarea-stable-x86_64
+export PKGPOOL_REPOSITORY="$REPOSITORY"
+export PKGPOOL_ARCHITECTURE="$ARCHITECTURE"
+export PKGPOOL_RELEASE_TAG="$(python3 "$ROOT_DIR/scripts/pkgpool-config.py" repository.release_tag)"
 export PKGPOOL_GITHUB_TOKEN=test-token
 export PKGPOOL_TEST_REMOTE_ASSETS="$remote_assets"
 
