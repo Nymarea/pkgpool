@@ -5,6 +5,11 @@ from pathlib import Path
 import subprocess
 import sys
 import tarfile
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from pkgpool_config import load_config, repository_identity
+
+REPOSITORY, ARCHITECTURE = repository_identity(load_config())
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -38,16 +43,16 @@ def add_symlink(archive: tarfile.TarFile, name: str, target: str) -> None:
 def make_archive(path: Path, extra=None) -> None:
     with tarfile.open(path, "w") as archive:
         for name in (
-            CHROOT, f"{CHROOT}/nymarea-stable", f"{CHROOT}/nymarea-stable/root",
-            f"{CHROOT}/nymarea-stable/root/etc", f"{CHROOT}/nymarea-stable/root/usr",
-            f"{CHROOT}/nymarea-stable/root/usr/lib", CACHE, PACMAN,
-            f"{PACMAN}/nymarea-stable", f"{PACMAN}/nymarea-stable/x86_64",
+            CHROOT, f"{CHROOT}/{REPOSITORY}", f"{CHROOT}/{REPOSITORY}/root",
+            f"{CHROOT}/{REPOSITORY}/root/etc", f"{CHROOT}/{REPOSITORY}/root/usr",
+            f"{CHROOT}/{REPOSITORY}/root/usr/lib", CACHE, PACMAN,
+            f"{PACMAN}/{REPOSITORY}", f"{PACMAN}/{REPOSITORY}/{ARCHITECTURE}",
         ):
             add_dir(archive, name)
-        add_file(archive, f"{CHROOT}/nymarea-stable/root/etc/os-release")
+        add_file(archive, f"{CHROOT}/{REPOSITORY}/root/etc/os-release")
         add_file(archive, f"{CACHE}/source.tar")
-        add_file(archive, f"{PACMAN}/nymarea-stable/x86_64/sync.db")
-        add_symlink(archive, f"{CHROOT}/nymarea-stable/root/usr/bin", "/usr/bin")
+        add_file(archive, f"{PACMAN}/{REPOSITORY}/{ARCHITECTURE}/sync.db")
+        add_symlink(archive, f"{CHROOT}/{REPOSITORY}/root/usr/bin", "/usr/bin")
         if extra is not None:
             extra(archive)
 
@@ -76,7 +81,7 @@ with tempfile.TemporaryDirectory(prefix="pkgpool-cache-export-test.") as directo
     valid_list = tmp / "valid.members"
 
     def valid_extra(archive):
-        add_symlink(archive, f"{CHROOT}/nymarea-stable/root/etc/os-release-link", "../usr/lib/os-release")
+        add_symlink(archive, f"{CHROOT}/{REPOSITORY}/root/etc/os-release-link", "../usr/lib/os-release")
         add_file(archive, "var/lib/ahriman/chroot-malicious/escape")
 
     make_archive(valid_archive, valid_extra)
@@ -91,12 +96,12 @@ with tempfile.TemporaryDirectory(prefix="pkgpool-cache-export-test.") as directo
 
     expect_rejected(tmp, "traversal", lambda archive: add_file(archive, f"{CHROOT}/../../../../tmp/host-file"))
     expect_rejected(tmp, "escaping-symlink", lambda archive: add_symlink(
-        archive, f"{CHROOT}/nymarea-stable/root/etc/escape", "../../../../../../outside"
+        archive, f"{CHROOT}/{REPOSITORY}/root/etc/escape", "../../../../../../outside"
     ))
 
     def symlink_parent(archive):
-        add_symlink(archive, f"{CHROOT}/nymarea-stable/root/etc/redirect", "../usr")
-        add_file(archive, f"{CHROOT}/nymarea-stable/root/etc/redirect/passwd")
+        add_symlink(archive, f"{CHROOT}/{REPOSITORY}/root/etc/redirect", "../usr")
+        add_file(archive, f"{CHROOT}/{REPOSITORY}/root/etc/redirect/passwd")
 
     expect_rejected(tmp, "symlink-parent", symlink_parent)
 
