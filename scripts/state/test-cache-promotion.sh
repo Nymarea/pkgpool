@@ -4,6 +4,9 @@ set -Eeuo pipefail
 
 ROOT_DIR="$(cd -- "$(dirname -- "$0")/../.." && pwd -P)"
 readonly ROOT_DIR
+REPOSITORY="$(python3 "$ROOT_DIR/scripts/pkgpool-config.py" repository.name)"
+ARCHITECTURE="$(python3 "$ROOT_DIR/scripts/pkgpool-config.py" repository.architecture)"
+readonly REPOSITORY ARCHITECTURE
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 for command_name in bash jq grep; do
   command -v "$command_name" >/dev/null 2>&1 || die "$command_name is required"
@@ -72,7 +75,7 @@ write_manifest() {
       source_commit: $commit,
       workflow_run_id: $run_id,
       workflow_run_attempt: $attempt,
-      repositories: [{name: "nymarea-stable", architecture: "x86_64"}]
+      repositories: [{name: $repository, architecture: $architecture}]
     }' > "$tmp/manifest.json"
   export PKGPOOL_TEST_MANIFEST="$tmp/manifest.json"
 }
