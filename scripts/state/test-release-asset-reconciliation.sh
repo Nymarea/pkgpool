@@ -29,7 +29,7 @@ cat > "$fake_bin/gh" <<'GH'
 #!/usr/bin/env bash
 set -Eeuo pipefail
 if [[ "$1" == api && "$*" == *"releases/tags/"* ]]; then
-  printf '{"id":123,"tag_name":"$(python3 "$ROOT_DIR/scripts/pkgpool-config.py" repository.release_tag)"}\n'
+  printf '{"id":123,"tag_name":"%s"}\\n' "$PKGPOOL_RELEASE_TAG"
 elif [[ "$1" == api && "$*" == *"/assets"* && "$*" != *"--method DELETE"* ]]; then
   cat "$PKGPOOL_TEST_REMOTE_ASSETS"
 elif [[ "$1" == api && "$*" == *"--method DELETE"* ]]; then
