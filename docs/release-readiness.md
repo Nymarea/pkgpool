@@ -11,7 +11,7 @@ This guide defines the supported path from a reviewed source change to a verifie
 | Ahriman repository | `nymarea-stable` |
 | Architecture | `x86_64` |
 | Release tag | `nymarea-stable-x86_64` |
-| Ahriman version | `2.24.0` |
+| Ahriman version | `2.24.0` (centralized with image and digest in `config/pkgpool.toml` `[ahriman]`) |
 | Ahriman image | `ghcr.io/arcan1s/ahriman@sha256:2a0f935c3e4638097e63d19a156b2b19456f4fe1f21f6303648272f3fc38b7ba` |
 | Repository State | Private GHCR package `ghcr.io/nymarea/pkgpool-state` |
 | Build Cache | Private, optional GHCR package `ghcr.io/nymarea/pkgpool-build-cache` |
@@ -32,7 +32,7 @@ Before changing package sources or release-critical automation:
 3. Keep the local suite unprivileged by default. Run `setup-dev.sh` as a normal user; it uses `sudo` for dependency installation and the test runner elevates only fixtures that need it.
 4. Require both protected PR checks:
    - `Static validation`
-   - `Validate Ahriman 2.24.0 profiles`
+   - `Validate pinned Ahriman profiles`
 5. If `packages/bootc/` changes, require the dedicated `Validate bootc package` workflow. This compiles bootc in a clean Arch environment and is intentionally not part of routine documentation validation.
 6. Review the complete final diff, confirm documentation matches implementation, and squash-merge only after required checks pass.
 
