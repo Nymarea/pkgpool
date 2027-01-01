@@ -15,6 +15,8 @@ from pkgpool_config import (
     oci_images,
     read_value,
     repository_identity,
+    signing_settings,
+    client_settings,
 )
 
 
@@ -32,6 +34,8 @@ def main() -> int:
         ahriman_runtime(config)
         github_repository(config)
         oci_images(config)
+        signing_settings(config)
+        client_settings(config)
         print(read_value(config, args.key))
     except ConfigError as error:
         print(f"error: {error}", file=sys.stderr)
