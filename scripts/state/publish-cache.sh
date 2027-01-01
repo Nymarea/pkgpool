@@ -13,14 +13,15 @@ die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 : "${PKGPOOL_CACHE_TAG:?PKGPOOL_CACHE_TAG is required}"
 : "${PKGPOOL_STATE_DIR:?PKGPOOL_STATE_DIR is required}"
 : "${PKGPOOL_SOURCE_COMMIT:?PKGPOOL_SOURCE_COMMIT is required}"
-: "${PKGPOOL_AHRIMAN_VERSION:?PKGPOOL_AHRIMAN_VERSION is required}"
+PKGPOOL_AHRIMAN_VERSION="$(pkgpool_ahriman_version)"
+PKGPOOL_AHRIMAN_IMAGE_DIGEST="$(pkgpool_ahriman_image_digest)"
+readonly PKGPOOL_AHRIMAN_VERSION PKGPOOL_AHRIMAN_IMAGE_DIGEST
 PKGPOOL_REPOSITORY="$(pkgpool_repository)"
 PKGPOOL_ARCHITECTURE="$(pkgpool_architecture)"
 readonly PKGPOOL_REPOSITORY PKGPOOL_ARCHITECTURE
 AHRIMAN_UID="$(pkgpool_ahriman_uid)"
 AHRIMAN_GID="$(pkgpool_ahriman_gid)"
 readonly AHRIMAN_UID AHRIMAN_GID
-: "${PKGPOOL_AHRIMAN_IMAGE_DIGEST:?PKGPOOL_AHRIMAN_IMAGE_DIGEST is required}"
 command -v docker >/dev/null 2>&1 || die "Docker is required"
 command -v jq >/dev/null 2>&1 || die "jq is required"
 command -v sudo >/dev/null 2>&1 || die "sudo is required"
