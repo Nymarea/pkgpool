@@ -106,6 +106,7 @@ if [[ -L "$REPOSITORY_CONFIG" ]]; then
 fi
 
 cat >"$tmp_dir/repository.conf" <<EOF
+# Generated from config/pkgpool.toml; do not edit independently.
 [$REPOSITORY_NAME]
 SigLevel = $SIGNATURE_POLICY
 Server = $RELEASE_SERVER
