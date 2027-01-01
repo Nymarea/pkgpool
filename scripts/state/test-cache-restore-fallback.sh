@@ -7,7 +7,8 @@ readonly ROOT_DIR
 REPOSITORY="$(python3 "$ROOT_DIR/scripts/pkgpool-config.py" repository.name)"
 ARCHITECTURE="$(python3 "$ROOT_DIR/scripts/pkgpool-config.py" repository.architecture)"
 readonly REPOSITORY ARCHITECTURE
-export REPOSITORY ARCHITECTURE
+export PKGPOOL_REPOSITORY="$REPOSITORY"
+export PKGPOOL_ARCHITECTURE="$ARCHITECTURE"
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 
 for command_name in bash python3 jq sha256sum find; do
@@ -23,39 +24,40 @@ export_tar="$tmp/unsafe-cache-export.tar"
 cache_manifest_source="$tmp/cache-manifest.json"
 mkdir -p "$fake_bin"
 
-python3 - "$export_tar" <<PY
+python3 - "$export_tar" <<'PY'
+import os
 import sys
 import tarfile
 
+repository = os.environ["PKGPOOL_REPOSITORY"]
 with tarfile.open(sys.argv[1], "w") as archive:
     for name in (
         "var/lib/ahriman/chroot",
         "var/lib/ahriman/cache",
         "var/lib/ahriman/pacman",
-        "var/lib/ahriman/chroot/$REPOSITORY",
-        "var/lib/ahriman/chroot/$REPOSITORY/root",
-        "var/lib/ahriman/chroot/$REPOSITORY/root/etc",
+        f"var/lib/ahriman/chroot/{repository}",
+        f"var/lib/ahriman/chroot/{repository}/root",
+        f"var/lib/ahriman/chroot/{repository}/root/etc",
     ):
         member = tarfile.TarInfo(name)
         member.type = tarfile.DIRTYPE
         archive.addfile(member)
-    link = tarfile.TarInfo("var/lib/ahriman/chroot/$REPOSITORY/root/etc/escape")
+    link = tarfile.TarInfo(f"var/lib/ahriman/chroot/{repository}/root/etc/escape")
     link.type = tarfile.SYMTYPE
     link.linkname = "../../../../../../outside"
     archive.addfile(link)
 PY
 
-cat > "$cache_manifest_source" <<JSON
-{
-  "schema_version": 1,
-  "kind": "build-cache",
-  "ahriman_version": "2.24.0",
-  "ahriman_image_digest": "sha256:0123456789abcdef",
-  "repositories": [
-    {"name": "${REPOSITORY}", "architecture": "${ARCHITECTURE}"}
-  ]
-}
-JSON
+jq -n \
+  --arg repository "$PKGPOOL_REPOSITORY" \
+  --arg architecture "$PKGPOOL_ARCHITECTURE" \
+  '{
+    schema_version: 1,
+    kind: "build-cache",
+    ahriman_version: "2.24.0",
+    ahriman_image_digest: "sha256:0123456789abcdef",
+    repositories: [{name: $repository, architecture: $architecture}]
+  }' > "$cache_manifest_source"
 
 cat > "$fake_bin/sudo" <<'SUDO'
 #!/usr/bin/env bash
