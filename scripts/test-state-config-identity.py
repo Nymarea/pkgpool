@@ -29,6 +29,7 @@ with tempfile.TemporaryDirectory(prefix="pkgpool-config-identity.") as temporary
     source = source.replace('release_tag = "nymarea-stable-x86_64"', 'release_tag = "example-stable-aarch64"', 1)
     source = source.replace('release_tag = "nymarea-stable-x86_64"', 'release_tag = "example-stable-aarch64"', 1)
     source = source.replace('name = "nymarea-stable"', 'name = "example-stable"', 1)
+    source = source.replace('repository_config_path = "/etc/pacman.d/nymarea-stable.conf"', 'repository_config_path = "/etc/pacman.d/example-stable.conf"', 1)
     source = source.replace('architecture = "x86_64"', 'architecture = "aarch64"', 1)
     source = source.replace('name = "nymarea-stable"', 'name = "example-stable"', 1)
     source = source.replace('architecture = "x86_64"', 'architecture = "aarch64"', 1)
