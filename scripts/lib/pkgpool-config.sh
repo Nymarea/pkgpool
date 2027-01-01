@@ -29,6 +29,18 @@ pkgpool_github_repository() {
   pkgpool_config_value github.repository
 }
 
+pkgpool_github_owner() {
+  local repository
+  repository="$(pkgpool_github_repository)"
+  printf '%s\\n' "${repository%%/*}"
+}
+
+pkgpool_github_repository_name() {
+  local repository
+  repository="$(pkgpool_github_repository)"
+  printf '%s\\n' "${repository#*/}"
+}
+
 pkgpool_ahriman_uid() {
   pkgpool_config_value ahriman.uid
 }
