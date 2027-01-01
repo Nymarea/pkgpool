@@ -51,11 +51,13 @@ PY
 jq -n \
   --arg repository "$PKGPOOL_REPOSITORY" \
   --arg architecture "$PKGPOOL_ARCHITECTURE" \
+  --arg version "$(python3 "$ROOT_DIR/scripts/pkgpool-config.py" ahriman.version)" \
+  --arg digest "$(python3 "$ROOT_DIR/scripts/pkgpool-config.py" ahriman.image_digest)" \
   '{
     schema_version: 1,
     kind: "build-cache",
-    ahriman_version: "2.24.0",
-    ahriman_image_digest: "sha256:0123456789abcdef",
+    ahriman_version: $version,
+    ahriman_image_digest: $digest,
     repositories: [{name: $repository, architecture: $architecture}]
   }' > "$cache_manifest_source"
 
