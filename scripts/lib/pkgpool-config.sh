@@ -60,3 +60,11 @@ pkgpool_ahriman_image() {
 pkgpool_ahriman_image_digest() {
   pkgpool_config_value ahriman.image_digest
 }
+
+pkgpool_state_image() {
+  pkgpool_config_value oci.state_image
+}
+
+pkgpool_cache_image() {
+  pkgpool_config_value oci.cache_image
+}
