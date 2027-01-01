@@ -35,6 +35,9 @@ jobs:
             printf 'PKGPOOL_REPOSITORY=%s\n' "$(python scripts/pkgpool-config.py repository.name)"
             printf 'PKGPOOL_ARCHITECTURE=%s\n' "$(python scripts/pkgpool-config.py repository.architecture)"
             printf 'PKGPOOL_RELEASE_TAG=%s\n' "$(python scripts/pkgpool-config.py repository.release_tag)"
+            printf 'PKGPOOL_AHRIMAN_VERSION=%s\n' "$(python scripts/pkgpool-config.py ahriman.version)"
+            printf 'PKGPOOL_AHRIMAN_IMAGE=%s\n' "$(python scripts/pkgpool-config.py ahriman.image)"
+            printf 'PKGPOOL_AHRIMAN_IMAGE_DIGEST=%s\n' "$(python scripts/pkgpool-config.py ahriman.image_digest)"
           } >> "$GITHUB_ENV"
 
       - name: Prepare Docker
@@ -51,8 +54,5 @@ jobs:
           PKGPOOL_STATE_DIR: ${{ runner.temp }}/ahriman-state
           PKGPOOL_STATE_MANIFEST: ${{ runner.temp }}/state-manifest.json
           PKGPOOL_CONFIG_FILE: ${{ github.workspace }}/config/ahriman/pkgpool-build.ini.example
-          PKGPOOL_AHRIMAN_IMAGE: ghcr.io/arcan1s/ahriman@sha256:2a0f935c3e4638097e63d19a156b2b19456f4fe1f21f6303648272f3fc38b7ba
-          PKGPOOL_AHRIMAN_IMAGE_DIGEST: "sha256:2a0f935c3e4638097e63d19a156b2b19456f4fe1f21f6303648272f3fc38b7ba"
-          PKGPOOL_AHRIMAN_VERSION: "2.24.0"
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: bash scripts/restore-or-initialize-state.sh
