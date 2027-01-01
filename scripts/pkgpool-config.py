@@ -7,7 +7,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from pkgpool_config import ConfigError, load_config, read_value, repository_identity, ahriman_owner, ahriman_runtime
+from pkgpool_config import ConfigError, load_config, read_value, repository_identity, ahriman_runtime
 
 
 def main() -> int:
@@ -21,7 +21,6 @@ def main() -> int:
         # Validate the repository target whenever the central reader is used;
         # this prevents individual consumers from accepting an unsupported pair.
         repository_identity(config)
-        ahriman_owner(config)
         ahriman_runtime(config)
         print(read_value(config, args.key))
     except ConfigError as error:
