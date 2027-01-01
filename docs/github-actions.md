@@ -9,6 +9,8 @@ Two private GHCR packages are used:
 - `ghcr.io/nymarea/pkgpool-state`: authoritative Ahriman Repository State.
 - `ghcr.io/nymarea/pkgpool-build-cache`: optional devtools, PKGBUILD/VCS, and pacman Cache.
 
+Both image repository names are configured once in `[oci]` in `config/pkgpool.toml`; the workflows load them from that file rather than duplicating GHCR paths in YAML.
+
 GitHub Releases remain the public pacman distribution endpoint.
 
 See [signing keys and pacman keyring](key-management.md) for key generation, GitHub configuration, trust bootstrap, and rotation. Use the [release-readiness checklist](release-readiness.md) before a production package build or Release operation. If you are deploying a fork, follow the [forking guide](forking.md) before enabling workflows.
