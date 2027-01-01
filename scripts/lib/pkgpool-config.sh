@@ -32,13 +32,13 @@ pkgpool_github_repository() {
 pkgpool_github_owner() {
   local repository
   repository="$(pkgpool_github_repository)"
-  printf '%s\\n' "${repository%%/*}"
+  printf '%s\n' "${repository%%/*}"
 }
 
 pkgpool_github_repository_name() {
   local repository
   repository="$(pkgpool_github_repository)"
-  printf '%s\\n' "${repository#*/}"
+  printf '%s\n' "${repository#*/}"
 }
 
 pkgpool_ahriman_uid() {
