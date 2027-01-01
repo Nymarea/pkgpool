@@ -63,6 +63,27 @@ class PkgpoolConfigTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("image digest and ahriman.image_digest must match", result.stderr)
 
+    def test_unlisted_ahriman_runtime_is_rejected(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            invalid_config = Path(directory) / "unsupported-runtime.toml"
+            source = CONFIG.read_text(encoding="utf-8")
+            original_digest = "2a0f935c3e4638097e63d19a156b2b19456f4fe1f21f6303648272f3fc38b7ba"
+            unsupported_digest = "0" * 64
+            source = source.replace(
+                f"image = \"ghcr.io/arcan1s/ahriman@sha256:{original_digest}\"",
+                f"image = \"ghcr.io/arcan1s/ahriman@sha256:{unsupported_digest}\"",
+                1,
+            )
+            source = source.replace(
+                f'image_digest = "sha256:{original_digest}"',
+                f'image_digest = "sha256:{unsupported_digest}"',
+                1,
+            )
+            invalid_config.write_text(source, encoding="utf-8")
+            result = self.read("ahriman.version", invalid_config)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("unsupported Ahriman runtime tuple", result.stderr)
+
     def test_missing_key_fails_closed(self) -> None:
         result = self.read("repository.missing")
         self.assertNotEqual(result.returncode, 0)
