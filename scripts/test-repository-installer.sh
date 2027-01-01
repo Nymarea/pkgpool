@@ -154,6 +154,7 @@ export PKGPOOL_TEST_PACMAN_KEY_LOG="$test_root/pacman-key.log"
 
 RELEASE_SERVER="https://github.com/$GITHUB_REPOSITORY/releases/download/\$repo-\$arch"
 cat > "$test_root/manual-expected.conf" <<EOF
+# Generated from config/pkgpool.toml; do not edit independently.
 [$REPOSITORY_NAME]
 SigLevel = $SIGNATURE_POLICY
 Server = $RELEASE_SERVER
@@ -162,6 +163,7 @@ diff -u "$test_root/manual-expected.conf" "$ROOT_DIR/config/pacman/nymarea-stabl
 grep -Fqx "pkgname=$KEYRING_PACKAGE" "$ROOT_DIR/packages/nymarea-keyring/PKGBUILD" ||
   die "client.keyring_package does not match the keyring PKGBUILD"
 cat > "$expected_config" <<EOF
+# Generated from config/pkgpool.toml; do not edit independently.
 [$REPOSITORY_NAME]
 SigLevel = $SIGNATURE_POLICY
 Server = $RELEASE_SERVER
