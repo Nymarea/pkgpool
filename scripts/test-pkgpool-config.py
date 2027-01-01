@@ -92,7 +92,10 @@ class PkgpoolConfigTests(unittest.TestCase):
     def test_multiline_value_is_rejected(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             invalid_config = Path(directory) / "invalid.toml"
-            invalid_config.write_text('[sample]\nvalue = "first\\nsecond"\n', encoding="utf-8")
+            invalid_config.write_text(
+                CONFIG.read_text(encoding="utf-8") + '\\n[sample]\\nvalue = "first\\\\nsecond"\\n',
+                encoding="utf-8",
+            )
             result = self.read("sample.value", invalid_config)
         self.assertNotEqual(result.returncode, 0)
         self.assertEqual(result.stdout, "")
