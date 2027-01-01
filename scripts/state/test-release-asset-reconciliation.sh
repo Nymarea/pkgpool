@@ -3,13 +3,18 @@
 set -Eeuo pipefail
 
 ROOT_DIR="$(cd -- "$(dirname -- "$0")/../.." && pwd -P)"
+readonly ROOT_DIR
+REPOSITORY="$(python3 "$ROOT_DIR/scripts/pkgpool-config.py" repository.name)"
+ARCHITECTURE="$(python3 "$ROOT_DIR/scripts/pkgpool-config.py" repository.architecture)"
+RELEASE_TAG="$(python3 "$ROOT_DIR/scripts/pkgpool-config.py" repository.release_tag)"
+readonly REPOSITORY ARCHITECTURE RELEASE_TAG
 tmp="$(mktemp -d /tmp/pkgpool-release-reconcile.XXXXXX)"
 trap 'rm -rf -- "$tmp"' EXIT
 
-repository_dir="$tmp/state/repository/nymarea-stable/x86_64"
+repository_dir="$tmp/state/repository/$REPOSITORY/$ARCHITECTURE"
 fake_bin="$tmp/bin"
 mkdir -p "$repository_dir" "$fake_bin"
-for name in nymarea-stable.db nymarea-stable.db.sig \
+for name in "$REPOSITORY.db" "$REPOSITORY.db.sig" \
   example-1-1-any.pkg.tar.zst example-1-1-any.pkg.tar.zst.sig; do
   printf 'candidate %s\n' "$name" > "$repository_dir/$name"
 done
@@ -24,7 +29,7 @@ cat > "$fake_bin/gh" <<'GH'
 #!/usr/bin/env bash
 set -Eeuo pipefail
 if [[ "$1" == api && "$*" == *"releases/tags/"* ]]; then
-  printf '{"id":123,"tag_name":"nymarea-stable-x86_64"}\n'
+  printf '{"id":123,"tag_name":"%s"}\n' "$PKGPOOL_RELEASE_TAG"
 elif [[ "$1" == api && "$*" == *"/assets"* && "$*" != *"--method DELETE"* ]]; then
   cat "$PKGPOOL_TEST_REMOTE_ASSETS"
 elif [[ "$1" == api && "$*" == *"--method DELETE"* ]]; then
@@ -51,24 +56,16 @@ chmod 755 "$fake_bin/sudo" "$fake_bin/gh"
 
 export PATH="$fake_bin:$PATH"
 export PKGPOOL_STATE_DIR="$tmp/state"
-export PKGPOOL_REPOSITORY=nymarea-stable
-export PKGPOOL_ARCHITECTURE=x86_64
-export PKGPOOL_RELEASE_TAG=nymarea-stable-x86_64
+export PKGPOOL_REPOSITORY="$REPOSITORY"
+export PKGPOOL_ARCHITECTURE="$ARCHITECTURE"
+export PKGPOOL_RELEASE_TAG="$RELEASE_TAG"
 export PKGPOOL_GITHUB_REPOSITORY=Nymarea/pkgpool
 export PKGPOOL_GITHUB_TOKEN=test-token
 export PKGPOOL_TEST_REMOTE_ASSETS="$tmp/remote-assets.tsv"
 export PKGPOOL_TEST_DELETED_ASSETS="$tmp/deleted-assets.log"
 export PKGPOOL_TEST_DELETE_COUNT="$tmp/delete-count"
 
-cat > "$PKGPOOL_TEST_REMOTE_ASSETS" <<'ASSETS'
-1	nymarea-stable.db
-2	nymarea-stable.db.sig
-3	example-1-1-any.pkg.tar.zst
-4	example-1-1-any.pkg.tar.zst.sig
-5	retired-0.1-1-any.pkg.tar.zst
-6	retired-0.1-1-any.pkg.tar.zst.sig
-7	nymarea-stable.db.tar.gz.old
-ASSETS
+printf '1\t%s.db\n2\t%s.db.sig\n3\texample-1-1-any.pkg.tar.zst\n4\texample-1-1-any.pkg.tar.zst.sig\n5\tretired-0.1-1-any.pkg.tar.zst\n6\tretired-0.1-1-any.pkg.tar.zst.sig\n7\t%s.db.tar.gz.old\n' "$REPOSITORY" "$REPOSITORY" "$REPOSITORY" > "$PKGPOOL_TEST_REMOTE_ASSETS"
 
 # A failure after one successful deletion leaves a partially reconciled
 # Release. A fresh invocation must re-list the assets and finish safely.

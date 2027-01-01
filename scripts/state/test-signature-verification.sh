@@ -3,6 +3,9 @@
 set -Eeuo pipefail
 ROOT_DIR="$(cd -- "$(dirname -- "$0")/../.." && pwd -P)"
 readonly ROOT_DIR
+REPOSITORY="$(python3 "$ROOT_DIR/scripts/pkgpool-config.py" repository.name)"
+ARCHITECTURE="$(python3 "$ROOT_DIR/scripts/pkgpool-config.py" repository.architecture)"
+readonly REPOSITORY ARCHITECTURE
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 command -v gpg >/dev/null 2>&1 || die "gpg is required"
 
@@ -15,8 +18,8 @@ gpg --batch --passphrase '' --quick-generate-key 'pkgpool verifier test' ed25519
 fingerprint="$(gpg --batch --with-colons --list-keys | awk -F: '$1 == "fpr" { print $10; exit }')"
 [[ "$fingerprint" =~ ^[A-F0-9]{40}$ ]] || die "could not obtain temporary test-key fingerprint"
 
-export PKGPOOL_REPOSITORY=nymarea-stable
-export PKGPOOL_ARCHITECTURE=x86_64
+export PKGPOOL_REPOSITORY="$REPOSITORY"
+export PKGPOOL_ARCHITECTURE="$ARCHITECTURE"
 export PKGPOOL_STATE_ROOT="$tmp/state"
 repository_dir="$PKGPOOL_STATE_ROOT/repository/$PKGPOOL_REPOSITORY/$PKGPOOL_ARCHITECTURE"
 mkdir -p "$repository_dir"

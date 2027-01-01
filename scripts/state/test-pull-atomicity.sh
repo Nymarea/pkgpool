@@ -4,6 +4,11 @@ set -Eeuo pipefail
 
 ROOT_DIR="$(cd -- "$(dirname -- "$0")/../.." && pwd -P)"
 readonly ROOT_DIR
+REPOSITORY="$(python3 "$ROOT_DIR/scripts/pkgpool-config.py" repository.name)"
+ARCHITECTURE="$(python3 "$ROOT_DIR/scripts/pkgpool-config.py" repository.architecture)"
+AHRIMAN_UID="$(python3 "$ROOT_DIR/scripts/pkgpool-config.py" ahriman.uid)"
+AHRIMAN_GID="$(python3 "$ROOT_DIR/scripts/pkgpool-config.py" ahriman.gid)"
+readonly REPOSITORY ARCHITECTURE AHRIMAN_UID AHRIMAN_GID
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 
 for command_name in bash chown stat find grep; do
@@ -21,12 +26,12 @@ manifest="$tmp/state-manifest.json"
 mkdir -p \
   "$source_state/archive/packages" \
   "$source_state/archive/repos" \
-  "$source_state/repository/nymarea-stable/x86_64" \
+  "$source_state/repository/$REPOSITORY/$ARCHITECTURE" \
   "$source_state/.config/ahriman/pacman.conf.d" \
   "$fake_bin"
 printf 'synthetic database\n' > "$source_state/ahriman.db"
 printf 'synthetic manifest\n' > "$tmp/source-manifest.json"
-chown -R 643:643 "$source_state"
+chown -R "$AHRIMAN_UID:$AHRIMAN_GID" "$source_state"
 
 cat > "$fake_bin/sudo" <<'SUDO'
 #!/usr/bin/env bash
@@ -108,7 +113,7 @@ bash "$ROOT_DIR/scripts/state/pull.sh"
 [[ -s "$state_dir/ahriman.db" ]] || die "retry did not restore the Ahriman database"
 [[ -s "$manifest" ]] || die "retry did not restore the State manifest"
 grep -Fq "mv -T --" "$PKGPOOL_TEST_SUDO_LOG" || die "State directory promotion did not use privileged rename"
-[[ "$(stat -c '%u:%g' "$state_dir")" == 643:643 ]] || die "restored State root has incorrect ownership"
-[[ "$(stat -c '%u:%g' "$state_dir/ahriman.db")" == 643:643 ]] || die "restored database has incorrect ownership"
+[[ "$(stat -c '%u:%g' "$state_dir")" == "$AHRIMAN_UID:$AHRIMAN_GID" ]] || die "restored State root has incorrect ownership"
+[[ "$(stat -c '%u:%g' "$state_dir/ahriman.db")" == "$AHRIMAN_UID:$AHRIMAN_GID" ]] || die "restored database has incorrect ownership"
 
 printf 'State pull atomicity test passed: partial extraction is discarded and the same destination can be retried.\n'
