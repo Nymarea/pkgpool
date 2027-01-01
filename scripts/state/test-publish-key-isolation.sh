@@ -110,7 +110,6 @@ export PKGPOOL_STATE_DIR="$state"
 export PKGPOOL_CONFIG_FILE="$ROOT_DIR/config/ahriman/pkgpool-publish.ini.example"
 export PKGPOOL_RELEASE_SIGNING_KEY=synthetic-private-key-material
 export PKGPOOL_GITHUB_TOKEN=validation-token
-export PKGPOOL_AHRIMAN_IMAGE=ghcr.io/arcan1s/ahriman@sha256:2a0f935c3e4638097e63d19a156b2b19456f4fe1f21f6303648272f3fc38b7ba
 export PKGPOOL_TEST_DOCKER_LOG="$tmp/docker.log"
 export PKGPOOL_TEST_GNUPG_PATHS="$tmp/gnupg-paths"
 export RUNNER_TEMP="$runner_temp"
@@ -129,8 +128,9 @@ grep -Fq 'unexpected GnuPG home exists inside Repository State' <<<"$output" ||
 export PKGPOOL_STATE_IMAGE=ghcr.io/example/pkgpool-state
 export PKGPOOL_STATE_TAG=candidate-test
 export PKGPOOL_SOURCE_COMMIT=0123456789abcdef0123456789abcdef01234567
-export PKGPOOL_AHRIMAN_VERSION=2.24.0
-export PKGPOOL_AHRIMAN_IMAGE_DIGEST=sha256:0123456789abcdef
+PKGPOOL_AHRIMAN_VERSION="$(python3 "$ROOT_DIR/scripts/pkgpool-config.py" ahriman.version)"
+PKGPOOL_AHRIMAN_IMAGE_DIGEST="$(python3 "$ROOT_DIR/scripts/pkgpool-config.py" ahriman.image_digest)"
+export PKGPOOL_AHRIMAN_VERSION PKGPOOL_AHRIMAN_IMAGE_DIGEST
 export PKGPOOL_STATE_STAGE=candidate
 if output="$(bash "$ROOT_DIR/scripts/state/publish.sh" 2>&1)"; then
   die "State publisher accepted a State-controlled .gnupg symlink"
