@@ -164,6 +164,7 @@ def ahriman_owner(config: dict[str, Any]) -> tuple[int, int]:
     ahriman = _table(config, "ahriman")
     return int(ahriman["uid"]), int(ahriman["gid"])
 
+
 def read_value(config: dict[str, Any], dotted_key: str) -> str:
     value: Any = config
     for component in dotted_key.split("."):
