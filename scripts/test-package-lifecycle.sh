@@ -23,7 +23,6 @@ export PKGPOOL_DOCKER_LOG="$tmp/docker.log"
 export PKGPOOL_PACKAGES_DIR="$tmp/packages"
 export PKGPOOL_STATE_DIR="$tmp/state"
 export PKGPOOL_CONFIG_FILE="$tmp/ahriman.ini"
-export PKGPOOL_AHRIMAN_IMAGE="example.invalid/ahriman:test"
 
 # Remove and build in one State candidate; removal must precede package-add.
 PKGPOOL_REMOVED_PACKAGE_BASES=retired \
