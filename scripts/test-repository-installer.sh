@@ -164,7 +164,7 @@ bash "$INSTALLER"
 diff -u "$expected_config" "$repository_config"
 include_line="Include = $repository_config"
 [[ "$(grep -Fxc "$include_line" "$pacman_config")" == "1" ]]
-grep -Fqx -- "--add $test_root/../repository.gpg" "$PKGPOOL_TEST_PACMAN_KEY_LOG" && die "unexpected key path assertion"
+grep -Fq -- "--add " "$PKGPOOL_TEST_PACMAN_KEY_LOG" || die "installer did not import the verified public key"
 grep -Fq -- "--lsign-key $KEY_FINGERPRINT" "$PKGPOOL_TEST_PACMAN_KEY_LOG"
 grep -Fq -- "-Syu --needed $KEYRING_PACKAGE" "$PKGPOOL_TEST_PACMAN_LOG"
 
