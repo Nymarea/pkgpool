@@ -11,6 +11,9 @@ from typing import Any
 DEFAULT_CONFIG = Path(__file__).resolve().parents[1] / "config" / "pkgpool.toml"
 REPOSITORY_TOKEN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._+-]*$")
 ARCHITECTURE_TOKEN = re.compile(r"^[A-Za-z0-9_+-]+$")
+AHRIMAN_VERSION_TOKEN = re.compile(r"^[0-9]+\\.[0-9]+\\.[0-9]+$")
+AHRIMAN_IMAGE_TOKEN = re.compile(r"^[a-z0-9][a-z0-9./:_-]*@sha256:([a-f0-9]{64})$")
+AHRIMAN_DIGEST_TOKEN = re.compile(r"^sha256:[a-f0-9]{64}$")
 
 
 class ConfigError(ValueError):
@@ -111,6 +114,23 @@ def ahriman_owner(config: dict[str, Any]) -> tuple[int, int]:
         )
     return selected_pair
 
+
+
+def ahriman_runtime(config: dict[str, Any]) -> tuple[str, str, str]:
+    ahriman = _table(config, "ahriman")
+    version = _required_string(ahriman, "version", "ahriman")
+    image = _required_string(ahriman, "image", "ahriman")
+    image_digest = _required_string(ahriman, "image_digest", "ahriman")
+    if not AHRIMAN_VERSION_TOKEN.fullmatch(version):
+        raise ConfigError("ahriman.version must be a pinned semantic version")
+    image_match = AHRIMAN_IMAGE_TOKEN.fullmatch(image)
+    if image_match is None:
+        raise ConfigError("ahriman.image must be an OCI image reference pinned by sha256 digest")
+    if not AHRIMAN_DIGEST_TOKEN.fullmatch(image_digest):
+        raise ConfigError("ahriman.image_digest must be a full sha256 digest")
+    if image_match.group(1) != image_digest.removeprefix("sha256:"):
+        raise ConfigError("ahriman.image digest and ahriman.image_digest must match")
+    return version, image, image_digest
 
 def read_value(config: dict[str, Any], dotted_key: str) -> str:
     value: Any = config
