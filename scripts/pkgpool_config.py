@@ -115,6 +115,8 @@ def client_settings(config: dict[str, Any]) -> tuple[str, str, str, str]:
             raise ConfigError(f"client.{key} must be an absolute path beneath /etc without traversal")
     if not repository_config_path.startswith("/etc/pacman.d/") or not repository_config_path.endswith(".conf"):
         raise ConfigError("client.repository_config_path must be a .conf file beneath /etc/pacman.d")
+    if Path(pacman_config_path).name != "pacman.conf":
+        raise ConfigError("client.pacman_config_path must name pacman.conf")
     if pacman_config_path == repository_config_path:
         raise ConfigError("client.pacman_config_path and repository_config_path must be different")
     if signature_policy != "PackageRequired DatabaseRequired TrustedOnly":
